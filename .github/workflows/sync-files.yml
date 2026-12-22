@@ -13,9 +13,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Apply queued files
         run: |
-          base64 -d .github/sync-payload.b64 | xz -d | tar xf - -C .
+          cat .github/sync-payload.b64 .github/sync-payload-2.b64 | base64 -d | xz -d | tar xf - -C .
           git apply --whitespace=nowarn update.patch
-          rm -f update.patch .github/sync-payload.b64
+          rm -f update.patch .github/sync-payload.b64 .github/sync-payload-2.b64
           git config user.name "Freebuff"
           git config user.email "noreply@freebuff.com"
           git add -A
