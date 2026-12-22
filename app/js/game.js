@@ -1,0 +1,225 @@
+// Pure game rules for Daily Rip. Nothing in this file touches Discord or SQLite.
+// The database and bot layers call these functions and save the results.
+
+import { getCard, rollPack } from './cards.js';
+
+export const BATTLE_REWARD = { coins: 25, extraRips: 1 };
+export const CHALLENGE_TTL_MS = 10 * 60 * 1000;
+export const DEFAULT_USER = { last_rip_day: null, extra_rips: 0, coins: 0 };
+
+/** The "day" for the daily rip limit. Days roll over at 00:00 UTC. */
+export function dayKey(now = new Date()) {
+  return new Date(now).toISOString().slice(0, 10);
+}
+
+/** Where a user stands with their daily rip. */
+export function ripStatus(user, now = new Date()) {
+  const today = dayKey(now);
+  const row = { ...DEFAULT_USER, ...(user ?? {}) };
+  const free = row.last_rip_day !== today;
+  const extraRips = row.extra_rips;
+  return { today, free, extraRips, canRip: free || extraRips > 0 };
+}
+
+/**
+ * Open one pack. Pure: returns the cards and the updated user row, or a reason.
+ * A free rip is used first when the daily rip is still available.
+ * Otherwise one extra rip is spent.
+ */
+export function openRip(user, now = new Date(), rng = Math.random) {
+  const status = ripStatus(user, now);
+  if (!status.canRip) return { ok: false, reason: 'no_rips', today: status.today };
+  const next = { ...DEFAULT_USER, ...(user ?? {}), last_rip_day: status.today };
+  const usedExtra = !status.free;
+  if (usedExtra) next.extra_rips -= 1;
+  return { ok: true, cards: rollPack(rng), used_extra: usedExtra, user: next };
+}
+
+// ---------------------------------------------------------------------------
+// Battles
+// ---------------------------------------------------------------------------
+
+function makeSide({ userId, name, card }) {
+  return {
+    user_id: String(userId),
+    name,
+    card_id: card.id,
+    hp: card.health,
+    max_hp: card.health,
+    boost: 0,
+    shield: 0,
+    skip: false,
+    ability_used: false,
+  };
+}
+
+/**
+ * Create a new battle. Each side fights with one card at its full health.
+ * `challenger` goes first.
+ */
+export function createBattle({
+  id,
+  channelId,
+  challenger,
+  opponent,
+  now = new Date(),
+}) {
+  const first = makeSide(challenger);
+  const second = makeSide(opponent);
+  return {
+    id,
+    channel_id: channelId ?? null,
+    status: 'active',
+    turn: first.user_id,
+    order: [first.user_id, second.user_id],
+    players: { [first.user_id]: first, [second.user_id]: second },
+    winner_id: null,
+    rewarded: false,
+    log: [],
+    created_at: new Date(now).toISOString(),
+  };
+}
+
+function opponentOf(battle, userId) {
+  const id = battle.order.find((other) => other !== String(userId));
+  return battle.players[id];
+}
+
+/** Apply damage to a side. Shield soaks damage first and is used up. */
+function hit(target, rawDamage) {
+  const blocked = Math.min(target.shield, rawDamage);
+  target.shield -= blocked;
+  const dealt = rawDamage - blocked;
+  target.hp = Math.max(0, target.hp - dealt);
+  return { dealt, blocked };
+}
+
+/**
+ * End the current turn. If the next player is stunned, they skip their turn
+ * and the current player goes again.
+ */
+function advanceTurn(battle, events) {
+  const next = opponentOf(battle, battle.turn);
+  if (next.skip) {
+    next.skip = false;
+    events.push(`${next.name} is stunned and skips their turn.`);
+    return;
+  }
+  battle.turn = next.user_id;
+}
+
+/**
+ * Play one action: 'attack', 'ability' or 'pass'.
+ * The battle object is changed in place.
+ * Returns { ok, events, error?, battle }. On error, nothing changes.
+ */
+export function applyAction(battle, userId, action) {
+  const events = [];
+  const uid = String(userId);
+
+  if (battle.status !== 'active') {
+    return { ok: false, error: 'This battle is already over.', events, battle };
+  }
+  const me = battle.players[uid];
+  if (!me) {
+    return { ok: false, error: 'You are not in this battle.', events, battle };
+  }
+  if (battle.turn !== uid) {
+    return {
+      ok: false,
+      error: `It is ${battle.players[battle.turn].name}'s turn.`,
+      events,
+      battle,
+    };
+  }
+
+  const foe = opponentOf(battle, uid);
+  const card = getCard(me.card_id);
+  // Stun keeps the turn with the attacker, so the stunned player misses their next turn.
+  let keepsTurn = false;
+
+  if (action === 'attack') {
+    const raw = card.attack + me.boost;
+    const hadBoost = me.boost;
+    me.boost = 0;
+    const { dealt, blocked } = hit(foe, raw);
+    let line = `${card.emoji} ${me.name} attacks with ${card.name} for ${dealt} damage`;
+    if (hadBoost > 0) line += ` (includes +${hadBoost} boost)`;
+    if (blocked > 0) line += ` (${blocked} blocked by shield)`;
+    line += `. ${foe.name} has ${foe.hp} HP left.`;
+    events.push(line);
+  } else if (action === 'ability') {
+    const ability = card.ability;
+    if (me.ability_used) {
+      return {
+        ok: false,
+        error: `${card.name}'s ability "${ability.name}" was already used this battle.`,
+        events,
+        battle,
+      };
+    }
+    me.ability_used = true;
+
+    switch (ability.type) {
+      case 'heal': {
+        const before = me.hp;
+        me.hp = Math.min(me.max_hp, me.hp + ability.value);
+        events.push(
+          `${card.emoji} ${me.name} uses ${ability.name} and heals ${me.hp - before} HP. ${me.name} has ${me.hp} HP.`,
+        );
+        break;
+      }
+      case 'boost': {
+        me.boost += ability.value;
+        events.push(
+          `${card.emoji} ${me.name} uses ${ability.name}. Next attack deals +${me.boost} damage.`,
+        );
+        break;
+      }
+      case 'shield': {
+        me.shield += ability.value;
+        events.push(`${card.emoji} ${me.name} uses ${ability.name} and gains ${me.shield} shield.`);
+        break;
+      }
+      case 'stun': {
+        foe.skip = true;
+        keepsTurn = true;
+        events.push(`${card.emoji} ${me.name} uses ${ability.name}. ${foe.name} is stunned!`);
+        break;
+      }
+      case 'drain': {
+        const { dealt, blocked } = hit(foe, ability.value);
+        const before = me.hp;
+        me.hp = Math.min(me.max_hp, me.hp + ability.value);
+        let line = `${card.emoji} ${me.name} uses ${ability.name} for ${dealt} damage`;
+        if (blocked > 0) line += ` (${blocked} blocked by shield)`;
+        line += ` and heals ${me.hp - before} HP. ${foe.name} has ${foe.hp} HP left.`;
+        events.push(line);
+        break;
+      }
+      default:
+        throw new Error(`Unknown ability type: ${ability.type}`);
+    }
+  } else if (action === 'pass') {
+    events.push(`${card.emoji} ${me.name} passes the turn.`);
+  } else {
+    return { ok: false, error: `Unknown action: ${action}`, events, battle };
+  }
+
+  if (foe.hp <= 0) {
+    battle.status = 'finished';
+    battle.winner_id = uid;
+    events.push(`🏆 ${me.name} wins the battle!`);
+  } else if (!keepsTurn) {
+    advanceTurn(battle, events);
+  }
+
+  battle.log.push(...events);
+  if (battle.log.length > 30) battle.log = battle.log.slice(-30);
+  return { ok: true, events, battle };
+}
+
+/** Check a slot of a battle without changing it. Used for tests and previews. */
+export function canAct(battle, userId) {
+  return battle.status === 'active' && battle.turn === String(userId);
+}

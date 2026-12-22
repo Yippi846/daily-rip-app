@@ -1,0 +1,134 @@
+// Computer opponent logic for single-player battles.
+// Pure functions: no DOM, no storage. Easy to test with a seeded rng.
+
+import { CARDS, getCard } from './cards.js';
+
+export const DIFFICULTIES = [
+  { id: 'easy', label: 'Easy', blurb: 'Makes mistakes and passes sometimes.' },
+  { id: 'normal', label: 'Normal', blurb: 'A fair fight.' },
+  { id: 'hard', label: 'Hard', blurb: 'Strong cards and clever moves.' },
+];
+
+export const AI_ID = 'cpu';
+export const PLAYER_ID = 'p1';
+
+function otherSide(battle, id) {
+  const otherId = battle.order.find((other) => other !== id);
+  return battle.players[otherId];
+}
+
+function pick(list, rng) {
+  const index = Math.min(list.length - 1, Math.floor(rng() * list.length));
+  return list[index];
+}
+
+function cardPower(card) {
+  return card.attack + card.health;
+}
+
+/** Pick the computer's card for a difficulty. */
+export function pickAiCard(difficulty = 'normal', rng = Math.random) {
+  if (difficulty === 'easy') {
+    const pool = CARDS.filter((card) => cardPower(card) <= 10);
+    return pick(pool, rng);
+  }
+  if (difficulty === 'hard') {
+    const pool = CARDS.filter((card) => cardPower(card) >= 16);
+    return pick(pool, rng);
+  }
+  return pick(CARDS, rng);
+}
+
+/** The best move the AI can find with simple forward thinking. */
+function bestMove(battle, aiId) {
+  const me = battle.players[aiId];
+  const foe = otherSide(battle, aiId);
+  const myCard = getCard(me.card_id);
+  const foeCard = getCard(foe.card_id);
+  const ability = myCard.ability;
+  const canAbility = !me.ability_used;
+
+  const rawAttack = myCard.attack + me.boost;
+  const attackDamage = Math.max(0, rawAttack - foe.shield);
+  const attackKills = attackDamage >= foe.hp;
+
+  // 1. Finish the foe now if an attack does it.
+  if (attackKills) return 'attack';
+
+  if (canAbility) {
+    const abilityDamage = Math.max(0, ability.value - foe.shield);
+
+    if (ability.type === 'stun') {
+      // A stun gives a free extra turn. Use it while the foe is not stunned.
+      if (!foe.skip) return 'ability';
+    }
+
+    if (ability.type === 'drain') {
+      // Free damage that also heals. Use it when it finishes the foe, heals us
+      // or gets through the shield.
+      if (abilityDamage >= foe.hp) return 'ability';
+      if (me.hp < me.max_hp && abilityDamage > 0) return 'ability';
+      if (foe.shield < ability.value) return 'ability';
+    }
+
+    if (ability.type === 'boost') {
+      // Boost the next attack. Only when more damage is useful.
+      if (foe.hp > attackDamage) return 'ability';
+    }
+
+    if (ability.type === 'shield') {
+      const foeHit = Math.max(1, foeCard.attack + foe.boost);
+      if (me.shield === 0 && foeHit >= 2) return 'ability';
+    }
+
+    if (ability.type === 'heal') {
+      const missing = me.max_hp - me.hp;
+      if (missing >= Math.min(2, ability.value)) return 'ability';
+    }
+  }
+
+  return 'attack';
+}
+
+function legalActions(battle, aiId) {
+  const me = battle.players[aiId];
+  const actions = ['attack', 'pass'];
+  if (!me.ability_used) actions.push('ability');
+  return actions;
+}
+
+function weightedPick(weights, rng) {
+  const total = weights.reduce((sum, [, weight]) => sum + weight, 0);
+  let roll = rng() * total;
+  for (const [key, weight] of weights) {
+    roll -= weight;
+    if (roll < 0) return key;
+  }
+  return weights[weights.length - 1][0];
+}
+
+/**
+ * Choose an action for the computer: 'attack', 'ability' or 'pass'.
+ * Falls back to 'attack' if the battle does not allow the AI to act.
+ */
+export function chooseAiAction(battle, aiId = AI_ID, difficulty = 'normal', rng = Math.random) {
+  if (battle.status !== 'active' || battle.turn !== aiId) return 'attack';
+  const me = battle.players[aiId];
+  const canAbility = !me.ability_used;
+
+  if (difficulty === 'easy') {
+    const weights = [['attack', 55]];
+    if (canAbility) weights.push(['ability', 30]);
+    weights.push(['pass', 15]);
+    return weightedPick(weights, rng);
+  }
+
+  const smart = bestMove(battle, aiId);
+
+  if (difficulty === 'hard') return smart;
+
+  // Normal: usually smart, sometimes careless.
+  if (rng() < 0.75) return smart;
+  const actions = legalActions(battle, aiId).filter((action) => action !== smart);
+  return pick(actions.length > 0 ? actions : [smart], rng);
+}
