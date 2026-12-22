@@ -1,0 +1,73 @@
+name: Publish release
+
+# Runs when a version tag like v1.1.0 is pushed, or by hand from the Actions tab.
+# It tests the app, builds the Windows zip and the signed Android APK, writes
+# version.json and publishes all three as a GitHub Release. The app updater
+# reads version.json from the latest release.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install packages and rebuild the native projects
+        run: bash scripts/setup-platforms.sh
+
+      - name: Run tests
+        run: npm test
+
+      - name: Add the Android release key
+        run: |
+          mkdir -p android/keystore
+          base64 -d signing/daily-rip-release.jks.base64 > android/keystore/daily-rip-release.jks
+          cp signing/keystore.properties android/keystore.properties
+
+      - name: Build the Windows app
+        run: bash scripts/build-windows.sh
+
+      - name: Build the Android APK
+        run: bash scripts/build-android.sh
+
+      - name: Make the version file
+        run: node scripts/make-manifest.js
+
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./app/version.json').version")
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/DailyRip-Windows-x64.zip dist/DailyRip-Android.apk dist/version.json --clobber
+            gh release edit "$TAG" --latest
+          else
+            gh release create "$TAG" \
+              dist/DailyRip-Windows-x64.zip \
+              dist/DailyRip-Android.apk \
+              dist/version.json \
+              --title "Daily Rip $TAG" \
+              --notes-file dist/release-notes.md \
+              --target "$GITHUB_SHA" \
+              --latest
+          fi
