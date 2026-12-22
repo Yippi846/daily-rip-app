@@ -1,0 +1,15 @@
+{
+  "appId": "com.dailyrip.app",
+  "appName": "Daily Rip",
+  "webDir": "app",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#0b0c0f"
+  },
+  "ios": {
+    "backgroundColor": "#0b0c0f",
+    "contentInset": "automatic"
+  }
+}
