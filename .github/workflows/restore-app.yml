@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+          fetch-depth: 0
       - name: Restore app files from history and keep the fixed main.js
         run: |
           git checkout ffdd059c5ae3ad463d1c141bfccfc034a4e6d518 -- app
