@@ -1345,7 +1345,7 @@ function handleViewClick(event) {
   }
 }
 
-function handleOverlayClick(event) {
+async function handleOverlayClick(event) {
   const el = event.target.closest('[data-action]');
   if (!el || el.disabled) return;
   const action = el.dataset.action;
