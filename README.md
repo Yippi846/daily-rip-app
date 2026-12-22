@@ -30,20 +30,89 @@ This project is a port of the rules and the 19 cards from the Discord bot
 - **Look** – flat dark theme, big touch targets, bottom navigation on phones and a side
   navigation rail on wide windows.
 
-## Prebuilt files
+## Downloads (public links)
 
-The built files are in the `dist/` folder of the project (they are not stored in git because
-of their size). Build them again with the commands below.
+Every release is on GitHub Releases. These links always point at the newest release:
 
-| Platform | File | How to use |
+| Platform | Link | How to use |
 | --- | --- | --- |
-| Windows (10/11, 64-bit) | `dist/DailyRip-Windows-x64.zip` | Unzip the whole folder, then open `DailyRip.exe`. |
-| Android (7.0 and newer) | `dist/DailyRip-Android.apk` | Copy the APK to the phone, tap it, allow "install unknown apps". |
+| Windows (10/11, 64-bit) | <https://github.com/Yippi846/daily-rip-app/releases/latest/download/DailyRip-Windows-x64.zip> | Unzip the whole folder, then open `DailyRip.exe`. |
+| Android (7.0 and newer) | <https://github.com/Yippi846/daily-rip-app/releases/latest/download/DailyRip-Android.apk> | Open the link on the phone, tap the file, allow "install unknown apps". |
 | iPhone / iPad | `ios/` project | Build it in Xcode on a Mac (or a cloud Mac). See below. |
+| Version file | <https://github.com/Yippi846/daily-rip-app/releases/latest/download/version.json> | Read by the app updater. |
+| All releases | <https://github.com/Yippi846/daily-rip-app/releases> | Release notes and older files. |
+
+A link for one exact version has the tag in it, for example
+`https://github.com/Yippi846/daily-rip-app/releases/download/v1.1.0/DailyRip-Android.apk`.
 
 > The Windows app is not code-signed yet. On first start Windows SmartScreen may say
 > "Windows protected your PC". Click **More info → Run anyway**.
-> The Android APK is a debug build, signed with the standard Android debug key.
+> The Android APK is signed with the Daily Rip release key (see below), not a Play Store key.
+
+The built files are also in the `dist/` folder of the project (`DailyRip-Windows-x64.zip`,
+`DailyRip-Android.apk`, `version.json`). They are not stored in git because of their size.
+
+## Auto updater
+
+Daily Rip checks for a new version by reading one small file:
+`https://github.com/Yippi846/daily-rip-app/releases/latest/download/version.json`.
+
+- **When:** about 2 seconds after startup, and when you tap **Profile → Check for updates**.
+- **What it does:** it compares the version in that file with the installed version. When a
+  newer version exists it shows the release notes and asks. It never downloads or installs
+  anything without your tap on **Download and install**.
+- **Windows:** downloads the new zip into a temp folder, checks its SHA-256 checksum from the
+  version file, unpacks it, and on **Restart now** writes a small script that waits for the
+  app to close, renames `DailyRip.exe` to `DailyRip.exe.old`, copies the new files into the
+  app folder, deletes the `.old` file and starts the new `DailyRip.exe`. The script log is in
+  `%TEMP%\daily-rip-update\<version>\apply-update.log`. Leftover `.old` files are removed at
+  the next start. The save is in `%APPDATA%\Daily Rip\save.json`, outside the app folder, so
+  an update never touches it.
+- **Android:** downloads the APK, checks the same SHA-256, then opens the Android installer
+  prompt. You confirm the install on the phone. If Android asks for permission, the app
+  opens the "Install unknown apps" setting for Daily Rip; come back and tap **Install again**.
+  Android only accepts an update signed with the **same key** as the installed app.
+- **iPhone / iPad:** the app checks the version file and shows "A new version is available"
+  with a note that iOS updates come from the **App Store or TestFlight**, plus an **Open
+  update page** button and a **Copy link** button. iOS apps cannot replace themselves.
+- **Browser preview:** shows the same note and link as iPhone, or a plain error if GitHub
+  cannot be reached.
+
+### Fixed Android release key (important for updates)
+
+The release key was made once and must be used for every future APK, or Android will refuse
+the update with "App not installed":
+
+- `android/keystore/daily-rip-release.jks` – keystore, alias `dailyrip` (not committed)
+- `android/keystore.properties` – passwords and alias (not committed)
+
+For the free GitHub Actions release build the same key is kept in `signing/`
+(`daily-rip-release.jks.base64` and `keystore.properties`). The repository is public, so this
+key is public too; it keeps the hosted build working with no setup and nobody can install
+anything on your phone without your tap. If you want the key private, move these values to
+GitHub Actions secrets and delete `signing/`.
+
+## Publishing a release
+
+1. Bump the version in `app/version.json`, `app/js/version.js` (`APP_VERSION`), `package.json`,
+   `android/app/build.gradle` (`versionName`, and `versionCode` + 1) and
+   `ios/App/App.xcodeproj/project.pbxproj` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` + 1).
+2. Write `release-notes/<version>.md` (one line per change; shown in the update prompt).
+3. Push the changes to GitHub, then push a tag:
+   ```bash
+   git tag v1.2.0 && git push origin v1.2.0
+   ```
+   The **Publish release** GitHub Actions workflow (`.github/workflows/release.yml`) runs the
+   tests, builds the Windows zip and the signed Android APK, writes `version.json` and
+   publishes all three on the GitHub Release for that tag. No PC has to stay on.
+4. You can also run the workflow by hand from the **Actions** tab, or publish from your own
+   computer with the GitHub CLI logged in (`gh auth login`):
+   ```bash
+   npm run release        # tests, builds, make-manifest, gh release create
+   ```
+
+`node scripts/make-manifest.js` alone writes `dist/version.json` (version, notes, SHA-256 and
+size of both packages, links).
 
 ---
 
@@ -77,14 +146,20 @@ app/                  The game (shared by all platforms)
     ai.js             Computer opponent for Easy / Normal / Hard
     profile.js        Player profile: rip, collection, rewards, record
     storage.js        Save storage (Electron file / WebView localStorage)
-    main.js           Screens, navigation, animations, input
-electron/             Windows desktop shell (main + preload)
+    main.js           Screens, navigation, animations, input, update screens
+    updater.js        Version compare, version file parsing, checksum check
+    version.js        App version and public update links
+  version.json        App version (checked against version.js by a test)
+electron/             Windows desktop shell (main, preload, updater)
 android/              Capacitor Android project (ready to build)
 ios/                  Capacitor Xcode project (ready to build on a Mac)
-assets/               App icon source images
-scripts/              Build and preview scripts
-test/                 Game logic tests (Node test runner)
-dist/                 Built Windows zip and Android APK
+assets/               App icon source images (icon.svg builds the PNGs)
+signing/              Release key copy for the GitHub Actions build
+release-notes/        Notes per version, shown in the update prompt
+.github/workflows/    Publish release workflow
+scripts/              Build, manifest, icon and preview scripts
+test/                 Game logic and updater tests (Node test runner)
+dist/                 Built Windows zip, Android APK and version.json
 ```
 
 The `android/` and `ios/` folders hold the generated native projects (including the app icon).
@@ -141,11 +216,17 @@ npm install
 npm run build:android      # copies dist/DailyRip-Android.apk
 ```
 
-`build:android` runs `npx cap sync android`, then `./gradlew assembleDebug`.
-To install on a phone: send the APK to the phone, tap it and allow installation from that
-app (Files/Chrome). Android may warn that the app is from an unknown developer, because the
-APK is a debug build. For the Play Store you need a release build signed with your own
-keystore (`./gradlew assembleRelease` in `android/`).
+`build:android` runs `npx cap sync android`, then `./gradlew assembleRelease` when
+`android/keystore.properties` and `android/keystore/daily-rip-release.jks` exist, and copies
+the APK to `dist/DailyRip-Android.apk`. Without the key it builds a debug APK instead; a debug
+APK installs, but it cannot update (or be updated by) a release build.
+
+The native update code is `android/app/src/main/java/com/dailyrip/app/UpdaterPlugin.java`
+(download, SHA-256 check, installer intent through the app's FileProvider), registered in
+`MainActivity.java`. The manifest asks for `REQUEST_INSTALL_PACKAGES`.
+
+To install on a phone: send the APK (or the link above) to the phone, tap it and allow
+installation from that app (Files/Chrome).
 
 ## iPhone / iPad (Apple)
 
@@ -179,7 +260,7 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-60 tests with Node's built-in test runner:
+74 tests with Node's built-in test runner:
 
 - `test/cards.test.js` – 19 cards, ids, stats, rarity pools, odds, third card never Common,
   pack sorted by rarity.
@@ -190,6 +271,10 @@ npm test
   extra rip reward, loss resets streak, pass-and-play gives no reward.
 - `test/ai.test.js` – difficulty card pools, smart moves for Hard, legal moves only,
   Normal is not perfect, Easy can pass.
+- `test/updater.test.js` – version parsing and comparison (numbers, not strings), broken
+  versions never count as an update, SHA-256 checksum match and mismatch, checksum of a real
+  file and of a changed file, version file parsing and unsafe links, current / available /
+  invalid decisions, version number sync across `version.js`, `version.json` and `package.json`.
 
 ## Adding or changing cards
 

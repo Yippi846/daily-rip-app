@@ -17,6 +17,8 @@ import {
   totalCards,
 } from './profile.js';
 import { STORAGE_KEY, detectStorage } from './storage.js';
+import { ANDROID_DOWNLOAD_URL, APP_VERSION, RELEASES_URL, UPDATE_MANIFEST_URL } from './version.js';
+import { evaluateUpdate, formatBytes } from './updater.js';
 
 const PVP_P2 = 'p2';
 
@@ -30,6 +32,9 @@ let aiTimer = null;
 let revealState = null;
 let pendingConfirm = null;
 let homeFreeState = null;
+let updateCheck = { status: 'idle', version: null, notes: [], manifest: null, asset: null, error: null };
+let updateFlow = null;
+let updateOffProgress = null;
 
 const view = document.getElementById('view');
 const overlay = document.getElementById('overlay');
@@ -807,6 +812,365 @@ function showConfirm({ emoji, title, text, confirmLabel, danger = false, key }) 
 }
 
 // ---------------------------------------------------------------------------
+// Updates (check only; nothing is downloaded or installed without a yes)
+// ---------------------------------------------------------------------------
+
+function updatePlatform() {
+  if (window.dailyRipUpdater) return 'windows';
+  const cap = window.Capacitor;
+  const name = cap && typeof cap.getPlatform === 'function' ? cap.getPlatform() : null;
+  if (name === 'android') return 'android';
+  if (name === 'ios') return 'ios';
+  return 'web';
+}
+
+function updateStatusText() {
+  switch (updateCheck.status) {
+    case 'checking':
+      return 'Checking for updates…';
+    case 'current':
+      return `You have the newest version (${updateCheck.version}).`;
+    case 'available':
+      return `Version ${updateCheck.version} is available.`;
+    case 'error':
+      return updateCheck.error || 'Could not check for updates.';
+    default:
+      return 'Not checked yet.';
+  }
+}
+
+function refreshUpdateStatus() {
+  const el = document.getElementById('updateStatus');
+  if (el) el.textContent = updateStatusText();
+  const btn = document.getElementById('updateCheckBtn');
+  if (btn) {
+    btn.disabled = updateCheck.status === 'checking';
+    btn.textContent = updateCheck.status === 'checking' ? 'Checking…' : 'Check for updates';
+  }
+  const again = document.getElementById('updateShowBtn');
+  if (again) again.hidden = !(updateCheck.status === 'available' && updateCheck.manifest);
+}
+
+function canOpenUpdateOverlay() {
+  if (battleState && battleState.battle && battleState.battle.status === 'active') return false;
+  return overlay.classList.contains('hidden');
+}
+
+function defaultPageUrl(platform) {
+  return platform === 'android' ? ANDROID_DOWNLOAD_URL : RELEASES_URL;
+}
+
+async function fetchManifestText(platform) {
+  if (platform === 'windows') {
+    const res = await window.dailyRipUpdater.fetchManifest(UPDATE_MANIFEST_URL);
+    if (!res || !res.ok) throw new Error((res && res.error) || 'Could not check for updates.');
+    return res.text;
+  }
+  let response;
+  try {
+    response = await fetch(UPDATE_MANIFEST_URL, { cache: 'no-store' });
+  } catch {
+    throw new Error('Could not reach the update server. Check your internet connection.');
+  }
+  if (!response.ok) throw new Error(`The version file could not be loaded (HTTP ${response.status}).`);
+  return response.text();
+}
+
+async function checkForUpdates({ manual = false } = {}) {
+  if (updateCheck.status === 'checking') return;
+  const platform = updatePlatform();
+  updateCheck = { ...updateCheck, status: 'checking', error: null };
+  refreshUpdateStatus();
+  try {
+    const text = await fetchManifestText(platform);
+    const result = evaluateUpdate(text, APP_VERSION, platform);
+    if (result.state === 'invalid') throw new Error(result.error || 'The version file is not valid.');
+    updateCheck = {
+      status: result.state,
+      version: result.version,
+      notes: result.notes,
+      manifest: result.manifest,
+      asset: result.asset,
+      error: null,
+    };
+    if (result.state === 'available') {
+      if (manual || canOpenUpdateOverlay()) {
+        updateFlow = { phase: 'available' };
+        showUpdateOverlay();
+      }
+    } else if (manual) {
+      toast(`You have the newest version (${APP_VERSION}).`);
+    }
+  } catch (error) {
+    updateCheck = {
+      ...updateCheck,
+      status: 'error',
+      error: error && error.message ? error.message : 'Could not check for updates.',
+    };
+    if (manual) toast(updateCheck.error);
+  }
+  refreshUpdateStatus();
+}
+
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Try the older way below.
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function openWebLink(url) {
+  if (!url) return;
+  const cap = window.Capacitor;
+  if (cap && typeof cap.getPlatform === 'function' && cap.getPlatform() !== 'web') {
+    window.open(url, '_system');
+  } else {
+    window.open(url, '_blank', 'noopener');
+  }
+}
+
+function updateNotesHtml(notes) {
+  if (!notes || !notes.length) return '';
+  return `<ul class="update-notes">${notes.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>`;
+}
+
+function updateLinkHtml(url, label) {
+  return `
+    <div class="update-link">
+      <code>${esc(url)}</code>
+      <div class="rip-actions" style="margin-top:10px">
+        <button type="button" class="btn primary big" data-action="update-open" data-url="${esc(url)}">${esc(label)}</button>
+        <button type="button" class="btn big" data-action="update-copy" data-url="${esc(url)}">Copy link</button>
+      </div>
+    </div>`;
+}
+
+function showUpdateOverlay() {
+  const manifest = updateCheck.manifest;
+  if (!manifest) return;
+  const platform = updatePlatform();
+  const phase = updateFlow ? updateFlow.phase : 'available';
+  const asset = updateCheck.asset;
+  const sub = `<p class="result-sub">You have Daily Rip ${esc(APP_VERSION)}.</p>`;
+  const notes = updateNotesHtml(manifest.notes);
+  let body = '';
+
+  if (phase === 'available') {
+    const heading = `<div class="result-title">Version ${esc(manifest.version)} is available</div>`;
+    if (platform === 'windows') {
+      body = `
+        ${heading}${sub}${notes}
+        <p class="update-plain">Daily Rip downloads the new build, checks it, then replaces the app and restarts. Your cards, coins and save are not touched.</p>
+        <div class="rip-actions">
+          <button type="button" class="btn primary big" data-action="update-install">Download and install</button>
+          <button type="button" class="btn big" data-action="close">Later</button>
+        </div>`;
+    } else if (platform === 'android') {
+      if (asset && asset.url && asset.sha256) {
+        body = `
+          ${heading}${sub}${notes}
+          <p class="update-plain">Daily Rip downloads the new APK and opens the Android installer. Tap Install to finish. Your save is not touched.</p>
+          <div class="rip-actions">
+            <button type="button" class="btn primary big" data-action="update-install">Download and install</button>
+            <button type="button" class="btn big" data-action="close">Later</button>
+          </div>`;
+      } else {
+        body = `
+          ${heading}${sub}${notes}
+          <p class="update-plain">Download the new APK and open it to install. Your save is not touched.</p>
+          ${updateLinkHtml((asset && asset.url) || ANDROID_DOWNLOAD_URL, 'Open download link')}
+          <div class="rip-actions"><button type="button" class="btn big" data-action="close">Later</button></div>`;
+      }
+    } else {
+      const label = platform === 'ios' ? 'A new version is available' : `Version ${manifest.version} is available`;
+      const url = (asset && asset.url) || RELEASES_URL;
+      const plain = platform === 'ios'
+        ? 'On iPhone and iPad, updates come from the App Store or TestFlight. Daily Rip cannot install an update by itself.'
+        : 'Download the new version from the releases page.';
+      body = `
+        <div class="result-title">${esc(label)}</div>${sub}${notes}
+        <p class="update-plain">${plain}</p>
+        ${updateLinkHtml(url, platform === 'ios' ? 'Open update page' : 'Open download page')}
+        <div class="rip-actions"><button type="button" class="btn big" data-action="close">Later</button></div>`;
+    }
+  } else if (phase === 'downloading') {
+    const percent = updateFlow.percent;
+    const sizeText = updateFlow.total
+      ? `${formatBytes(updateFlow.received)} of ${formatBytes(updateFlow.total)}`
+      : formatBytes(updateFlow.received);
+    body = `
+      <div class="result-title">Downloading version ${esc(manifest.version)}…</div>
+      <div class="update-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent ?? 0}">
+        <div class="update-bar ${percent == null ? 'indeterminate' : ''}" id="updateBar" style="width:${percent == null ? 30 : percent}%"></div>
+      </div>
+      <p class="result-sub" id="updateProgressText">${esc(sizeText || 'Starting download…')}</p>`;
+  } else if (phase === 'restarting') {
+    body = `
+      <div class="result-emoji" aria-hidden="true">🔄</div>
+      <div class="result-title">Restarting…</div>
+      <p class="result-sub">Daily Rip closes now and starts again with version ${esc(manifest.version)}.</p>`;
+  } else if (phase === 'ready') {
+    body = `
+      <div class="result-emoji" aria-hidden="true">✅</div>
+      <div class="result-title">Update ready</div>
+      <p class="result-sub">Daily Rip ${esc(manifest.version)} is ready. Restart the app to finish.</p>
+      <p class="update-plain">The old app file is renamed to DailyRip.exe.old and the new files are copied into place. Your save is not touched.</p>
+      <div class="rip-actions">
+        <button type="button" class="btn primary big" data-action="update-restart">Restart now</button>
+        <button type="button" class="btn big" data-action="close">Later</button>
+      </div>`;
+  } else if (phase === 'installing') {
+    const status = updateFlow.status;
+    let title = 'Preparing the update…';
+    let text = 'Daily Rip is downloading the new APK. The Android installer opens when the download is done.';
+    if (status === 'installer') {
+      title = 'Installer open';
+      text = 'Follow the prompts on your phone to finish the update. Your save is not touched.';
+    } else if (status === 'permission') {
+      title = 'Allow installs first';
+      text = 'In Settings, turn on "Allow from this source" for Daily Rip. Then come back and tap "Install again".';
+    }
+    body = `
+      <div class="result-emoji" aria-hidden="true">📲</div>
+      <div class="result-title">${esc(title)}</div>
+      <p class="result-sub">${esc(text)}</p>
+      <div class="rip-actions">
+        ${status === 'permission' ? '<button type="button" class="btn primary big" data-action="update-install">Install again</button>' : ''}
+        <button type="button" class="btn big" data-action="close">Done</button>
+      </div>
+      ${updateLinkHtml((asset && asset.url) || ANDROID_DOWNLOAD_URL, 'Open download link in browser')}`;
+  } else if (phase === 'error') {
+    body = `
+      <div class="result-emoji" aria-hidden="true">⚠️</div>
+      <div class="result-title">Update failed</div>
+      <p class="result-sub">${esc(updateFlow.error || 'Something went wrong.')}</p>
+      <div class="rip-actions">
+        <button type="button" class="btn primary big" data-action="update-install">Try again</button>
+        <button type="button" class="btn big" data-action="close">Close</button>
+      </div>
+      ${updateLinkHtml((asset && asset.url) || defaultPageUrl(platform), 'Open download page')}`;
+  }
+
+  overlay.className = 'overlay';
+  overlay.innerHTML = `<div class="overlay-panel narrow update-panel">${body}</div>`;
+}
+
+function updateProgressUi() {
+  if (!updateFlow || updateFlow.phase !== 'downloading') return;
+  const bar = document.getElementById('updateBar');
+  const text = document.getElementById('updateProgressText');
+  const percent = updateFlow.percent;
+  if (bar) {
+    bar.classList.toggle('indeterminate', percent == null);
+    bar.style.width = `${percent == null ? 30 : percent}%`;
+  }
+  if (text) {
+    const sizeText = updateFlow.total
+      ? `${formatBytes(updateFlow.received)} of ${formatBytes(updateFlow.total)}`
+      : formatBytes(updateFlow.received);
+    text.textContent = sizeText || 'Starting download…';
+  }
+}
+
+async function startUpdateInstall() {
+  const manifest = updateCheck.manifest;
+  if (!manifest) return;
+  const platform = updatePlatform();
+  const asset = updateCheck.asset;
+
+  if (platform === 'windows') {
+    if (!asset || !asset.url || !asset.sha256) {
+      updateFlow = { phase: 'error', error: 'The version file has no Windows download for this release.' };
+      showUpdateOverlay();
+      return;
+    }
+    updateFlow = { phase: 'downloading', percent: 0, received: 0, total: asset.size || 0 };
+    showUpdateOverlay();
+    if (updateOffProgress) {
+      updateOffProgress();
+      updateOffProgress = null;
+    }
+    updateOffProgress = window.dailyRipUpdater.onProgress((progress) => {
+      if (updateFlow && updateFlow.phase === 'downloading') {
+        updateFlow = { ...updateFlow, ...progress };
+        updateProgressUi();
+      }
+    });
+    let result;
+    try {
+      result = await window.dailyRipUpdater.download(asset, manifest.version);
+    } catch {
+      result = { ok: false, error: 'The update could not be downloaded.' };
+    }
+    if (updateOffProgress) {
+      updateOffProgress();
+      updateOffProgress = null;
+    }
+    updateFlow = result && result.ok
+      ? { phase: 'ready' }
+      : { phase: 'error', error: (result && result.error) || 'The update could not be downloaded.' };
+    showUpdateOverlay();
+    return;
+  }
+
+  if (platform === 'android') {
+    const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Updater;
+    if (!asset || !asset.url || !asset.sha256 || !plugin || typeof plugin.installApk !== 'function') {
+      openWebLink((asset && asset.url) || ANDROID_DOWNLOAD_URL);
+      return;
+    }
+    updateFlow = { phase: 'installing', status: 'downloading' };
+    showUpdateOverlay();
+    let result;
+    try {
+      result = await plugin.installApk({ url: asset.url, sha256: asset.sha256 });
+    } catch {
+      result = { status: 'error', message: 'The updater could not start.' };
+    }
+    if (result && result.status === 'installer') updateFlow = { phase: 'installing', status: 'installer' };
+    else if (result && result.status === 'permission') updateFlow = { phase: 'installing', status: 'permission' };
+    else updateFlow = { phase: 'error', error: (result && result.message) || 'The update could not be downloaded.' };
+    showUpdateOverlay();
+    return;
+  }
+
+  openWebLink((asset && asset.url) || defaultPageUrl(platform));
+}
+
+async function restartForUpdate() {
+  updateFlow = { phase: 'restarting' };
+  showUpdateOverlay();
+  try {
+    const result = await window.dailyRipUpdater.install();
+    if (!result || !result.ok) {
+      updateFlow = { phase: 'error', error: (result && result.error) || 'The app could not restart.' };
+      showUpdateOverlay();
+    }
+  } catch {
+    updateFlow = { phase: 'error', error: 'The app could not restart.' };
+    showUpdateOverlay();
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Profile
 // ---------------------------------------------------------------------------
 
@@ -863,6 +1227,19 @@ function renderProfile() {
           <li>The first card to reach 0 HP loses. Win vs Computer for <b>${BATTLE_REWARD.coins} coins</b> and <b>${BATTLE_REWARD.extraRips} extra rip</b>.</li>
         </ul>
       </div>
+    </section>
+
+    <section class="panel" style="margin-top:14px">
+      <div class="section-title">Updates</div>
+      <div class="update-row">
+        <div>
+          <b>Daily Rip ${esc(APP_VERSION)}</b>
+          <div class="muted" style="font-size:13px" id="updateStatus">${esc(updateStatusText())}</div>
+        </div>
+        <button type="button" class="btn small" id="updateCheckBtn" data-action="check-updates" ${updateCheck.status === 'checking' ? 'disabled' : ''}>${updateCheck.status === 'checking' ? 'Checking…' : 'Check for updates'}</button>
+      </div>
+      <button type="button" class="btn small ghost" id="updateShowBtn" data-action="show-update" style="margin-top:10px" ${updateCheck.status === 'available' && updateCheck.manifest ? '' : 'hidden'}>Show update</button>
+      <p class="muted" style="font-size:12.5px;margin-top:10px">Daily Rip checks for a new version at startup. It only downloads or installs an update after you say yes.</p>
     </section>
 
     <section class="panel" style="margin-top:14px">
@@ -944,6 +1321,15 @@ function handleViewClick(event) {
         });
       }
       break;
+    case 'check-updates':
+      checkForUpdates({ manual: true });
+      break;
+    case 'show-update':
+      if (updateCheck.manifest) {
+        updateFlow = { phase: 'available' };
+        showUpdateOverlay();
+      }
+      break;
     case 'reset-progress':
       showConfirm({
         emoji: '⚠️',
@@ -979,6 +1365,20 @@ function handleOverlayClick(event) {
     case 'close':
       hideOverlay();
       break;
+    case 'update-install':
+      startUpdateInstall();
+      break;
+    case 'update-restart':
+      restartForUpdate();
+      break;
+    case 'update-open':
+      openWebLink(el.dataset.url || RELEASES_URL);
+      break;
+    case 'update-copy': {
+      const ok = await copyText(el.dataset.url || RELEASES_URL);
+      toast(ok ? 'Link copied.' : 'Could not copy the link.');
+      break;
+    }
     case 'handoff-ok': {
       const state = battleState;
       hideOverlay();
@@ -1055,6 +1455,12 @@ overlay.addEventListener('click', handleOverlayClick);
 
 setInterval(tick, 1000);
 render();
+
+// Check for a new version shortly after startup. The result is only a note or
+// a question; nothing is downloaded or installed until the user taps yes.
+setTimeout(() => {
+  if (updateCheck.status === 'idle') checkForUpdates({ manual: false });
+}, 2000);
 
 // Small read-only hook for automated checks and debugging.
 window.__dailyRip = {

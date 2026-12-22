@@ -1,15 +1,23 @@
 #!/usr/bin/env bash
 # Recreates the native Android and iOS platform projects and app icons from
 # the shared app/ folder. Run this after a fresh clone that has no android/
-# or ios/ folder yet.
+# or ios/ folder yet. Safe to run again: existing folders are only synced.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
 npm install
-npx cap add android
-npx cap add ios
-if [ -f assets/icon-only.png ]; then
-  npx capacitor-assets generate --android --ios
+if [ ! -d android ]; then
+  npx cap add android
+else
+  npx cap sync android
 fi
+if [ ! -d ios ]; then
+  npx cap add ios
+else
+  npx cap sync ios
+fi
+# Build the app icon from assets/icon.svg when the PNG files are missing.
+node scripts/make-icon.js
+npx capacitor-assets generate --android --ios
 echo "Platforms ready. Next: npm run build:android, or npx cap open ios on a Mac."

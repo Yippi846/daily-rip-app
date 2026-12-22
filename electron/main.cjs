@@ -5,6 +5,7 @@
 const { app, BrowserWindow, Menu, ipcMain, protocol, net, shell } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const updater = require('./updater.cjs');
 
 const APP_ROOT = path.join(__dirname, '..', 'app');
 const SAVE_FILE = () => path.join(app.getPath('userData'), 'save.json');
@@ -47,6 +48,18 @@ ipcMain.on('daily-rip:save-path', (event) => {
   event.returnValue = SAVE_FILE();
 });
 
+// Updater: the app only downloads or installs after the user says yes.
+ipcMain.handle('updater:fetch', (_event, url) => updater.fetchManifest(url));
+
+ipcMain.handle('updater:download', (event, payload) => {
+  const { entry, version } = payload || {};
+  return updater.downloadAndStage(entry, version, (progress) => {
+    if (!event.sender.isDestroyed()) event.sender.send('updater:progress', progress);
+  });
+});
+
+ipcMain.handle('updater:install', () => updater.applyAndRestart());
+
 app.whenReady().then(() => {
   protocol.handle('app', (request) => {
     const url = new URL(request.url);
@@ -59,6 +72,7 @@ app.whenReady().then(() => {
   });
 
   Menu.setApplicationMenu(null);
+  updater.cleanupAfterUpdate();
   createWindow();
 
   app.on('activate', () => {

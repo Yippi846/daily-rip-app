@@ -29,6 +29,30 @@ function writeAll() {
   }
 }
 
+// Updater bridge. The app asks the main process to check, download and install.
+contextBridge.exposeInMainWorld('dailyRipUpdater', {
+  platform: 'windows',
+  fetchManifest(url) {
+    return ipcRenderer.invoke('updater:fetch', String(url));
+  },
+  download(entry, version) {
+    return ipcRenderer.invoke('updater:download', {
+      entry: entry
+        ? { url: String(entry.url || ''), sha256: String(entry.sha256 || ''), size: Number(entry.size) || 0 }
+        : null,
+      version: String(version || ''),
+    });
+  },
+  install() {
+    return ipcRenderer.invoke('updater:install');
+  },
+  onProgress(callback) {
+    const listener = (_event, progress) => callback(progress);
+    ipcRenderer.on('updater:progress', listener);
+    return () => ipcRenderer.removeListener('updater:progress', listener);
+  },
+});
+
 contextBridge.exposeInMainWorld('dailyRipStore', {
   getItem(key) {
     const all = readAll();

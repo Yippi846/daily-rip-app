@@ -1,6 +1,6 @@
 {
   "name": "daily-rip-app",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Daily Rip - a standalone creature card game for Windows, iPhone/iPad and Android",
   "type": "module",
@@ -11,18 +11,22 @@
     "electron": "electron .",
     "build:windows": "bash scripts/build-windows.sh",
     "build:android": "bash scripts/build-android.sh",
-    "sync:ios": "npx cap sync ios"
+    "sync:ios": "npx cap sync ios",
+    "manifest": "node scripts/make-manifest.js",
+    "release": "bash scripts/publish-release.sh"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",
     "@capacitor/core": "^7.0.0",
-    "@capacitor/ios": "^7.0.0"
+    "@capacitor/ios": "^7.0.0",
+    "adm-zip": "^0.5.16"
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^7.0.0",
     "@electron/packager": "^18.3.6",
-    "electron": "^33.0.0"
+    "electron": "^33.0.0",
+    "sharp": "^0.33.5"
   },
   "productName": "Daily Rip",
   "author": "Ani",

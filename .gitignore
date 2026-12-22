@@ -15,3 +15,7 @@ ios/App/build/
 ios/App/DerivedData/
 ios/App/App/public/
 ios/App/capacitor.config.json
+
+# Android release signing key (the GitHub Actions copy is in signing/)
+android/keystore/
+android/keystore.properties
