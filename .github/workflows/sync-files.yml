@@ -18,8 +18,8 @@ jobs:
       - name: Apply queued files
         run: |
           rm -rf app
-          base64 -d .github/sync-fix.b64 | xz -d | tar xf - -C .
-          rm -f .github/sync-fix.b64
+          cat .github/sync-fix.b64 .github/sync-fix-2.b64 | base64 -d | xz -d | tar xf - -C .
+          rm -f .github/sync-fix.b64 .github/sync-fix-2.b64
           git config user.name "Freebuff"
           git config user.email "noreply@freebuff.com"
           git add -A
