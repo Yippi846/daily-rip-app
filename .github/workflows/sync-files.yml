@@ -1,0 +1,23 @@
+name: Sync files (one time)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply queued files
+        run: |
+          base64 -d .github/sync-payload.b64 | xz -d | tar xf - -C .
+          git apply --whitespace=nowarn update.patch
+          rm -f update.patch .github/sync-payload.b64
+          git config user.name "Freebuff"
+          git config user.email "noreply@freebuff.com"
+          git add -A
+          git commit -m "Add in-app auto updater for Windows, Android and iOS, release scripts, tests and release notes; bump to 1.1.0"
+          git push
