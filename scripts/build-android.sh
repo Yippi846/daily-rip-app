@@ -15,6 +15,7 @@ cd "$(dirname "$0")/.."
 export PATH="$JAVA_HOME/bin:$PATH"
 
 npx cap sync android
+node scripts/set-version.js
 cd android
 if [ -f keystore.properties ] && [ -f keystore/daily-rip-release.jks ]; then
   ./gradlew assembleRelease --no-daemon

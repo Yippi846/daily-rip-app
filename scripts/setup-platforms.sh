@@ -17,6 +17,8 @@ if [ ! -d ios ]; then
 else
   npx cap sync ios
 fi
+# Copy versionName / versionCode / iOS version from app/version.json.
+node scripts/set-version.js
 # Build the app icon from assets/icon.svg when the PNG files are missing.
 node scripts/make-icon.js
 npx capacitor-assets generate --android --ios
