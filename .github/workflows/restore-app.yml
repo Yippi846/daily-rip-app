@@ -1,0 +1,27 @@
+name: Restore app folder (one time)
+
+on:
+  push:
+    branches:
+      - sync-run3
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Restore app files from history and keep the fixed main.js
+        run: |
+          git checkout ffdd059c5ae3ad463d1c141bfccfc034a4e6d518 -- app
+          git show origin/main:app/js/main.js > app/js/main.js
+          sed -i '/Card data is reused from Yippi846\/daily-rip/d' app/js/cards.js
+          git config user.name "Freebuff"
+          git config user.email "noreply@freebuff.com"
+          git add -A
+          git commit -m "Restore app/index.html, styles.css and game scripts (removed by the sync step)"
+          git push origin HEAD:main
