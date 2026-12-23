@@ -83,8 +83,8 @@ test('stats stay in a fair band per rarity; the special card is far stronger', (
   }
   const special = getCard(UNTOUCHABLE_ID);
   assert.equal(special.rarity, SPECIAL_RARITY);
-  assert.equal(special.attack, 20);
-  assert.equal(special.health, 20);
+  assert.equal(special.attack, 3939);
+  assert.equal(special.health, 3939);
   assert.ok(special.attack + special.health > 21, 'stronger than any legendary');
 });
 

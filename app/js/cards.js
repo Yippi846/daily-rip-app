@@ -940,14 +940,31 @@ const RAW_CARDS = [
     name: 'Freddie Mercury',
     emoji: '🎤',
     rarity: 'untouchable',
-    attack: 20,
-    health: 20,
+    attack: 3939,
+    health: 3939,
     ability: {
       name: 'Untouchable',
       type: 'untouchable',
       value: 0,
       text: 'Takes no damage. No attack or ability can hurt or stop him.',
     },
+    // Two named attacks. Freddie_Mercury picks either one on every turn.
+    moves: [
+      {
+        id: 'death-on-two-legs',
+        name: 'Death on Two Legs',
+        type: 'strike',
+        text: 'Hits hard. Deals 3939 damage.',
+      },
+      {
+        id: 'mr-bad-guy',
+        name: 'Mr. Bad Guy',
+        type: 'bad-guy',
+        boost: 500,
+        heal: 500,
+        text: 'Next attack deals +500 damage. Heal 500 HP.',
+      },
+    ],
   },
 ];
 

@@ -29,9 +29,12 @@ This project is a port of the rules and the original 19 cards from the Discord b
   is painted card-style art (ink lines, soft watercolour shading, a small natural scene behind
   the creature).
 - **Freddie Mercury – the Untouchable card** – one special 101st card with a real photograph
-  of Freddie Mercury and a gold border and shine. Rarity **Untouchable**, attack 20, health 20,
-  ability **Untouchable**: he takes no damage, and no attack or ability can stun, drain or stop
-  him. The card never comes from a rip, **Rip all**, a reward or a computer pick, and it is not
+  of Freddie Mercury and a holographic diamond border (a rainbow ring with a slow moving
+  shine). Rarity **Untouchable** in gold, attack **3939**, health **3939** (shown as 3939
+  everywhere, never rounded). Ability **Untouchable**: he takes no damage, and no attack or
+  ability can stun, drain or stop him. Two named moves, picked on every turn: **Death on Two
+  Legs** (deals 3939 damage) and **Mr. Bad Guy** (next attack +500 damage, heals 500 HP). The
+  other 100 cards are unchanged. The card never comes from a rip, **Rip all**, a reward or a computer pick, and it is not
   in the normal card list. Only the username `Freddie_Mercury` gets it: the online service gives
   it to that account once, when the name is claimed (or the next time the Online tab opens with
   that saved name). Other players never get it and cannot pick it in an online battle. When
@@ -258,8 +261,9 @@ recreate them from `app/` and `assets/icon-only.png`.
   **0 HP** loses.
 - Winner reward: **25 coins + 1 extra rip**.
 - **Untouchable** (Freddie Mercury only): takes no damage from attacks or drain, cannot be
-  stunned, and does not lose a turn. His ability is a taunt and works once per battle like any
-  ability. The computer never picks this card.
+  stunned, and does not lose a turn. He has two named moves instead of the one ability, and
+  either move can be used on every turn: **Death on Two Legs** (3939 damage) and **Mr. Bad Guy**
+  (+500 on the next attack, heals 500 HP). The computer never picks this card.
 
 ## Run in a browser (fastest way to look at it)
 
@@ -343,17 +347,20 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-123 tests with Node's built-in test runner:
+130 tests with Node's built-in test runner:
 
 - `test/cards.test.js` – 100 normal cards plus the 1 special card (101 total), unique ids and
-  names, rarity counts (36/30/22/12), fair stat and ability bands, the special card is 20/20
-  with the Untouchable ability, every card has a small JPEG picture that exists, pictures are in
-  the offline cache, odds, third card never Common, pack sorted by rarity.
-- `test/freddie.test.js` – the Freddie Mercury card and its real photo (256×256 JPEG), gold
-  style in the stylesheet, never in packs, Rip all or computer picks, granted only by claiming
-  `Freddie_Mercury` (also through `GET /api/grant`), other names get nothing, online pick of
-  the card is refused for other players, the battle shows the photo card, and Untouchable takes
-  no damage, cannot be stunned or drained, and wins with full HP.
+  names, rarity counts (36/30/22/12), fair stat and ability bands, the special card is
+  3939/3939 with the Untouchable ability, every card has a small JPEG picture that exists,
+  pictures are in the offline cache, odds, third card never Common, pack sorted by rarity.
+- `test/freddie.test.js` – the Freddie Mercury card and its real photo (256×256 JPEG), 3939
+  attack and health shown as the real values, the two named moves (Death on Two Legs and
+  Mr. Bad Guy) work and can be chosen on every turn, the holographic border class is only on
+  the Freddie card (other 100 cards unchanged), no sound, never in packs, Rip all or computer
+  picks, granted only by claiming `Freddie_Mercury` (also through `GET /api/grant`), other
+  names get nothing, online pick is refused for other players, the battle shows the photo card,
+  Untouchable takes no damage, cannot be stunned or drained, and the computer does not crash
+  against 3939.
 - `test/game.test.js` – battle rules: turn order, attack, shield, boost, heal cap, stun,
   drain, pass, ability used once, 0 HP win, no moves after the end, log cap.
 - `test/profile.test.js` – daily rip on a saved profile, 00:00 UTC reset, extra rips,

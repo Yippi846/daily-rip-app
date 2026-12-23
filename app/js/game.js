@@ -93,11 +93,19 @@ function opponentOf(battle, userId) {
 
 /** Apply damage to a side. Shield soaks damage first and is used up. */
 function hit(target, rawDamage) {
-  const blocked = Math.min(target.shield, rawDamage);
-  target.shield -= blocked;
-  const dealt = rawDamage - blocked;
+  const raw = Number.isFinite(rawDamage) ? Math.max(0, Math.floor(rawDamage)) : 0;
+  const shielded = Number.isFinite(target.shield) ? Math.max(0, target.shield) : 0;
+  const blocked = Math.min(shielded, raw);
+  target.shield = shielded - blocked;
+  const dealt = raw - blocked;
   target.hp = Math.max(0, target.hp - dealt);
   return { dealt, blocked };
+}
+
+/** Find a named move on a card. Returns undefined for normal cards. */
+export function getCardMove(card, moveId) {
+  if (!card || !Array.isArray(card.moves)) return undefined;
+  return card.moves.find((move) => move.id === moveId);
 }
 
 /**
@@ -230,6 +238,41 @@ export function applyAction(battle, userId, action) {
       }
       default:
         throw new Error(`Unknown ability type: ${ability.type}`);
+    }
+  } else if (typeof action === 'string' && action.startsWith('move:')) {
+    // Named moves (Freddie Mercury). Either move can be used on every turn.
+    const moveId = action.slice('move:'.length);
+    const move = getCardMove(card, moveId);
+    if (!move) {
+      return { ok: false, error: `${card.name} has no move "${moveId}".`, events, battle };
+    }
+    if (move.type === 'strike') {
+      const raw = card.attack + (Number.isFinite(me.boost) ? me.boost : 0);
+      const hadBoost = me.boost;
+      me.boost = 0;
+      if (isUntouchable(foe)) {
+        events.push(
+          `${card.emoji} ${me.name} uses ${move.name} for ${raw} damage. ${foe.name} is Untouchable and takes no damage. ${foe.name} has ${foe.hp} HP left.`,
+        );
+      } else {
+        const { dealt, blocked } = hit(foe, raw);
+        let line = `${card.emoji} ${me.name} uses ${move.name} with ${card.name} for ${dealt} damage`;
+        if (hadBoost > 0) line += ` (includes +${hadBoost} boost)`;
+        if (blocked > 0) line += ` (${blocked} blocked by shield)`;
+        line += `. ${foe.name} has ${foe.hp} HP left.`;
+        events.push(line);
+      }
+    } else if (move.type === 'bad-guy') {
+      const boost = Number.isFinite(move.boost) ? move.boost : 0;
+      const heal = Number.isFinite(move.heal) ? move.heal : 0;
+      me.boost = (Number.isFinite(me.boost) ? me.boost : 0) + boost;
+      const before = me.hp;
+      me.hp = Math.min(me.max_hp, me.hp + heal);
+      events.push(
+        `${card.emoji} ${me.name} uses ${move.name}. Next attack deals +${me.boost} damage and heals ${me.hp - before} HP. ${me.name} has ${me.hp} HP.`,
+      );
+    } else {
+      return { ok: false, error: `Unknown move type: ${move.type}`, events, battle };
     }
   } else if (action === 'pass') {
     events.push(`${card.emoji} ${me.name} passes the turn.`);

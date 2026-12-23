@@ -145,6 +145,14 @@ function formatDuration(ms) {
 
 const rarityLabel = (rarity) => RARITY_INFO[rarity].label;
 
+// Large numbers (Freddie Mercury: 3939) get a smaller font class, never a rounded value.
+const bigNum = (...values) => values.some((value) => Number(value) >= 1000);
+const moveIcon = (move) => (move.type === 'strike' ? '🗡️' : '😈');
+const moveSummary = (move, card, boost = 0) =>
+  move.type === 'strike'
+    ? `Deal ${card.attack + boost} damage`
+    : `Boost +${move.boost} · Heal ${move.heal}`;
+
 // ---------------------------------------------------------------------------
 // Reusable HTML
 // ---------------------------------------------------------------------------
@@ -157,7 +165,7 @@ function cardFaceHtml(card, { isNew = false } = {}) {
       <div class="cf-art"><img src="${esc(card.image)}" alt="${esc(card.name)}" loading="lazy" decoding="async"></div>
       <div class="cf-name">${esc(card.name)}</div>
       <div class="cf-rarity">${rarityLabel(card.rarity)}</div>
-      <div class="cf-stats"><span>⚔️ ${card.attack}</span><span>❤️ ${card.health}</span></div>
+      <div class="cf-stats ${bigNum(card.attack, card.health) ? 'big-num' : ''}"><span>⚔️ ${card.attack}</span><span>❤️ ${card.health}</span></div>
       <div class="cf-ability"><b>${esc(ability.name)}</b>: ${esc(ability.text)}</div>
     </div>`;
 }
@@ -175,7 +183,7 @@ function pickerHtml(title, side, selectedId) {
             data-action="pick" data-side="${side}" data-card="${card.id}">
             <img class="pc-art" src="${esc(card.image)}" alt="" loading="lazy" decoding="async">
             <span class="pc-name">${esc(card.name)}</span>
-            <span class="pc-stats">⚔️ ${card.attack} · ❤️ ${card.health}</span>
+            <span class="pc-stats ${bigNum(card.attack, card.health) ? 'big-num' : ''}">⚔️ ${card.attack} · ❤️ ${card.health}</span>
           </button>`,
           )
           .join('')}
@@ -524,7 +532,7 @@ function renderCollection() {
             data-action="detail" data-card="${card.id}">
             <span class="ct-art"><img src="${esc(card.image)}" alt="" loading="lazy" decoding="async"></span>
             <span class="ct-name">${esc(card.name)}</span>
-            <span class="ct-meta"><span>⚔️ ${card.attack}</span><span>❤️ ${card.health}</span></span>
+            <span class="ct-meta ${bigNum(card.attack, card.health) ? 'big-num' : ''}"><span>⚔️ ${card.attack}</span><span>❤️ ${card.health}</span></span>
             <span class="ct-qty">${isOwned ? `×${quantity}` : 'Locked'}</span>
           </button>`;
         })
@@ -543,15 +551,21 @@ function openCardDetail(cardId) {
         <div class="detail-card">${cardFaceHtml(card)}</div>
         <div>
           <div class="detail-info" style="margin-bottom:10px">
-            <div class="stat-box"><div class="sb-label">Attack</div><div class="sb-value">⚔️ ${card.attack}</div></div>
-            <div class="stat-box"><div class="sb-label">Health</div><div class="sb-value">❤️ ${card.health}</div></div>
+            <div class="stat-box"><div class="sb-label">Attack</div><div class="sb-value ${card.attack >= 1000 ? 'big-num' : ''}">⚔️ ${card.attack}</div></div>
+            <div class="stat-box"><div class="sb-label">Health</div><div class="sb-value ${card.health >= 1000 ? 'big-num' : ''}">❤️ ${card.health}</div></div>
             <div class="stat-box"><div class="sb-label">Rarity</div><div class="sb-value rarity-text r-${card.rarity}" style="font-size:17px">${rarityLabel(card.rarity)}</div></div>
             <div class="stat-box"><div class="sb-label">You own</div><div class="sb-value">${qty > 0 ? `×${qty}` : '—'}</div></div>
           </div>
           <div class="detail-ability" style="margin-bottom:10px">
-            <h3>✨ ${esc(card.ability.name)} <span class="muted" style="font-weight:600;font-size:12px">· once per battle</span></h3>
+            <h3>✨ ${esc(card.ability.name)} <span class="muted" style="font-weight:600;font-size:12px">· ${card.ability.type === 'untouchable' ? 'always on' : 'once per battle'}</span></h3>
             <p>${esc(card.ability.text)}</p>
           </div>
+          ${Array.isArray(card.moves) && card.moves.length > 0
+            ? `<div class="detail-ability detail-moves" style="margin-bottom:10px">
+            <h3>🎤 Signature moves <span class="muted" style="font-weight:600;font-size:12px">· pick one each turn</span></h3>
+            ${card.moves.map((move) => `<p><b>${moveIcon(move)} ${esc(move.name)}</b>: ${esc(move.text)}</p>`).join('')}
+          </div>`
+            : ''}
           <p class="owned-line">${qty > 0 ? `In your collection ×${qty}` : card.rarity === SPECIAL_RARITY ? 'Only the username Freddie_Mercury can own this card.' : 'Not in your collection yet. Rip packs to find it.'}</p>
         </div>
       </div>
@@ -611,7 +625,7 @@ function renderBattleSetup() {
         <div class="start-info">
           <span class="sp-label">Your card</span>
           <span class="sp-name">${picked1 ? esc(picked1.name) : 'Pick a card'}</span>
-          ${picked1 ? `<span class="sp-stats">⚔️ ${picked1.attack} · ❤️ ${picked1.health}</span>` : ''}
+          ${picked1 ? `<span class="sp-stats ${bigNum(picked1.attack, picked1.health) ? 'big-num' : ''}">⚔️ ${picked1.attack} · ❤️ ${picked1.health}</span>` : ''}
         </div>
       </div>`
     : `<div class="start-info">
@@ -724,11 +738,15 @@ function fighterHtml(side, { isFoe, isTurn, isWinner }) {
   if (side.shield > 0) badges.push(`<span class="badge shield">🛡️ Shield ${side.shield}</span>`);
   if (side.boost > 0) badges.push(`<span class="badge boost">💥 Boost +${side.boost}</span>`);
   if (side.skip) badges.push(`<span class="badge stun">😵 Stunned</span>`);
-  badges.push(
-    side.ability_used
-      ? `<span class="badge used">✨ Ability used</span>`
-      : `<span class="badge ready">✨ ${esc(card.ability.name)} ready</span>`,
-  );
+  if (card.ability.type === 'untouchable') {
+    badges.push(`<span class="badge ready">✨ ${esc(card.ability.name)} · always on</span>`);
+  } else {
+    badges.push(
+      side.ability_used
+        ? `<span class="badge used">✨ Ability used</span>`
+        : `<span class="badge ready">✨ ${esc(card.ability.name)} ready</span>`,
+    );
+  }
   return `
     <div class="fighter ${isFoe ? 'foe' : 'me'} ${isTurn ? 'active-turn' : ''}">
       ${isWinner ? '<div class="f-crown" aria-label="Winner">🏆</div>' : ''}
@@ -739,7 +757,7 @@ function fighterHtml(side, { isFoe, isTurn, isWinner }) {
           <span class="f-card">${esc(card.name)} · <b class="rarity-text r-${card.rarity}">${rarityLabel(card.rarity)}</b></span>
         </div>
         <div class="hp-bar ${hpClass}"><span style="width:${pct}%"></span></div>
-        <div class="f-hp">❤️ ${side.hp} / ${side.max_hp} HP · ⚔️ ${card.attack}${side.boost > 0 ? ` +${side.boost}` : ''}</div>
+        <div class="f-hp ${bigNum(side.max_hp, card.attack) ? 'big-num' : ''}">❤️ ${side.hp} / ${side.max_hp} HP · ⚔️ ${card.attack}${side.boost > 0 ? ` +${side.boost}` : ''}</div>
         <div class="f-status">${badges.join('')}</div>
       </div>
     </div>`;
@@ -765,6 +783,32 @@ function renderBattleScreen() {
   const controlsEnabled = active && !aiPending && !battleState.handoff && (!isAi || battle.turn === PLAYER_ID);
   const abilityUsed = actorSide.ability_used;
   const canUseAbility = controlsEnabled && canAct(battle, actorId) && !abilityUsed;
+  const actorMoves = Array.isArray(actorCard.moves) && actorCard.moves.length > 0 ? actorCard.moves : null;
+
+  const actionButtons = actorMoves
+    ? `<div class="action-bar moves">
+        ${actorMoves
+          .map(
+            (move) => `<button type="button" class="action-btn move ${move.type}" data-action="move" data-move="${esc(move.id)}" ${controlsEnabled ? '' : 'disabled'}>
+          ${moveIcon(move)} ${esc(move.name)}<small>${esc(moveSummary(move, actorCard, actorSide.boost))}</small>
+        </button>`,
+          )
+          .join('')}
+        <button type="button" class="action-btn pass" data-action="pass" ${controlsEnabled ? '' : 'disabled'}>
+          ⏭️ Pass<small>Skip your move</small>
+        </button>
+      </div>`
+    : `<div class="action-bar">
+        <button type="button" class="action-btn attack" data-action="attack" ${controlsEnabled ? '' : 'disabled'}>
+          ⚔️ Attack<small>Deal ${actorCard.attack + actorSide.boost} damage</small>
+        </button>
+        <button type="button" class="action-btn ability" data-action="ability" ${canUseAbility ? '' : 'disabled'}>
+          ✨ Use ability<small>${abilityUsed ? 'Already used' : esc(actorCard.ability.name)}</small>
+        </button>
+        <button type="button" class="action-btn pass" data-action="pass" ${controlsEnabled ? '' : 'disabled'}>
+          ⏭️ Pass<small>Skip your move</small>
+        </button>
+      </div>`;
 
   const logLines = battle.log.slice(-5);
 
@@ -781,17 +825,7 @@ function renderBattleScreen() {
         ${logLines.length === 0 ? '<p>No moves yet. Pick an action below.</p>' : logLines.map((line) => `<p>${esc(line)}</p>`).join('')}
       </div>
       ${fighterHtml(battle.players[PLAYER_ID], { isFoe: false, isTurn: active && battle.turn === PLAYER_ID, isWinner: finished && battle.winner_id === PLAYER_ID })}
-      <div class="action-bar">
-        <button type="button" class="action-btn attack" data-action="attack" ${controlsEnabled ? '' : 'disabled'}>
-          ⚔️ Attack<small>Deal ${actorCard.attack + actorSide.boost} damage</small>
-        </button>
-        <button type="button" class="action-btn ability" data-action="ability" ${canUseAbility ? '' : 'disabled'}>
-          ✨ Use ability<small>${abilityUsed ? 'Already used' : esc(actorCard.ability.name)}</small>
-        </button>
-        <button type="button" class="action-btn pass" data-action="pass" ${controlsEnabled ? '' : 'disabled'}>
-          ⏭️ Pass<small>Skip your move</small>
-        </button>
-      </div>
+      ${actionButtons}
     </div>`;
 
   const logEl = document.getElementById('battleLog');
@@ -1362,7 +1396,7 @@ function onlinePickingHtml() {
           <div class="pick-card selected r-${card.rarity}">
             <img class="pc-art" src="${esc(card.image)}" alt="" decoding="async">
             <span class="pc-name">${esc(card.name)}</span>
-            <span class="pc-stats">⚔️ ${card.attack} · ❤️ ${card.health}</span>
+            <span class="pc-stats ${bigNum(card.attack, card.health) ? 'big-num' : ''}">⚔️ ${card.attack} · ❤️ ${card.health}</span>
           </div>
         </div>
         <div class="online-wait" style="margin-top:14px"><span class="online-dot"></span>${
@@ -1394,7 +1428,7 @@ function onlinePickingHtml() {
           <button type="button" class="pick-card r-${card.rarity}" data-action="online-pick" data-card="${card.id}">
             <img class="pc-art" src="${esc(card.image)}" alt="" loading="lazy" decoding="async">
             <span class="pc-name">${esc(card.name)}</span>
-            <span class="pc-stats">⚔️ ${card.attack} · ❤️ ${card.health}</span>
+            <span class="pc-stats ${bigNum(card.attack, card.health) ? 'big-num' : ''}">⚔️ ${card.attack} · ❤️ ${card.health}</span>
           </button>`,
           )
           .join('')}
@@ -2128,6 +2162,9 @@ function handleViewClick(event) {
       break;
     case 'ability':
       doAction('ability');
+      break;
+    case 'move':
+      doAction(`move:${el.dataset.move}`);
       break;
     case 'pass':
       doAction('pass');

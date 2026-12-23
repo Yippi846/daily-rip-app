@@ -87,9 +87,18 @@ function bestMove(battle, aiId) {
   const ability = myCard.ability;
   const canAbility = !me.ability_used;
 
-  const rawAttack = myCard.attack + me.boost;
+  const boost = Number.isFinite(me.boost) ? me.boost : 0;
+  const rawAttack = myCard.attack + boost;
   const attackDamage = Math.max(0, rawAttack - foe.shield);
   const attackKills = attackDamage >= foe.hp;
+
+  // 0. Cards with named moves (Freddie Mercury in online battles):
+  //    finish with Death on Two Legs, or boost first with Mr. Bad Guy.
+  if (Array.isArray(myCard.moves) && myCard.moves.length > 0) {
+    if (attackKills) return 'move:death-on-two-legs';
+    if (boost === 0) return 'move:mr-bad-guy';
+    return 'move:death-on-two-legs';
+  }
 
   // 1. Finish the foe now if an attack does it.
   if (attackKills) return 'attack';
@@ -131,6 +140,10 @@ function bestMove(battle, aiId) {
 
 function legalActions(battle, aiId) {
   const me = battle.players[aiId];
+  const card = getCard(me.card_id);
+  if (card && Array.isArray(card.moves) && card.moves.length > 0) {
+    return [...card.moves.map((move) => `move:${move.id}`), 'pass'];
+  }
   const actions = ['attack', 'pass'];
   if (!me.ability_used) actions.push('ability');
   return actions;
@@ -154,6 +167,23 @@ export function chooseAiAction(battle, aiId = AI_ID, difficulty = 'normal', rng 
   if (battle.status !== 'active' || battle.turn !== aiId) return 'attack';
   const me = battle.players[aiId];
   const canAbility = !me.ability_used;
+  const myCard = getCard(me.card_id);
+
+  // Cards with named moves: the auto-player picks one of the two moves.
+  if (myCard && Array.isArray(myCard.moves) && myCard.moves.length > 0) {
+    const moveActions = myCard.moves.map((move) => `move:${move.id}`);
+    const all = [...moveActions, 'pass'];
+    if (difficulty === 'easy') {
+      const weights = moveActions.map((action) => [action, 45]);
+      weights.push(['pass', 10]);
+      return weightedPick(weights, rng);
+    }
+    const smart = bestMove(battle, aiId);
+    if (difficulty === 'hard') return smart;
+    if (rng() < 0.75) return smart;
+    const others = all.filter((action) => action !== smart);
+    return pick(others.length > 0 ? others : [smart], rng);
+  }
 
   if (difficulty === 'easy') {
     const weights = [['attack', 55]];
