@@ -4,8 +4,10 @@ The Daily Rip card game as a standalone app for **Windows**, **iPhone/iPad** and
 No Discord account and no bot token. Single-player play runs on the device and works offline.
 Online battles against a friend use one small online service (see "Online service" below).
 
-Open one free pack of 3 creature cards every day (resets at 00:00 UTC), collect all 100 cards,
+Open one free pack of 3 creature cards every day (resets at 00:00 UTC), collect all 100 creature cards,
 then battle computer opponents (Easy / Normal / Hard) or a friend on the same device.
+The one extra card, **Freddie Mercury** (Untouchable), belongs only to the username
+`Freddie_Mercury` (see "Freddie Mercury – the Untouchable card" below).
 Win a battle against the computer to get **25 coins** and **1 extra rip**.
 
 This project is a port of the rules and the original 19 cards from the Discord bot
@@ -26,7 +28,16 @@ This project is a port of the rules and the original 19 cards from the Discord b
   attack, health and one ability: heal, boost, shield, stun or drain. Since 1.6.0 every picture
   is painted card-style art (ink lines, soft watercolour shading, a small natural scene behind
   the creature).
-- **Collection** – all 100 cards, owned and locked, with a card detail screen.
+- **Freddie Mercury – the Untouchable card** – one special 101st card with a real photograph
+  of Freddie Mercury and a gold border and shine. Rarity **Untouchable**, attack 20, health 20,
+  ability **Untouchable**: he takes no damage, and no attack or ability can stun, drain or stop
+  him. The card never comes from a rip, **Rip all**, a reward or a computer pick, and it is not
+  in the normal card list. Only the username `Freddie_Mercury` gets it: the online service gives
+  it to that account once, when the name is claimed (or the next time the Online tab opens with
+  that saved name). Other players never get it and cannot pick it in an online battle. When
+  `Freddie_Mercury` plays a friend online, the friend sees the photo card in the battle.
+- **Collection** – all 100 normal cards, owned and locked, with a card detail screen. The
+  Untouchable card is shown in the collection only when you own it.
 - **Battles** – Attack / Use ability (once per battle) / Pass. First card at 0 HP loses.
   - **Vs Computer** – three difficulties. A win gives 25 coins and 1 extra rip. The result
     screen has **Battle again**, which starts a new battle right away with the same difficulty
@@ -34,7 +45,9 @@ This project is a port of the rules and the original 19 cards from the Discord b
     screen or home. On the battle screen, Start battle sits in a sticky bar above the cards.
   - **Pass & Play** – two players on one device with a hand-over screen. No rewards.
 - **Online battles (friends)** – new **Online** tab. Pick a username once (3–16 letters, numbers
-  or `_`, no spaces; saved on the device and kept on the online service). One player taps
+  or `_`, no spaces; saved on the device and kept on the online service). The **Change username**
+  button picks a new name; your old name stays taken on the service. The name `Freddie_Mercury`
+  is still free to claim until someone claims it, and that claim gives the Untouchable card. One player taps
   **Create a code** and sends the 6-character code; the other taps **Join with a code**. Each
   player picks one card from their own collection, then the battle runs with the same rules and
   Normal computer logic as a normal battle. A win gives 25 coins and 1 extra rip, once; a loss
@@ -97,6 +110,11 @@ The same `app/` game is hosted as a static site at <https://daily-rip-ivlhbq.fre
   compared without capital letters and without spaces at the ends, so a taken name is refused
   every time. `rooms` holds short-lived battle rooms (code, player tokens, picks, battle result,
   rewarded flag). A room expires 10 minutes after it is made; old rows are cleaned up later.
+- **Freddie_Mercury card rule:** claiming the username `Freddie_Mercury` returns
+  `granted: ["freddie-mercury"]` once. `GET /api/grant?name=..` returns the card only for that
+  username (an empty list for every other name), so a device that saved the name before 1.8.0
+  still gets it. `POST /api/rooms/pick` refuses `freddie-mercury` for any other username
+  (`bad_card`). Usernames are unique and permanent, so only one account can ever have the card.
 - **Address in the apps:** `ONLINE_SERVER` in `app/js/online.js`
   (`https://daily-rip-ivlhbq.freebuff.site`). The web app on the main site calls its own origin;
   the preview site, Windows, Android and iPhone use that full address (CORS is open on /api/*).
@@ -200,7 +218,7 @@ app/                  The game (shared by all platforms)
   index.html
   styles.css
   js/
-    cards.js          Card catalog (100 cards), rarity odds, pack rolling
+    cards.js          Card catalog (100 normal cards + 1 special card), rarity odds, pack rolling
     game.js           Pure rules: daily rip limit, battle turns, win condition
     ai.js             Computer opponent for Easy / Normal / Hard
     profile.js        Player profile: rip, collection, rewards, record
@@ -239,6 +257,9 @@ recreate them from `app/` and `assets/icon-only.png`.
   again. Drain deals damage and heals. Heal never goes over max HP. The first card at
   **0 HP** loses.
 - Winner reward: **25 coins + 1 extra rip**.
+- **Untouchable** (Freddie Mercury only): takes no damage from attacks or drain, cannot be
+  stunned, and does not lose a turn. His ability is a taunt and works once per battle like any
+  ability. The computer never picks this card.
 
 ## Run in a browser (fastest way to look at it)
 
@@ -322,11 +343,17 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-111 tests with Node's built-in test runner:
+123 tests with Node's built-in test runner:
 
-- `test/cards.test.js` – 100 cards, unique ids and names, rarity counts (36/30/22/12), fair
-  stat and ability bands, every card has a small JPEG picture that exists, pictures are in
+- `test/cards.test.js` – 100 normal cards plus the 1 special card (101 total), unique ids and
+  names, rarity counts (36/30/22/12), fair stat and ability bands, the special card is 20/20
+  with the Untouchable ability, every card has a small JPEG picture that exists, pictures are in
   the offline cache, odds, third card never Common, pack sorted by rarity.
+- `test/freddie.test.js` – the Freddie Mercury card and its real photo (256×256 JPEG), gold
+  style in the stylesheet, never in packs, Rip all or computer picks, granted only by claiming
+  `Freddie_Mercury` (also through `GET /api/grant`), other names get nothing, online pick of
+  the card is refused for other players, the battle shows the photo card, and Untouchable takes
+  no damage, cannot be stunned or drained, and wins with full HP.
 - `test/game.test.js` – battle rules: turn order, attack, shield, boost, heal cap, stun,
   drain, pass, ability used once, 0 HP win, no moves after the end, log cap.
 - `test/profile.test.js` – daily rip on a saved profile, 00:00 UTC reset, extra rips,
@@ -368,6 +395,19 @@ highlights, creature big and centred in a small natural scene, no text, no logos
 Each picture is 256x256 JPEG (under 50 KB). A 100-card contact sheet is kept at
 `screenshots/cards-new-100.jpg` to check for text, logos, extra limbs and real characters.
 
+## Photo credit – Freddie Mercury card
+
+`app/images/cards/freddie-mercury.jpg` is a real photograph, not drawn art.
+
+- **Title:** "Freddie Mercury performing in New Haven, CT, November 1977"
+- **Author:** Carl Lender (Flickr: clender), retouched by Lošmi on Wikimedia Commons
+- **Source:** <https://commons.wikimedia.org/wiki/File:Freddie_Mercury_performing_in_New_Haven,_CT,_November_1977.jpg>
+- **License:** Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0),
+  <https://creativecommons.org/licenses/by-sa/3.0/>
+- **Changes:** cropped to his face and shoulders, resized to 256×256 and saved as JPEG. The
+  cropped picture is distributed under the same CC BY-SA 3.0 license.
+- This is a fan card game. It is not endorsed by the photographer or the Freddie Mercury estate.
+
 ## License
 
-MIT
+MIT (the Freddie Mercury photo: CC BY-SA 3.0, see above)

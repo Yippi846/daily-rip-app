@@ -1,8 +1,14 @@
 // Card catalog and pack rolling for Daily Rip.
-// All 100 creatures and their pictures are original and free to use.
+// 100 creatures with original, free-to-use pictures, plus one special card:
+// Freddie Mercury (rarity "untouchable"), owned only by the username Freddie_Mercury.
+// Its picture is a free-licensed photograph (see README.md, "Photo credit").
 // Every card has a picture at images/cards/<id>.jpg (see the image field).
 
 export const RARITIES = ['common', 'rare', 'epic', 'legendary'];
+
+// Special rarity: never in packs, rewards or computer picks. Not part of RARITIES.
+export const SPECIAL_RARITY = 'untouchable';
+export const UNTOUCHABLE_ID = 'freddie-mercury';
 
 // `weight` is used for the first two cards in a pack.
 // `lateWeight` is used for the last card, which never comes out common.
@@ -11,6 +17,7 @@ export const RARITY_INFO = {
   rare: { label: 'Rare', color: 0x3498db, weight: 25, lateWeight: 55 },
   epic: { label: 'Epic', color: 0x9b59b6, weight: 10, lateWeight: 35 },
   legendary: { label: 'Legendary', color: 0xf1c40f, weight: 3, lateWeight: 10 },
+  untouchable: { label: 'Untouchable', color: 0xffd700, weight: 0, lateWeight: 0 },
 };
 
 export const PACK_SIZE = 3;
@@ -926,6 +933,22 @@ const RAW_CARDS = [
     health: 13,
     ability: { name: 'Polar Glow', type: 'drain', value: 4, text: 'Deal 4 damage and heal 4 HP.' },
   },
+
+  // ---------- Special (1) - only for the username Freddie_Mercury ----------
+  {
+    id: 'freddie-mercury',
+    name: 'Freddie Mercury',
+    emoji: '🎤',
+    rarity: 'untouchable',
+    attack: 20,
+    health: 20,
+    ability: {
+      name: 'Untouchable',
+      type: 'untouchable',
+      value: 0,
+      text: 'Takes no damage. No attack or ability can hurt or stop him.',
+    },
+  },
 ];
 
 export const CARDS = RAW_CARDS.map((card) => ({
@@ -934,9 +957,18 @@ export const CARDS = RAW_CARDS.map((card) => ({
 }));
 
 const byId = new Map(CARDS.map((card) => [card.id, card]));
+// Pack pools only hold the four normal rarities. The special card is never here.
 const byRarity = new Map(
   RARITIES.map((rarity) => [rarity, CARDS.filter((card) => card.rarity === rarity)]),
 );
+
+/** The 100 normal cards. Packs, rewards and computer picks use only these. */
+export const NORMAL_CARDS = CARDS.filter((card) => RARITIES.includes(card.rarity));
+
+/** True for the one special card that is not in the packs. */
+export function isSpecialCard(card) {
+  return Boolean(card) && card.rarity === SPECIAL_RARITY;
+}
 
 export const CARD_IDS = CARDS.map((card) => card.id);
 

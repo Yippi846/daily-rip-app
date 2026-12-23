@@ -158,8 +158,16 @@ test('easy AI can pass and can use its ability', () => {
   assert.equal(seen.size, 3);
 });
 
-test('catalog check: all 100 cards are present and AI pools are filled', () => {
-  assert.equal(CARDS.length, 100);
+test('catalog check: all 100 normal cards are present and AI pools are filled', () => {
+  assert.equal(CARDS.length, 101);
+  assert.equal(CARDS.filter((card) => card.rarity !== 'untouchable').length, 100);
   assert.ok(CARDS.filter((card) => card.attack + card.health <= 10).length >= 20, 'easy pool');
   assert.ok(CARDS.filter((card) => card.attack + card.health >= 16).length >= 15, 'hard pool');
+  // The Untouchable card is never picked by the computer.
+  for (const difficulty of ['easy', 'normal', 'hard']) {
+    const rng = seededRng(99);
+    for (let i = 0; i < 500; i += 1) {
+      assert.notEqual(pickAiCard(difficulty, rng).id, 'freddie-mercury');
+    }
+  }
 });

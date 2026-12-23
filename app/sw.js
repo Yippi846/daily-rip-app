@@ -2,7 +2,7 @@
 // Network first: a reload or reopen gets the newest files when online.
 // The cache is only a fallback so the game still opens with no internet.
 
-const CACHE = 'daily-rip-web-v6';
+const CACHE = 'daily-rip-web-v7';
 const CORE = [
   'index.html',
   'styles.css',
@@ -120,6 +120,7 @@ const CORE = [
   'images/cards/celestial-stag.jpg',
   'images/cards/chaos-kitty.jpg',
   'images/cards/aurora-serpent.jpg',
+  'images/cards/freddie-mercury.jpg',
 ];
 
 self.addEventListener('install', (event) => {

@@ -1,7 +1,7 @@
 // Computer opponent logic for single-player battles.
 // Pure functions: no DOM, no storage. Easy to test with a seeded rng.
 
-import { CARDS, getCard } from './cards.js';
+import { NORMAL_CARDS, getCard } from './cards.js';
 import { createBattle } from './game.js';
 
 export const DIFFICULTIES = [
@@ -66,15 +66,16 @@ function cardPower(card) {
 
 /** Pick the computer's card for a difficulty. */
 export function pickAiCard(difficulty = 'normal', rng = Math.random) {
+  // NORMAL_CARDS has the 100 pack cards only. The Untouchable card is never picked.
   if (difficulty === 'easy') {
-    const pool = CARDS.filter((card) => cardPower(card) <= 10);
+    const pool = NORMAL_CARDS.filter((card) => cardPower(card) <= 10);
     return pick(pool, rng);
   }
   if (difficulty === 'hard') {
-    const pool = CARDS.filter((card) => cardPower(card) >= 16);
+    const pool = NORMAL_CARDS.filter((card) => cardPower(card) >= 16);
     return pick(pool, rng);
   }
-  return pick(CARDS, rng);
+  return pick(NORMAL_CARDS, rng);
 }
 
 /** The best move the AI can find with simple forward thinking. */

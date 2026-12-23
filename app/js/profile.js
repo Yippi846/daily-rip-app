@@ -1,7 +1,7 @@
 // Player profile: the local save data for Daily Rip.
 // Pure functions over a plain object. The caller loads and saves it.
 
-import { CARDS, RARITIES, getCard } from './cards.js';
+import { CARDS, RARITIES, SPECIAL_RARITY, getCard } from './cards.js';
 import { BATTLE_REWARD, DEFAULT_USER, openRip, ripStatus } from './game.js';
 
 export const PROFILE_VERSION = 1;
@@ -220,21 +220,31 @@ export function recordBattle(profile, { won, reward = true }) {
   return { ...current, record, coins, extraRips };
 }
 
+/** Rarity rank for sorting: the special card first, then legendary down to common. */
+export function rarityRank(rarity) {
+  return rarity === SPECIAL_RARITY ? RARITIES.length : RARITIES.indexOf(rarity);
+}
+
 /** Owned cards, best rarity first, then by name. */
 export function collectionRows(profile) {
   const current = normalizeProfile(profile);
   return CARDS.filter((card) => current.collection[card.id] > 0)
     .map((card) => ({ card, quantity: current.collection[card.id] }))
     .sort((a, b) => {
-      const rarity = RARITIES.indexOf(b.card.rarity) - RARITIES.indexOf(a.card.rarity);
+      const rarity = rarityRank(b.card.rarity) - rarityRank(a.card.rarity);
       return rarity !== 0 ? rarity : a.card.name.localeCompare(b.card.name);
     });
 }
 
-/** All cards in the catalog with the owned quantity (0 when not owned). */
+/**
+ * Cards in the collection screen with the owned quantity (0 when not owned).
+ * The special Freddie Mercury card is listed only for the player who owns it.
+ */
 export function catalogRows(profile) {
   const current = normalizeProfile(profile);
-  return CARDS.map((card) => ({ card, quantity: current.collection[card.id] ?? 0 }));
+  return CARDS.filter((card) => card.rarity !== SPECIAL_RARITY || current.collection[card.id] > 0).map(
+    (card) => ({ card, quantity: current.collection[card.id] ?? 0 }),
+  );
 }
 
 /** Sort owned cards from strongest to weakest. */

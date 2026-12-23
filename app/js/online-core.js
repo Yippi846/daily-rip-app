@@ -4,7 +4,8 @@
 //
 // Endpoints (all JSON, CORS open so the Windows and Android apps can call the site):
 //   GET  /api/health
-//   POST /api/username                  { name }
+//   POST /api/username                  { name }                 -> { ok, name, granted? }
+//   GET  /api/grant?name=..             -> { ok, cards }          (Freddie_Mercury only)
 //   POST /api/rooms                     { name }                 -> { code, token, role }
 //   POST /api/rooms/join                { code, name }           -> { code, token, role }
 //   GET  /api/rooms?code=..&token=..    room state for that player
@@ -12,9 +13,13 @@
 //   POST /api/rooms/leave               { code, token }
 //   POST /api/rooms/reward              { code, token }          -> reward, once, winner only
 
-import { getCard } from './cards.js';
+import { UNTOUCHABLE_ID, getCard, isSpecialCard } from './cards.js';
 import { BATTLE_REWARD, applyAction, createBattle } from './game.js';
 import { chooseAiAction } from './ai.js';
+
+// The one special card belongs to this username only.
+export const SPECIAL_USERNAME = 'Freddie_Mercury';
+export const SPECIAL_CARD_ID = UNTOUCHABLE_ID;
 
 export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 16;
@@ -63,6 +68,11 @@ export function validateUsername(raw) {
 
 export function usernameKey(name) {
   return String(name ?? '').trim().toLowerCase();
+}
+
+/** True only for the Freddie_Mercury account (usernames are case-insensitive keys). */
+export function isFreddieUsername(name) {
+  return usernameKey(name) === usernameKey(SPECIAL_USERNAME);
 }
 
 export function normalizeRoomCode(raw) {
@@ -202,14 +212,32 @@ export function d1Store(db) {
 // Usernames
 // ---------------------------------------------------------------------------
 
-/** Claim a username for good. Taken names are refused, also in other case or with spaces. */
+/**
+ * Claim a username for good. Taken names are refused, also in other case or with spaces.
+ * The first claim of Freddie_Mercury also gives that account the Freddie Mercury card.
+ */
 export async function claimUsername(store, rawName, { now = Date.now() } = {}) {
   const checked = validateUsername(rawName);
   if (!checked.ok) return checked;
   const key = usernameKey(checked.name);
   const created = await store.claimUsername(key, checked.name, now);
   if (!created) return fail('username_taken');
+  if (isFreddieUsername(checked.name)) {
+    return { ok: true, name: checked.name, granted: [SPECIAL_CARD_ID] };
+  }
   return { ok: true, name: checked.name };
+}
+
+/**
+ * The special cards an account may own. Only Freddie_Mercury gets one.
+ * The app asks this so a device that saved the name before this update still gets the card.
+ */
+export function specialGrant(rawName) {
+  const checked = validateUsername(rawName);
+  if (checked.ok && isFreddieUsername(checked.name)) {
+    return { ok: true, name: checked.name, cards: [SPECIAL_CARD_ID] };
+  }
+  return { ok: true, cards: [] };
 }
 
 // ---------------------------------------------------------------------------
@@ -440,6 +468,8 @@ export async function pickCard(
   if (me.cardId) return fail('already_picked');
   const card = getCard(cardId);
   if (!card) return fail('bad_card');
+  // Only Freddie_Mercury can fight with the Untouchable card.
+  if (isSpecialCard(card) && !isFreddieUsername(me.name)) return fail('bad_card');
 
   me.cardId = card.id;
   me.lastSeen = now;
@@ -529,6 +559,9 @@ export async function handleOnlineRequest(request, store, options = {}) {
       const body = await readJson(request);
       const result = await claimUsername(store, body.name, { now });
       return jsonResponse(result, result.ok ? 200 : result.error === 'username_taken' ? 409 : 400);
+    }
+    if (request.method === 'GET' && path === '/api/grant') {
+      return jsonResponse(specialGrant(url.searchParams.get('name')));
     }
     if (request.method === 'POST' && path === '/api/rooms') {
       const body = await readJson(request);

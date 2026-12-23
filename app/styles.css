@@ -183,7 +183,34 @@ h1, h2, h3, p { margin: 0; }
 .r-rare { --rc: var(--rare); }
 .r-epic { --rc: var(--epic); }
 .r-legendary { --rc: var(--legendary); }
+.r-untouchable { --rc: #ffd700; }
 .rarity-text { color: var(--rc); font-weight: 700; }
+.rarity-text.r-untouchable, .r-untouchable .cf-rarity { color: #ffd700; text-shadow: 0 0 8px rgba(255, 215, 0, 0.55); }
+
+/* ---------- The Untouchable card: gold border and shine ---------- */
+.card-face.r-untouchable, .card-tile.r-untouchable, .pick-card.r-untouchable,
+.fighter .f-art.r-untouchable, .start-picked .sp-art.r-untouchable {
+  border-color: #ffd700;
+  box-shadow: 0 0 0 1px rgba(184, 134, 11, 0.85) inset, 0 0 16px rgba(255, 215, 0, 0.45);
+}
+.card-face.r-untouchable { background: linear-gradient(180deg, #2a2109, var(--surface-2) 55%); }
+.card-face.r-untouchable::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 215, 0, 0.28) 45%, rgba(255, 255, 255, 0.5) 50%, rgba(255, 215, 0, 0.28) 55%, transparent 70%);
+  transform: translateX(-120%);
+  animation: gold-shine 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+.card-face.r-untouchable .cf-ability b { color: #ffd700; }
+@keyframes gold-shine {
+  0%, 55% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-face.r-untouchable::after { animation: none; }
+}
+.special-note { font-size: 14px; color: var(--text); background: #2a2109; border: 1px solid #ffd700; border-radius: 12px; padding: 10px 12px; }
 
 /* ---------- Home ---------- */
 .hero { text-align: center; padding: 26px 18px; }

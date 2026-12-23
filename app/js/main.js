@@ -2,7 +2,15 @@
 // One codebase for Windows (Electron), iPhone/iPad and Android (Capacitor WebView).
 // All rules live in cards.js / game.js / ai.js / profile.js.
 
-import { CARDS, RARITIES, RARITY_INFO, PACK_SIZE, getCard } from './cards.js';
+import {
+  CARDS,
+  RARITIES,
+  RARITY_INFO,
+  SPECIAL_RARITY,
+  UNTOUCHABLE_ID,
+  PACK_SIZE,
+  getCard,
+} from './cards.js';
 import { BATTLE_REWARD, applyAction, canAct, createBattle } from './game.js';
 import { AI_ID, DIFFICULTIES, PLAYER_ID, chooseAiAction, createRematchBattle } from './ai.js';
 import {
@@ -15,13 +23,16 @@ import {
   openRipForProfile,
   ownedCardsByPower,
   profileRipStatus,
+  rarityRank,
   recordBattle,
   totalCards,
 } from './profile.js';
 import { STORAGE_KEY, detectStorage } from './storage.js';
 import {
   ONLINE_MESSAGES,
+  clearOnlineIdentity,
   createOnlineClient,
+  isSpecialUsername,
   loadOnlineIdentity,
   normalizeRoomCode,
   saveOnlineIdentity,
@@ -225,7 +236,8 @@ function renderHome() {
   const owned = collectionRows(profile);
   const unique = owned.length;
   const total = totalCards(profile);
-  const pct = Math.round((unique / CARDS.length) * 100);
+  const catalogCount = catalogRows(profile).length;
+  const pct = Math.round((unique / catalogCount) * 100);
   const countdown = formatDuration(msUntilReset(now));
   const ripCount = availableRips(profile, now);
 
@@ -269,7 +281,7 @@ function renderHome() {
       <section class="panel">
         <div class="section-title">Collection</div>
         <div class="row" style="justify-content:space-between">
-          <div><b style="font-size:22px">${unique}</b><span class="muted"> / ${CARDS.length} cards</span></div>
+          <div><b style="font-size:22px">${unique}</b><span class="muted"> / ${catalogCount} cards</span></div>
           <span class="muted" style="font-size:13px">${total} card${total === 1 ? '' : 's'} in total</span>
         </div>
         <div class="progress"><span style="width:${pct}%"></span></div>
@@ -465,14 +477,15 @@ function revealPack() {
 function renderCollection() {
   const rows = catalogRows(profile);
   const owned = collectionRows(profile);
-  const counts = { common: 0, rare: 0, epic: 0, legendary: 0 };
+  const counts = { common: 0, rare: 0, epic: 0, legendary: 0, untouchable: 0 };
   for (const { card } of owned) counts[card.rarity] += 1;
+  const hasSpecial = counts.untouchable > 0;
 
-  const order = { legendary: 0, epic: 1, rare: 2, common: 3 };
   const filtered = rows
     .filter(({ card }) => collectionFilter === 'all' || card.rarity === collectionFilter)
     .sort((a, b) => {
-      const rarity = order[a.card.rarity] - order[b.card.rarity];
+      // Best rarity first: Untouchable, Legendary, Epic, Rare, Common.
+      const rarity = rarityRank(b.card.rarity) - rarityRank(a.card.rarity);
       if (rarity !== 0) return rarity;
       const ownA = a.quantity > 0 ? 0 : 1;
       const ownB = b.quantity > 0 ? 0 : 1;
@@ -480,11 +493,15 @@ function renderCollection() {
       return a.card.name.localeCompare(b.card.name);
     });
 
-  const filters = ['all', ...RARITIES];
+  const filters = ['all', ...(hasSpecial ? [SPECIAL_RARITY] : []), ...RARITIES];
+  if (!filters.includes(collectionFilter)) collectionFilter = 'all';
   view.innerHTML = `
     <div class="collection-summary">
-      <span class="chip">🃏 <b>${owned.length}</b> / ${CARDS.length} unique</span>
+      <span class="chip">🃏 <b>${owned.length}</b> / ${rows.length} unique</span>
       <span class="chip">🎴 <b>${totalCards(profile)}</b> total</span>
+      ${hasSpecial
+        ? `<span class="chip r-untouchable"><span class="rarity-text">${RARITY_INFO.untouchable.label}</span> <b>${counts.untouchable}</b></span>`
+        : ''}
       ${RARITIES.map(
         (rarity) => `<span class="chip r-${rarity}"><span class="rarity-text">${RARITY_INFO[rarity].label}</span> <b>${counts[rarity]}</b></span>`,
       ).join('')}
@@ -535,7 +552,7 @@ function openCardDetail(cardId) {
             <h3>✨ ${esc(card.ability.name)} <span class="muted" style="font-weight:600;font-size:12px">· once per battle</span></h3>
             <p>${esc(card.ability.text)}</p>
           </div>
-          <p class="owned-line">${qty > 0 ? `In your collection ×${qty}` : 'Not in your collection yet. Rip packs to find it.'}</p>
+          <p class="owned-line">${qty > 0 ? `In your collection ×${qty}` : card.rarity === SPECIAL_RARITY ? 'Only the username Freddie_Mercury can own this card.' : 'Not in your collection yet. Rip packs to find it.'}</p>
         </div>
       </div>
       <div class="rip-actions">
@@ -1009,10 +1026,42 @@ async function enterOnline() {
     online.username = identity.username;
     online.draftName = identity.username;
     online.screen = 'menu';
-  } else {
-    online.screen = 'username';
+    renderOnline();
+    // A saved Freddie_Mercury name still gets the special card (asked again once).
+    if (tab === 'online') syncSpecialGrant(identity.username);
+    return;
   }
+  online.screen = 'username';
   renderOnline();
+}
+
+/** Give the Untouchable card to this device once. Only the service can say who gets it. */
+function grantSpecialCards(cardIds) {
+  if (!Array.isArray(cardIds) || cardIds.length === 0) return false;
+  let changed = false;
+  for (const id of cardIds) {
+    const card = getCard(id);
+    if (!card || card.rarity !== SPECIAL_RARITY) continue;
+    if ((profile.collection[card.id] ?? 0) > 0) continue;
+    profile.collection = { ...profile.collection, [card.id]: 1 };
+    changed = true;
+  }
+  if (changed) {
+    saveProfile();
+    toast('👑 You got the Untouchable Freddie Mercury card!');
+  }
+  return changed;
+}
+
+/** Ask the online service for special cards for this username. Only Freddie_Mercury gets one. */
+async function syncSpecialGrant(username) {
+  if (!isSpecialUsername(username)) return;
+  if ((profile.collection[UNTOUCHABLE_ID] ?? 0) > 0) return;
+  const result = await onlineClient.getGrant(username);
+  if (tab !== 'online') return;
+  if (result && result.ok && Array.isArray(result.cards)) {
+    if (grantSpecialCards(result.cards)) renderOnline();
+  }
 }
 
 function onlineGoOffline(message) {
@@ -1048,6 +1097,7 @@ async function onlineSaveUsername() {
   online.draftName = result.name;
   onlineIdentity = saveOnlineIdentity(storage, result.name);
   online.screen = 'menu';
+  if (Array.isArray(result.granted)) grantSpecialCards(result.granted);
   renderOnline();
 }
 
@@ -1470,10 +1520,14 @@ function renderOnline() {
           <span class="chip">👤 You: <b>${esc(online.username || 'Player')}</b></span>
           <span class="chip">🌐 Online battle</span>
         </div>
+        ${isSpecialUsername(online.username)
+          ? `<p class="special-note">👑 <b class="rarity-text r-untouchable">Freddie Mercury</b> is in your collection. He is Untouchable.</p>`
+          : ''}
         <p class="muted" style="font-size:14px">Battle a friend. Each of you picks one card from your own collection. The winner gets ${BATTLE_REWARD.coins} coins and ${BATTLE_REWARD.extraRips} extra rip, the same as a computer win.</p>
         ${online.error ? `<p class="online-error">${esc(online.error)}</p>` : ''}
         <button type="button" class="btn primary big" data-action="online-create">Create a code</button>
         <button type="button" class="btn big" data-action="online-join-open">Join with a code</button>
+        <button type="button" class="btn small ghost" data-action="online-change-name">Change username</button>
       </section>
       <section class="panel">
         <div class="section-title">How it works</div>
@@ -1959,7 +2013,7 @@ function renderProfile() {
         <div class="stat-box"><div class="sb-label">Losses</div><div class="sb-value">${record.losses}</div></div>
         <div class="stat-box"><div class="sb-label">Win rate</div><div class="sb-value">${winRate}%</div></div>
         <div class="stat-box"><div class="sb-label">Best win streak</div><div class="sb-value">${record.bestStreak}</div></div>
-        <div class="stat-box"><div class="sb-label">Cards owned</div><div class="sb-value">${owned.length} / ${CARDS.length}</div></div>
+        <div class="stat-box"><div class="sb-label">Cards owned</div><div class="sb-value">${owned.length} / ${catalogRows(profile).length}</div></div>
         <div class="stat-box"><div class="sb-label">Free rip</div><div class="sb-value" style="font-size:17px">${status.free ? 'Ready' : 'Used'}</div></div>
       </div>
     </section>
@@ -2095,6 +2149,17 @@ function handleViewClick(event) {
       break;
     case 'online-username-save':
       onlineSaveUsername();
+      break;
+    case 'online-change-name':
+      showConfirm({
+        emoji: '👤',
+        title: 'Change your username?',
+        text: isSpecialUsername(online.username)
+          ? 'If you change from Freddie_Mercury, that name stays taken and you cannot get it back. Pick a new name only if you are sure.'
+          : 'You can pick a new name now. Your old name stays taken on the online service. You can claim Freddie_Mercury only if nobody has claimed it yet.',
+        confirmLabel: 'Change username',
+        key: 'change-name',
+      });
       break;
     case 'online-create':
       onlineCreateRoom();
@@ -2246,6 +2311,15 @@ async function handleOverlayClick(event) {
           toast('Battle forfeited.');
           render();
         }
+      } else if (key === 'change-name') {
+        clearOnlineIdentity(storage);
+        onlineIdentity = null;
+        online.username = null;
+        online.draftName = '';
+        online.nameError = '';
+        online.error = '';
+        online.screen = 'username';
+        renderOnline();
       }
       break;
     }

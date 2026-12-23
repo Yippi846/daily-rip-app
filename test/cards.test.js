@@ -5,10 +5,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   CARDS,
+  NORMAL_CARDS,
   PACK_SIZE,
   RARITIES,
   RARITY_INFO,
+  SPECIAL_RARITY,
+  UNTOUCHABLE_ID,
   getCard,
+  isSpecialCard,
   rollCard,
   rollPack,
   rollRarity,
@@ -35,8 +39,9 @@ const ABILITY_VALUES = {
 
 const RARITY_COUNTS = { common: 36, rare: 30, epic: 22, legendary: 12 };
 
-test('card catalog has exactly 100 valid cards', () => {
-  assert.equal(CARDS.length, 100);
+test('card catalog has 100 normal cards and 1 special Untouchable card', () => {
+  assert.equal(CARDS.length, 101);
+  assert.equal(NORMAL_CARDS.length, 100);
   const ids = new Set();
   const names = new Set();
   for (const card of CARDS) {
@@ -45,36 +50,46 @@ test('card catalog has exactly 100 valid cards', () => {
     assert.ok(!names.has(card.name), `duplicate name ${card.name}`);
     names.add(card.name);
     assert.ok(card.name && card.emoji && card.ability?.name && card.ability?.text, `card ${card.id} is missing text`);
-    assert.ok(RARITIES.includes(card.rarity), `card ${card.id} has bad rarity`);
+    assert.ok(
+      RARITIES.includes(card.rarity) || card.rarity === SPECIAL_RARITY,
+      `card ${card.id} has bad rarity`,
+    );
     assert.ok(Number.isInteger(card.attack) && card.attack > 0, `card ${card.id} attack`);
     assert.ok(Number.isInteger(card.health) && card.health > 0, `card ${card.id} health`);
     assert.ok(
-      ['heal', 'boost', 'shield', 'stun', 'drain'].includes(card.ability.type),
+      ['heal', 'boost', 'shield', 'stun', 'drain', 'untouchable'].includes(card.ability.type),
       `card ${card.id} has unknown ability type`,
     );
     assert.equal(card.image, `images/cards/${card.id}.jpg`, `card ${card.id} image path`);
   }
   assert.equal(getCard(CARDS[0].id), CARDS[0]);
   assert.equal(getCard('not-a-card'), undefined);
+  // One special card only.
+  assert.deepEqual(CARDS.filter(isSpecialCard).map((card) => card.id), [UNTOUCHABLE_ID]);
 });
 
 test('rarity pools match the planned counts', () => {
   const counts = { common: 0, rare: 0, epic: 0, legendary: 0 };
-  for (const card of CARDS) counts[card.rarity] += 1;
+  for (const card of NORMAL_CARDS) counts[card.rarity] += 1;
   assert.deepEqual(counts, RARITY_COUNTS);
   assert.equal(Object.values(counts).reduce((sum, n) => sum + n, 0), 100);
 });
 
-test('stats stay in a fair band per rarity', () => {
-  for (const card of CARDS) {
+test('stats stay in a fair band per rarity; the special card is far stronger', () => {
+  for (const card of NORMAL_CARDS) {
     const [min, max] = POWER_BANDS[card.rarity];
     const power = card.attack + card.health;
     assert.ok(power >= min && power <= max, `${card.id} (${card.rarity}) has power ${power}, expected ${min}-${max}`);
   }
+  const special = getCard(UNTOUCHABLE_ID);
+  assert.equal(special.rarity, SPECIAL_RARITY);
+  assert.equal(special.attack, 20);
+  assert.equal(special.health, 20);
+  assert.ok(special.attack + special.health > 21, 'stronger than any legendary');
 });
 
 test('ability values fit the rarity and the text matches the value', () => {
-  for (const card of CARDS) {
+  for (const card of NORMAL_CARDS) {
     const allowed = ABILITY_VALUES[card.rarity][card.ability.type];
     assert.ok(allowed.includes(card.ability.value), `${card.id} ${card.ability.type} value ${card.ability.value}`);
     const { type, value, text } = card.ability;
@@ -87,6 +102,9 @@ test('ability values fit the rarity and the text matches the value', () => {
     }[type];
     assert.equal(text, expected, `${card.id} ability text`);
   }
+  const special = getCard(UNTOUCHABLE_ID);
+  assert.equal(special.ability.name, 'Untouchable');
+  assert.equal(special.ability.type, 'untouchable');
 });
 
 test('every card has its own picture file, and it is a small JPEG', () => {

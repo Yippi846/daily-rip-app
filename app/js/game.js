@@ -80,6 +80,12 @@ export function createBattle({
   };
 }
 
+/** The Untouchable card takes no damage and cannot be stunned or stopped. */
+function isUntouchable(side) {
+  const card = getCard(side.card_id);
+  return Boolean(card) && card.rarity === 'untouchable';
+}
+
 function opponentOf(battle, userId) {
   const id = battle.order.find((other) => other !== String(userId));
   return battle.players[id];
@@ -142,12 +148,18 @@ export function applyAction(battle, userId, action) {
     const raw = card.attack + me.boost;
     const hadBoost = me.boost;
     me.boost = 0;
-    const { dealt, blocked } = hit(foe, raw);
-    let line = `${card.emoji} ${me.name} attacks with ${card.name} for ${dealt} damage`;
-    if (hadBoost > 0) line += ` (includes +${hadBoost} boost)`;
-    if (blocked > 0) line += ` (${blocked} blocked by shield)`;
-    line += `. ${foe.name} has ${foe.hp} HP left.`;
-    events.push(line);
+    if (isUntouchable(foe)) {
+      events.push(
+        `${card.emoji} ${me.name} attacks with ${card.name} for ${raw} damage. ${foe.name} is Untouchable and takes no damage. ${foe.name} has ${foe.hp} HP left.`,
+      );
+    } else {
+      const { dealt, blocked } = hit(foe, raw);
+      let line = `${card.emoji} ${me.name} attacks with ${card.name} for ${dealt} damage`;
+      if (hadBoost > 0) line += ` (includes +${hadBoost} boost)`;
+      if (blocked > 0) line += ` (${blocked} blocked by shield)`;
+      line += `. ${foe.name} has ${foe.hp} HP left.`;
+      events.push(line);
+    }
   } else if (action === 'ability') {
     const ability = card.ability;
     if (me.ability_used) {
@@ -182,19 +194,38 @@ export function applyAction(battle, userId, action) {
         break;
       }
       case 'stun': {
-        foe.skip = true;
-        keepsTurn = true;
-        events.push(`${card.emoji} ${me.name} uses ${ability.name}. ${foe.name} is stunned!`);
+        if (isUntouchable(foe)) {
+          events.push(
+            `${card.emoji} ${me.name} uses ${ability.name}. ${foe.name} is Untouchable and is not stunned!`,
+          );
+        } else {
+          foe.skip = true;
+          keepsTurn = true;
+          events.push(`${card.emoji} ${me.name} uses ${ability.name}. ${foe.name} is stunned!`);
+        }
         break;
       }
       case 'drain': {
-        const { dealt, blocked } = hit(foe, ability.value);
         const before = me.hp;
         me.hp = Math.min(me.max_hp, me.hp + ability.value);
-        let line = `${card.emoji} ${me.name} uses ${ability.name} for ${dealt} damage`;
-        if (blocked > 0) line += ` (${blocked} blocked by shield)`;
-        line += ` and heals ${me.hp - before} HP. ${foe.name} has ${foe.hp} HP left.`;
-        events.push(line);
+        if (isUntouchable(foe)) {
+          events.push(
+            `${card.emoji} ${me.name} uses ${ability.name}. ${foe.name} is Untouchable and takes no damage. ${me.name} heals ${me.hp - before} HP. ${foe.name} has ${foe.hp} HP left.`,
+          );
+        } else {
+          const { dealt, blocked } = hit(foe, ability.value);
+          let line = `${card.emoji} ${me.name} uses ${ability.name} for ${dealt} damage`;
+          if (blocked > 0) line += ` (${blocked} blocked by shield)`;
+          line += ` and heals ${me.hp - before} HP. ${foe.name} has ${foe.hp} HP left.`;
+          events.push(line);
+        }
+        break;
+      }
+      case 'untouchable': {
+        // Passive: Freddie Mercury is always Untouchable. Using the ability is a taunt.
+        events.push(
+          `${card.emoji} ${me.name} uses ${ability.name}. No attack or ability can hurt or stop ${me.name}!`,
+        );
         break;
       }
       default:

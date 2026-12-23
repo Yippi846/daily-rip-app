@@ -4,6 +4,7 @@
 // returns { ok: false, error: 'offline', message: 'Online play needs internet.' }.
 
 export const ONLINE_SERVER = 'https://daily-rip-ivlhbq.freebuff.site';
+export const SPECIAL_USERNAME = 'Freddie_Mercury';
 export const ONLINE_STORAGE_KEY = 'daily-rip-app-online-v1';
 export const ONLINE_TIMEOUT_MS = 8000;
 
@@ -74,6 +75,16 @@ export function saveOnlineIdentity(storage, username) {
   return identity;
 }
 
+/** Forget the saved username on this device so a new one can be picked. */
+export function clearOnlineIdentity(storage) {
+  storage.removeItem(ONLINE_STORAGE_KEY);
+}
+
+/** True only for the Freddie_Mercury username. That account owns the special card. */
+export function isSpecialUsername(name) {
+  return String(name ?? '').trim().toLowerCase() === SPECIAL_USERNAME.toLowerCase();
+}
+
 function offlineResult() {
   return { ok: false, error: 'offline', message: ONLINE_MESSAGES.offline };
 }
@@ -125,6 +136,7 @@ export function createOnlineClient({
   return {
     health: () => call('GET', '/api/health'),
     claimUsername: (name) => call('POST', '/api/username', { name }),
+    getGrant: (name) => call('GET', `/api/grant?name=${encodeURIComponent(name)}`),
     createRoom: (name) => call('POST', '/api/rooms', { name }),
     joinRoom: (code, name) => call('POST', '/api/rooms/join', { code, name }),
     getState: (code, token) => call('GET', `/api/rooms?code=${encodeURIComponent(code)}&token=${encodeURIComponent(token)}`),
