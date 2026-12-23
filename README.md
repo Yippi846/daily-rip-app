@@ -28,7 +28,10 @@ This project is a port of the rules and the original 19 cards from the Discord b
   the creature).
 - **Collection** – all 100 cards, owned and locked, with a card detail screen.
 - **Battles** – Attack / Use ability (once per battle) / Pass. First card at 0 HP loses.
-  - **Vs Computer** – three difficulties. A win gives 25 coins and 1 extra rip.
+  - **Vs Computer** – three difficulties. A win gives 25 coins and 1 extra rip. The result
+    screen has **Battle again**, which starts a new battle right away with the same difficulty
+    and the same card (no Battle again for online battles). Small buttons go back to the battle
+    screen or home. On the battle screen, Start battle sits in a sticky bar above the cards.
   - **Pass & Play** – two players on one device with a hand-over screen. No rewards.
 - **Online battles (friends)** – new **Online** tab. Pick a username once (3–16 letters, numbers
   or `_`, no spaces; saved on the device and kept on the online service). One player taps
@@ -319,7 +322,7 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-102 tests with Node's built-in test runner:
+111 tests with Node's built-in test runner:
 
 - `test/cards.test.js` – 100 cards, unique ids and names, rarity counts (36/30/22/12), fair
   stat and ability bands, every card has a small JPEG picture that exists, pictures are in
@@ -331,6 +334,9 @@ npm test
   extra rip reward, loss resets streak, pass-and-play gives no reward.
 - `test/ai.test.js` – difficulty card pools, smart moves for Hard, legal moves only,
   Normal is not perfect, Easy can pass.
+- `test/rematch.test.js` – Battle again keeps the same difficulty and card, starts a new
+  battle (full HP, new id, CPU card from the right pool), reward 25 coins + 1 extra rip on a
+  win only and once per win, no cards case, and the rematch button is only on computer results.
 - `test/online.test.js` – username rules and the permanent taken list (other case, trailing
   spaces), username saved once on the device, 6-character room codes, invalid or wrong code,
   room full, room expiry, both players pick and see both cards, battle runs with the normal rules

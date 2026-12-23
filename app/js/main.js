@@ -4,7 +4,7 @@
 
 import { CARDS, RARITIES, RARITY_INFO, PACK_SIZE, getCard } from './cards.js';
 import { BATTLE_REWARD, applyAction, canAct, createBattle } from './game.js';
-import { AI_ID, DIFFICULTIES, PLAYER_ID, chooseAiAction, pickAiCard } from './ai.js';
+import { AI_ID, DIFFICULTIES, PLAYER_ID, chooseAiAction, createRematchBattle } from './ai.js';
 import {
   availableRips,
   catalogRows,
@@ -585,6 +585,23 @@ function renderBattleSetup() {
   const isAi = battleSetup.mode === 'ai';
   const difficulty = DIFFICULTIES.find((d) => d.id === battleSetup.difficulty) ?? DIFFICULTIES[1];
   const ready = isAi ? Boolean(battleSetup.p1CardId) : Boolean(battleSetup.p1CardId && battleSetup.p2CardId);
+  const picked1 = getCard(battleSetup.p1CardId);
+  const picked2 = isAi ? null : getCard(battleSetup.p2CardId);
+
+  const pickedHtml = isAi
+    ? `<div class="start-picked">
+        ${picked1 ? `<img class="sp-art r-${picked1.rarity}" src="${esc(picked1.image)}" alt="">` : ''}
+        <div class="start-info">
+          <span class="sp-label">Your card</span>
+          <span class="sp-name">${picked1 ? esc(picked1.name) : 'Pick a card'}</span>
+          ${picked1 ? `<span class="sp-stats">⚔️ ${picked1.attack} · ❤️ ${picked1.health}</span>` : ''}
+        </div>
+      </div>`
+    : `<div class="start-info">
+        <span class="sp-label">Picked cards</span>
+        <span class="sp-name">P1: ${picked1 ? esc(picked1.name) : '—'}</span>
+        <span class="sp-stats">P2: ${picked2 ? esc(picked2.name) : '—'}</span>
+      </div>`;
 
   view.innerHTML = `
     <div class="battle-top"><div class="bt-title">⚔️ Battle</div></div>
@@ -611,16 +628,17 @@ function renderBattleSetup() {
       }
     </section>
 
-    <section class="panel" style="margin-top:14px">
+    <div class="start-bar" id="startBar">
+      ${pickedHtml}
+      <button type="button" class="btn primary start-btn" data-action="start-battle" ${ready ? '' : 'disabled'}>Start battle</button>
+    </div>
+
+    <section class="panel" style="margin-top:4px">
       <div class="section-title">${isAi ? 'Pick your card' : 'Pick cards'}</div>
       <div class="pick-cols">
         ${isAi ? pickerHtml('Your card', 'ai', battleSetup.p1CardId) : pickerHtml("Player 1's card", 'p1', battleSetup.p1CardId) + pickerHtml("Player 2's card", 'p2', battleSetup.p2CardId)}
       </div>
-    </section>
-
-    <div style="margin-top:14px">
-      <button type="button" class="btn primary big" data-action="start-battle" ${ready ? '' : 'disabled'}>Start battle</button>
-    </div>`;
+    </section>`;
 }
 
 function startBattle() {
@@ -632,19 +650,19 @@ function startBattle() {
   if (!p1Card) return;
 
   if (battleSetup.mode === 'ai') {
-    const difficulty = DIFFICULTIES.find((d) => d.id === battleSetup.difficulty) ?? DIFFICULTIES[1];
-    const aiCard = pickAiCard(difficulty.id, Math.random);
-    const battle = createBattle({
-      id: `b-${Date.now()}`,
-      channelId: null,
-      challenger: { userId: PLAYER_ID, name: profile.name || 'You', card: p1Card },
-      opponent: { userId: AI_ID, name: `CPU · ${difficulty.label}`, card: aiCard },
+    const plan = createRematchBattle({
+      setup: battleSetup,
+      ownedCardIds: owned.map((card) => card.id),
+      playerName: profile.name || 'You',
       now: new Date(),
+      rng: Math.random,
     });
+    if (!plan.ok) return;
+    battleSetup = plan.setup;
     battleState = {
-      battle,
+      battle: plan.battle,
       mode: 'ai',
-      difficulty: difficulty.id,
+      difficulty: plan.setup.difficulty,
       aiPending: false,
       handoff: false,
       resultShown: false,
@@ -901,6 +919,21 @@ function showResultOverlay() {
     rewardHtml = `<div class="result-reward">No reward this time<div class="rr-line">Win a battle to get ${BATTLE_REWARD.coins} coins and ${BATTLE_REWARD.extraRips} extra rip.</div></div>`;
   }
 
+  const diff = DIFFICULTIES.find((d) => d.id === state.difficulty) ?? DIFFICULTIES[1];
+  const actionsHtml =
+    mode === 'ai'
+      ? `<div class="rip-actions">
+          <button type="button" class="btn primary big" data-action="rematch">⚔️ Battle again<small class="btn-sub">Same card · CPU ${diff.label}</small></button>
+          <div class="result-alt">
+            <button type="button" class="btn small ghost" data-action="play-again">Back to battle screen</button>
+            <button type="button" class="btn small ghost" data-action="result-done">Back home</button>
+          </div>
+        </div>`
+      : `<div class="rip-actions">
+          <button type="button" class="btn primary big" data-action="play-again">Play again</button>
+          <button type="button" class="btn small ghost" data-action="result-done">Back home</button>
+        </div>`;
+
   overlay.className = 'overlay';
   overlay.innerHTML = `
     <div class="overlay-panel narrow">
@@ -908,10 +941,7 @@ function showResultOverlay() {
       <div class="result-title">${title}</div>
       <p class="result-sub">${sub}</p>
       ${rewardHtml}
-      <div class="rip-actions">
-        <button type="button" class="btn primary big" data-action="play-again">Play again</button>
-        <button type="button" class="btn big" data-action="result-done">Done</button>
-      </div>
+      ${actionsHtml}
     </div>`;
 }
 
@@ -2173,6 +2203,11 @@ async function handleOverlayClick(event) {
       }
       break;
     }
+    case 'rematch':
+      hideOverlay();
+      clearBattle();
+      startBattle();
+      break;
     case 'play-again':
       hideOverlay();
       clearBattle();
@@ -2181,7 +2216,7 @@ async function handleOverlayClick(event) {
     case 'result-done':
       hideOverlay();
       clearBattle();
-      render();
+      switchTab('home');
       break;
     case 'online-back':
     case 'online-play-again':

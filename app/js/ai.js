@@ -2,6 +2,7 @@
 // Pure functions: no DOM, no storage. Easy to test with a seeded rng.
 
 import { CARDS, getCard } from './cards.js';
+import { createBattle } from './game.js';
 
 export const DIFFICULTIES = [
   { id: 'easy', label: 'Easy', blurb: 'Makes mistakes and passes sometimes.' },
@@ -11,6 +12,43 @@ export const DIFFICULTIES = [
 
 export const AI_ID = 'cpu';
 export const PLAYER_ID = 'p1';
+
+/**
+ * Setup for a quick rematch against the computer.
+ * Keeps the same difficulty and the same player card (if it is still owned).
+ */
+export function rematchSetup(setup, ownedCardIds = []) {
+  const owned = (ownedCardIds || []).filter((id) => Boolean(getCard(id)));
+  const known = DIFFICULTIES.some((d) => d.id === setup?.difficulty);
+  const difficulty = known ? setup.difficulty : 'normal';
+  const cardId = owned.includes(setup?.p1CardId) ? setup.p1CardId : (owned[0] ?? null);
+  return { mode: 'ai', difficulty, p1CardId: cardId };
+}
+
+/**
+ * Start a brand new battle against the computer for a rematch.
+ * Returns { ok, setup, battle } or { ok: false, error: 'no_cards' }.
+ */
+export function createRematchBattle({
+  setup,
+  ownedCardIds = [],
+  playerName = 'You',
+  now = new Date(),
+  rng = Math.random,
+  id,
+}) {
+  const next = rematchSetup(setup, ownedCardIds);
+  if (!next.p1CardId) return { ok: false, error: 'no_cards', setup: next };
+  const difficulty = DIFFICULTIES.find((d) => d.id === next.difficulty) ?? DIFFICULTIES[1];
+  const battle = createBattle({
+    id: id ?? `b-${new Date(now).getTime()}`,
+    channelId: null,
+    challenger: { userId: PLAYER_ID, name: playerName || 'You', card: getCard(next.p1CardId) },
+    opponent: { userId: AI_ID, name: `CPU · ${difficulty.label}`, card: pickAiCard(difficulty.id, rng) },
+    now,
+  });
+  return { ok: true, setup: next, battle };
+}
 
 function otherSide(battle, id) {
   const otherId = battle.order.find((other) => other !== id);
