@@ -188,13 +188,13 @@ function renderHome() {
     button = `<button type="button" class="btn primary big" disabled>🎁 Rip open free pack</button>`;
   }
 
-  // Open all: only when there is more than one rip right now.
+  // Rip all: only when there is more than one rip right now.
   let openAllButton = '';
   if (ripCount > 1) {
     const parts = status.free
       ? `free rip${status.extraRips > 0 ? ` + ${status.extraRips} extra rip${status.extraRips === 1 ? '' : 's'}` : ''}`
       : `${status.extraRips} extra rip${status.extraRips === 1 ? '' : 's'}`;
-    openAllButton = `<button type="button" class="btn big open-all-btn" data-action="open-all">⚡ Open all ${ripCount} rips <span class="btn-sub">(${parts})</span></button>`;
+    openAllButton = `<button type="button" class="btn big open-all-btn" data-action="open-all">⚡ Rip all ${ripCount} rips <span class="btn-sub">(${parts})</span></button>`;
   }
 
   view.innerHTML = `
