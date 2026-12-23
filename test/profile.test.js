@@ -199,7 +199,7 @@ test('battle coins and extra rips can be used for another rip on the same day', 
 
 // ---------- Collection helpers ----------
 
-test('collection rows list owned cards best rarity first; catalog lists all 19', () => {
+test('collection rows list owned cards best rarity first; catalog lists all 100', () => {
   const profile = { ...defaultProfile(), collection: { 'nibbles-sock-goblin': 2, 'star-whale': 1 } };
   const rows = collectionRows(profile);
   assert.equal(rows.length, 2);
@@ -210,7 +210,7 @@ test('collection rows list owned cards best rarity first; catalog lists all 19',
 
   const catalog = catalogRows(profile);
   assert.equal(catalog.length, CARDS.length);
-  assert.equal(catalog.length, 19);
+  assert.equal(catalog.length, 100);
   assert.equal(catalog.find((row) => row.card.id === 'star-whale').quantity, 1);
   assert.equal(catalog.find((row) => row.card.id === 'burp-frog').quantity, 0);
 });

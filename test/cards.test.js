@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   CARDS,
   PACK_SIZE,
@@ -12,12 +15,35 @@ import {
 } from '../app/js/cards.js';
 import { seededRng } from './helpers.js';
 
-test('card catalog is valid', () => {
-  assert.ok(CARDS.length >= 16, 'expected at least 16 cards');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+// Fair stat bands per rarity: attack + health stays inside the band.
+const POWER_BANDS = {
+  common: [8, 10],
+  rare: [11, 13],
+  epic: [14, 16],
+  legendary: [19, 21],
+};
+
+// Allowed ability values per rarity.
+const ABILITY_VALUES = {
+  common: { heal: [2, 3], boost: [2], shield: [2], stun: [0], drain: [1] },
+  rare: { heal: [3], boost: [3], shield: [3], stun: [0], drain: [2] },
+  epic: { heal: [4], boost: [4], shield: [4], stun: [0], drain: [3] },
+  legendary: { heal: [5], boost: [4, 5], shield: [5], stun: [0], drain: [4] },
+};
+
+const RARITY_COUNTS = { common: 36, rare: 30, epic: 22, legendary: 12 };
+
+test('card catalog has exactly 100 valid cards', () => {
+  assert.equal(CARDS.length, 100);
   const ids = new Set();
+  const names = new Set();
   for (const card of CARDS) {
     assert.ok(!ids.has(card.id), `duplicate id ${card.id}`);
     ids.add(card.id);
+    assert.ok(!names.has(card.name), `duplicate name ${card.name}`);
+    names.add(card.name);
     assert.ok(card.name && card.emoji && card.ability?.name && card.ability?.text, `card ${card.id} is missing text`);
     assert.ok(RARITIES.includes(card.rarity), `card ${card.id} has bad rarity`);
     assert.ok(Number.isInteger(card.attack) && card.attack > 0, `card ${card.id} attack`);
@@ -26,9 +52,70 @@ test('card catalog is valid', () => {
       ['heal', 'boost', 'shield', 'stun', 'drain'].includes(card.ability.type),
       `card ${card.id} has unknown ability type`,
     );
+    assert.equal(card.image, `images/cards/${card.id}.jpg`, `card ${card.id} image path`);
   }
   assert.equal(getCard(CARDS[0].id), CARDS[0]);
   assert.equal(getCard('not-a-card'), undefined);
+});
+
+test('rarity pools match the planned counts', () => {
+  const counts = { common: 0, rare: 0, epic: 0, legendary: 0 };
+  for (const card of CARDS) counts[card.rarity] += 1;
+  assert.deepEqual(counts, RARITY_COUNTS);
+  assert.equal(Object.values(counts).reduce((sum, n) => sum + n, 0), 100);
+});
+
+test('stats stay in a fair band per rarity', () => {
+  for (const card of CARDS) {
+    const [min, max] = POWER_BANDS[card.rarity];
+    const power = card.attack + card.health;
+    assert.ok(power >= min && power <= max, `${card.id} (${card.rarity}) has power ${power}, expected ${min}-${max}`);
+  }
+});
+
+test('ability values fit the rarity and the text matches the value', () => {
+  for (const card of CARDS) {
+    const allowed = ABILITY_VALUES[card.rarity][card.ability.type];
+    assert.ok(allowed.includes(card.ability.value), `${card.id} ${card.ability.type} value ${card.ability.value}`);
+    const { type, value, text } = card.ability;
+    const expected = {
+      heal: `Heal ${value} HP.`,
+      boost: `Next attack deals +${value} damage.`,
+      shield: `Gain ${value} shield.`,
+      stun: 'The enemy skips their next turn.',
+      drain: `Deal ${value} damage and heal ${value} HP.`,
+    }[type];
+    assert.equal(text, expected, `${card.id} ability text`);
+  }
+});
+
+test('every card has its own picture file, and it is a small JPEG', () => {
+  const imageDir = path.join(root, 'app', 'images', 'cards');
+  assert.ok(existsSync(imageDir), 'app/images/cards is missing');
+  let total = 0;
+  for (const card of CARDS) {
+    const file = path.join(root, 'app', card.image);
+    assert.ok(existsSync(file), `missing image ${card.image}`);
+    const info = statSync(file);
+    assert.ok(info.isFile(), `${card.image} is not a file`);
+    assert.ok(info.size > 1000, `${card.image} is too small (${info.size} bytes)`);
+    assert.ok(info.size < 50000, `${card.image} is too big (${info.size} bytes)`);
+    total += info.size;
+    const head = readFileSync(file).subarray(0, 3);
+    assert.deepEqual([...head], [0xff, 0xd8, 0xff], `${card.image} is not a JPEG`);
+  }
+  // Keep the whole picture set light for phone downloads.
+  assert.ok(total < 3 * 1024 * 1024, `card pictures are too heavy: ${total} bytes`);
+  assert.equal(readdirSync(imageDir).length, CARDS.length, 'no extra or missing image files');
+});
+
+test('the offline cache lists all card pictures and core files', () => {
+  const sw = readFileSync(path.join(root, 'app', 'sw.js'), 'utf8');
+  for (const card of CARDS) {
+    assert.ok(sw.includes(card.image), `sw.js does not cache ${card.image}`);
+  }
+  assert.ok(sw.includes('styles.css'));
+  assert.ok(sw.includes('js/main.js'));
 });
 
 test('every rarity has cards and weights add up', () => {
@@ -38,7 +125,9 @@ test('every rarity has cards and weights add up', () => {
     assert.ok(info.weight > 0);
     assert.ok(info.lateWeight >= 0);
   }
+  assert.equal(RARITY_INFO.common.weight + RARITY_INFO.rare.weight + RARITY_INFO.epic.weight + RARITY_INFO.legendary.weight, 100);
   assert.equal(RARITY_INFO.common.lateWeight, 0, 'last card in a pack must never be common');
+  assert.equal(RARITY_INFO.rare.lateWeight + RARITY_INFO.epic.lateWeight + RARITY_INFO.legendary.lateWeight, 100);
 });
 
 test('rollRarity respects the weighted table and can return every rarity', () => {
@@ -57,10 +146,15 @@ test('rollRarity with late=true never picks common', () => {
 
 test('rollPack returns 3 cards sorted from lowest to highest rarity', () => {
   const rng = seededRng(3);
+  const seenIds = new Set();
   for (let i = 0; i < 500; i += 1) {
     const pack = rollPack(rng);
     assert.equal(pack.length, PACK_SIZE);
-    for (const card of pack) assert.ok(getCard(card.id), 'pack card must come from the catalog');
+    for (const card of pack) {
+      assert.ok(getCard(card.id), 'pack card must come from the catalog');
+      seenIds.add(card.id);
+    }
+    assert.notEqual(pack[2].rarity, 'common', 'the third card is never Common');
     for (let j = 1; j < pack.length; j += 1) {
       assert.ok(
         RARITIES.indexOf(pack[j - 1].rarity) <= RARITIES.indexOf(pack[j].rarity),
@@ -68,6 +162,7 @@ test('rollPack returns 3 cards sorted from lowest to highest rarity', () => {
       );
     }
   }
+  assert.ok(seenIds.size > 60, 'packs should draw from the whole catalog');
 });
 
 test('rollCard with a fixed rarity always returns that rarity', () => {

@@ -141,7 +141,7 @@ export function collectionRows(profile) {
     });
 }
 
-/** All 19 cards with the owned quantity (0 when not owned). */
+/** All cards in the catalog with the owned quantity (0 when not owned). */
 export function catalogRows(profile) {
   const current = normalizeProfile(profile);
   return CARDS.map((card) => ({ card, quantity: current.collection[card.id] ?? 0 }));

@@ -3,11 +3,11 @@
 The Daily Rip card game as a standalone app for **Windows**, **iPhone/iPad** and **Android**.
 No Discord account, no bot token, no server. Everything runs on the device and works offline.
 
-Open one free pack of 3 creature cards every day (resets at 00:00 UTC), collect all 19 cards,
+Open one free pack of 3 creature cards every day (resets at 00:00 UTC), collect all 100 cards,
 then battle computer opponents (Easy / Normal / Hard) or a friend on the same device.
 Win a battle against the computer to get **25 coins** and **1 extra rip**.
 
-This project is a port of the rules and the 19 cards from the Discord bot
+This project is a port of the rules and the original 19 cards from the Discord bot
 [Yippi846/daily-rip](https://github.com/Yippi846/daily-rip). The bot itself is not changed.
 
 ---
@@ -17,9 +17,9 @@ This project is a port of the rules and the 19 cards from the Discord bot
 - **Daily rip** – one free pack of 3 cards per day. The first two cards use normal odds
   (Common 62%, Rare 25%, Epic 10%, Legendary 3%). The third card is never Common
   (Rare 55%, Epic 35%, Legendary 10%). Duplicates add to the count (×2, ×3, …).
-- **19 original creature cards** with emoji art, attack, health and one ability:
-  heal, boost, shield, stun or drain.
-- **Collection** – all 19 cards, owned and locked, with a card detail screen.
+- **100 original creature cards** (36 Common, 30 Rare, 22 Epic, 12 Legendary) with picture art,
+  attack, health and one ability: heal, boost, shield, stun or drain.
+- **Collection** – all 100 cards, owned and locked, with a card detail screen.
 - **Battles** – Attack / Use ability (once per battle) / Pass. First card at 0 HP loses.
   - **Vs Computer** – three difficulties. A win gives 25 coins and 1 extra rip.
   - **Pass & Play** – two players on one device with a hand-over screen. No rewards.
@@ -38,7 +38,8 @@ Every release is on GitHub Releases. These links always point at the newest rele
 | --- | --- | --- |
 | Windows (10/11, 64-bit) | <https://github.com/Yippi846/daily-rip-app/releases/latest/download/DailyRip-Windows-x64.zip> | Unzip the whole folder, then open `DailyRip.exe`. |
 | Android (7.0 and newer) | <https://github.com/Yippi846/daily-rip-app/releases/latest/download/DailyRip-Android.apk> | Open the link on the phone, tap the file, allow "install unknown apps". |
-| iPhone / iPad | `ios/` project | Build it in Xcode on a Mac (or a cloud Mac). See below. |
+| iPhone / iPad (web app) | <https://daily-rip-ivlhbq.freebuff.site> | Open in Safari, tap **Share → Add to Home Screen**. Full screen, works offline. |
+| iPhone / iPad (native) | `ios/` project | Build it in Xcode on a Mac (or a cloud Mac). See below. |
 | Version file | <https://github.com/Yippi846/daily-rip-app/releases/latest/download/version.json> | Read by the app updater. |
 | All releases | <https://github.com/Yippi846/daily-rip-app/releases> | Release notes and older files. |
 
@@ -51,6 +52,21 @@ A link for one exact version has the tag in it, for example
 
 The built files are also in the `dist/` folder of the project (`DailyRip-Windows-x64.zip`,
 `DailyRip-Android.apk`, `version.json`). They are not stored in git because of their size.
+
+## Web app (PWA) for iPhone and any phone
+
+The same `app/` game is hosted as a static site at <https://daily-rip-ivlhbq.freebuff.site>
+(Freebuff Sites, files from `app/` served by `site/worker.js`, manifest in `deploy.json`).
+
+- **Add to Home Screen:** open the link in Safari on iPhone, tap **Share → Add to Home Screen**.
+  The icon, name and full-screen mode come from `app/manifest.webmanifest` and the iOS meta tags
+  in `app/index.html`.
+- **Offline:** `app/sw.js` caches the files. It tries the network first on every load, so a
+  reload or reopen gets a new version by itself. The cache is only used when offline.
+- **Updates on the web:** the Profile screen says the web version updates by itself (reload or
+  reopen the page) and has no download or install button. Windows and Android keep their own
+  updater.
+- **Saves:** stored in the browser's local storage for this site, on this device only.
 
 ## Auto updater
 
@@ -141,7 +157,7 @@ app/                  The game (shared by all platforms)
   index.html
   styles.css
   js/
-    cards.js          Card catalog (19 cards), rarity odds, pack rolling
+    cards.js          Card catalog (100 cards), rarity odds, pack rolling
     game.js           Pure rules: daily rip limit, battle turns, win condition
     ai.js             Computer opponent for Easy / Normal / Hard
     profile.js        Player profile: rip, collection, rewards, record
@@ -149,6 +165,9 @@ app/                  The game (shared by all platforms)
     main.js           Screens, navigation, animations, input, update screens
     updater.js        Version compare, version file parsing, checksum check
     version.js        App version and public update links
+  images/cards/       One 256x256 JPEG picture per card (<id>.jpg)
+  sw.js               Offline cache for the web app (caches all pictures)
+  manifest.webmanifest  Web app manifest (name, icons, full-screen mode)
   version.json        App version (checked against version.js by a test)
 electron/             Windows desktop shell (main, preload, updater)
 android/              Capacitor Android project (ready to build)
@@ -260,10 +279,11 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-74 tests with Node's built-in test runner:
+79 tests with Node's built-in test runner:
 
-- `test/cards.test.js` – 19 cards, ids, stats, rarity pools, odds, third card never Common,
-  pack sorted by rarity.
+- `test/cards.test.js` – 100 cards, unique ids and names, rarity counts (36/30/22/12), fair
+  stat and ability bands, every card has a small JPEG picture that exists, pictures are in
+  the offline cache, odds, third card never Common, pack sorted by rarity.
 - `test/game.test.js` – battle rules: turn order, attack, shield, boost, heal cap, stun,
   drain, pass, ability used once, 0 HP win, no moves after the end, log cap.
 - `test/profile.test.js` – daily rip on a saved profile, 00:00 UTC reset, extra rips,
@@ -279,9 +299,12 @@ npm test
 ## Adding or changing cards
 
 Edit `CARDS` in `app/js/cards.js`, then run `npm test`. Each card needs `id`, `name`,
-`emoji`, `rarity`, `attack`, `health` and `ability { name, type, value, text }`, where
-`type` is `heal`, `boost`, `shield`, `stun` or `drain`. Then run `npx cap sync` before
-rebuilding Android/iOS.
+`emoji` (used in the battle log), `rarity`, `attack`, `health` and
+`ability { name, type, value, text }`, where `type` is `heal`, `boost`, `shield`, `stun` or
+`drain`. The `image` path is filled in automatically as `images/cards/<id>.jpg`. Put the
+picture at `app/images/cards/<id>.jpg` (256x256 JPEG, under 50 KB) and add its path to the
+list in `app/sw.js` so the web version caches it for offline play. Then run `npx cap sync`
+before rebuilding Android/iOS.
 
 ## License
 

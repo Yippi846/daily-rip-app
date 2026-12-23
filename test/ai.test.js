@@ -158,6 +158,8 @@ test('easy AI can pass and can use its ability', () => {
   assert.equal(seen.size, 3);
 });
 
-test('catalog check: all 19 cards are still present', () => {
-  assert.equal(CARDS.length, 19);
+test('catalog check: all 100 cards are present and AI pools are filled', () => {
+  assert.equal(CARDS.length, 100);
+  assert.ok(CARDS.filter((card) => card.attack + card.health <= 10).length >= 20, 'easy pool');
+  assert.ok(CARDS.filter((card) => card.attack + card.health >= 16).length >= 15, 'hard pool');
 });

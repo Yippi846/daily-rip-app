@@ -101,7 +101,7 @@ function cardFaceHtml(card, { isNew = false } = {}) {
   return `
     <div class="card-face r-${card.rarity}">
       ${isNew ? '<span class="badge new cf-new">NEW!</span>' : ''}
-      <div class="cf-emoji" aria-hidden="true">${card.emoji}</div>
+      <div class="cf-art"><img src="${esc(card.image)}" alt="${esc(card.name)}" loading="lazy" decoding="async"></div>
       <div class="cf-name">${esc(card.name)}</div>
       <div class="cf-rarity">${rarityLabel(card.rarity)}</div>
       <div class="cf-stats"><span>⚔️ ${card.attack}</span><span>❤️ ${card.health}</span></div>
@@ -120,7 +120,7 @@ function pickerHtml(title, side, selectedId) {
             (card) => `
           <button type="button" class="pick-card r-${card.rarity} ${card.id === selectedId ? 'selected' : ''}"
             data-action="pick" data-side="${side}" data-card="${card.id}">
-            <span class="pc-emoji" aria-hidden="true">${card.emoji}</span>
+            <img class="pc-art" src="${esc(card.image)}" alt="" loading="lazy" decoding="async">
             <span class="pc-name">${esc(card.name)}</span>
             <span class="pc-stats">⚔️ ${card.attack} · ❤️ ${card.health}</span>
           </button>`,
@@ -377,7 +377,7 @@ function renderCollection() {
           return `
           <button type="button" class="card-tile r-${card.rarity} ${isOwned ? '' : 'unowned'}"
             data-action="detail" data-card="${card.id}">
-            <span class="ct-emoji" aria-hidden="true">${card.emoji}</span>
+            <span class="ct-art"><img src="${esc(card.image)}" alt="" loading="lazy" decoding="async"></span>
             <span class="ct-name">${esc(card.name)}</span>
             <span class="ct-meta"><span>⚔️ ${card.attack}</span><span>❤️ ${card.health}</span></span>
             <span class="ct-qty">${isOwned ? `×${quantity}` : 'Locked'}</span>
@@ -569,7 +569,7 @@ function fighterHtml(side, { isFoe, isTurn, isWinner }) {
   return `
     <div class="fighter ${isFoe ? 'foe' : 'me'} ${isTurn ? 'active-turn' : ''}">
       ${isWinner ? '<div class="f-crown" aria-label="Winner">🏆</div>' : ''}
-      <div class="f-emoji r-${card.rarity}" aria-hidden="true">${card.emoji}</div>
+      <div class="f-art r-${card.rarity}"><img src="${esc(card.image)}" alt="${esc(card.name)}" decoding="async"></div>
       <div class="f-body">
         <div class="f-top">
           <span class="f-name">${esc(side.name)}</span>
@@ -825,6 +825,9 @@ function updatePlatform() {
 }
 
 function updateStatusText() {
+  if (updatePlatform() === 'web') {
+    return 'The web version updates by itself. Reload or reopen the page to get the newest version.';
+  }
   switch (updateCheck.status) {
     case 'checking':
       return 'Checking for updates…';
@@ -879,6 +882,9 @@ async function fetchManifestText(platform) {
 async function checkForUpdates({ manual = false } = {}) {
   if (updateCheck.status === 'checking') return;
   const platform = updatePlatform();
+  // The web app always loads the newest files from the site, so there is
+  // nothing to check or install here.
+  if (platform === 'web') return;
   updateCheck = { ...updateCheck, status: 'checking', error: null };
   refreshUpdateStatus();
   try {
@@ -1180,6 +1186,7 @@ function renderProfile() {
   const winRate = battles > 0 ? Math.round((record.wins / battles) * 100) : 0;
   const owned = collectionRows(profile);
   const status = profileRipStatus(profile, new Date());
+  const webUpdates = updatePlatform() === 'web';
 
   view.innerHTML = `
     <div class="battle-top"><div class="bt-title">📊 Profile</div></div>
@@ -1231,7 +1238,15 @@ function renderProfile() {
 
     <section class="panel" style="margin-top:14px">
       <div class="section-title">Updates</div>
-      <div class="update-row">
+      ${webUpdates
+        ? `<div class="update-row">
+        <div>
+          <b>Daily Rip ${esc(APP_VERSION)}</b>
+          <div class="muted" style="font-size:13px" id="updateStatus">Web version</div>
+        </div>
+      </div>
+      <p class="muted" style="font-size:13px;margin-top:10px">The web version updates by itself. Reload or reopen the page to get the newest version.</p>`
+        : `<div class="update-row">
         <div>
           <b>Daily Rip ${esc(APP_VERSION)}</b>
           <div class="muted" style="font-size:13px" id="updateStatus">${esc(updateStatusText())}</div>
@@ -1239,7 +1254,7 @@ function renderProfile() {
         <button type="button" class="btn small" id="updateCheckBtn" data-action="check-updates" ${updateCheck.status === 'checking' ? 'disabled' : ''}>${updateCheck.status === 'checking' ? 'Checking…' : 'Check for updates'}</button>
       </div>
       <button type="button" class="btn small ghost" id="updateShowBtn" data-action="show-update" style="margin-top:10px" ${updateCheck.status === 'available' && updateCheck.manifest ? '' : 'hidden'}>Show update</button>
-      <p class="muted" style="font-size:12.5px;margin-top:10px">Daily Rip checks for a new version at startup. It only downloads or installs an update after you say yes.</p>
+      <p class="muted" style="font-size:12.5px;margin-top:10px">Daily Rip checks for a new version at startup. It only downloads or installs an update after you say yes.</p>`}
     </section>
 
     <section class="panel" style="margin-top:14px">
@@ -1459,7 +1474,7 @@ render();
 // Check for a new version shortly after startup. The result is only a note or
 // a question; nothing is downloaded or installed until the user taps yes.
 setTimeout(() => {
-  if (updateCheck.status === 'idle') checkForUpdates({ manual: false });
+  if (updatePlatform() !== 'web' && updateCheck.status === 'idle') checkForUpdates({ manual: false });
 }, 2000);
 
 // Small read-only hook for automated checks and debugging.

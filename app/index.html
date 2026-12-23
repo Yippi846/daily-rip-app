@@ -4,7 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#0b0c0f">
+  <meta name="color-scheme" content="dark">
   <meta name="description" content="Daily Rip - open a free pack of 3 creature cards every day and battle for coins.">
+  <meta name="format-detection" content="telephone=no">
+  <!-- Phone web app (PWA) and iPhone home screen -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Daily Rip">
+  <meta name="application-name" content="Daily Rip">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <title>Daily Rip</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -35,5 +46,19 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script type="module" src="js/main.js"></script>
+  <script>
+    // Web app only: keep the page cached so it opens offline and always tries
+    // the network first, so a reload gets the newest version. Not used in the
+    // installed Windows or Android apps.
+    (function () {
+      if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
+      if (window.dailyRipUpdater) return;
+      var cap = window.Capacitor;
+      if (cap && typeof cap.getPlatform === 'function' && cap.getPlatform() !== 'web') return;
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function () {});
+      });
+    })();
+  </script>
 </body>
 </html>

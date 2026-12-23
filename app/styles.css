@@ -22,9 +22,12 @@
   --top-h: 60px;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 html, body {
   margin: 0;
@@ -39,7 +42,7 @@ html, body {
 }
 
 button, input { font: inherit; color: inherit; }
-button { cursor: pointer; }
+button { cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: not-allowed; }
 h1, h2, h3, p { margin: 0; }
 
@@ -50,7 +53,7 @@ h1, h2, h3, p { margin: 0; }
   position: fixed;
   top: 0; left: 0; right: 0;
   height: calc(var(--top-h) + var(--safe-t));
-  padding: var(--safe-t) 16px 0;
+  padding: var(--safe-t) calc(16px + var(--safe-r)) 0 calc(16px + var(--safe-l));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -80,7 +83,7 @@ h1, h2, h3, p { margin: 0; }
   position: fixed;
   left: 0; right: 0; bottom: 0;
   height: calc(var(--nav-h) + var(--safe-b));
-  padding-bottom: var(--safe-b);
+  padding: 0 var(--safe-r) var(--safe-b) var(--safe-l);
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   background: var(--surface);
@@ -113,7 +116,7 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---------- Main view ---------- */
 .view {
-  padding: calc(var(--top-h) + var(--safe-t) + 16px) 16px calc(var(--nav-h) + var(--safe-b) + 24px);
+  padding: calc(var(--top-h) + var(--safe-t) + 16px) calc(16px + var(--safe-r)) calc(var(--nav-h) + var(--safe-b) + 24px) calc(16px + var(--safe-l));
   max-width: 760px;
   margin: 0 auto;
   outline: none;
@@ -210,7 +213,8 @@ h1, h2, h3, p { margin: 0; }
   overflow: hidden;
 }
 .card-face .cf-new { position: absolute; top: 6px; left: 6px; padding: 2px 7px; font-size: 10px; z-index: 1; }
-.card-face .cf-emoji { font-size: 44px; line-height: 1.1; }
+.card-face .cf-art { width: 100%; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--surface-3); flex: 0 0 auto; }
+.card-face .cf-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .card-face .cf-name { font-weight: 800; font-size: 14px; line-height: 1.2; margin-top: 4px; }
 .card-face .cf-rarity { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--rc); margin-top: 3px; }
 .card-face .cf-stats { display: flex; gap: 10px; margin-top: 6px; font-weight: 700; font-size: 13px; }
@@ -224,7 +228,7 @@ h1, h2, h3, p { margin: 0; }
   z-index: 40;
   display: flex; align-items: center; justify-content: center;
   padding: 16px;
-  padding-bottom: calc(16px + var(--safe-b));
+  padding: calc(16px + var(--safe-t)) calc(16px + var(--safe-r)) calc(16px + var(--safe-b)) calc(16px + var(--safe-l));
   overflow-y: auto;
 }
 .overlay.hidden { display: none; }
@@ -267,7 +271,7 @@ h1, h2, h3, p { margin: 0; }
   .rip-cards { gap: 6px; }
   .flip-card { aspect-ratio: 0.52; }
   .card-face { padding: 8px 4px; border-radius: 12px; }
-  .card-face .cf-emoji { font-size: 32px; }
+  .card-face .cf-art { border-radius: 9px; }
   .card-face .cf-name { font-size: 12px; }
   .card-face .cf-rarity { font-size: 9px; }
   .card-face .cf-stats { font-size: 11.5px; gap: 6px; margin-top: 4px; }
@@ -301,7 +305,8 @@ h1, h2, h3, p { margin: 0; }
   text-align: center;
 }
 .card-tile:active { transform: scale(0.97); }
-.card-tile .ct-emoji { font-size: 40px; line-height: 1.1; }
+.card-tile .ct-art { display: block; width: 100%; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--surface-2); }
+.card-tile .ct-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .card-tile .ct-name { font-weight: 700; font-size: 13.5px; margin-top: 6px; line-height: 1.2; }
 .card-tile .ct-meta { display: flex; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 6px; font-weight: 600; }
 .card-tile .ct-qty {
@@ -311,7 +316,7 @@ h1, h2, h3, p { margin: 0; }
   background: var(--surface-3); border: 1px solid var(--border);
 }
 .card-tile.unowned { opacity: 0.42; border-top-color: var(--border); }
-.card-tile.unowned .ct-emoji { filter: grayscale(1); }
+.card-tile.unowned .ct-art img { filter: grayscale(1) brightness(0.7); }
 .card-tile.unowned .ct-qty { font-weight: 600; }
 .card-tile.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .collection-summary { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -320,7 +325,7 @@ h1, h2, h3, p { margin: 0; }
 .detail { display: grid; gap: 16px; }
 .detail-card { display: flex; justify-content: center; }
 .detail-card .card-face { width: 220px; height: 290px; padding: 20px 14px; }
-.detail-card .card-face .cf-emoji { font-size: 84px; }
+.detail-card .card-face .cf-art { border-radius: 14px; }
 .detail-card .card-face .cf-name { font-size: 20px; margin-top: 8px; }
 .detail-card .card-face .cf-rarity { font-size: 12px; margin-top: 6px; }
 .detail-card .card-face .cf-stats { font-size: 17px; gap: 18px; margin-top: 10px; }
@@ -360,7 +365,7 @@ h1, h2, h3, p { margin: 0; }
   min-height: 104px;
   color: var(--text);
 }
-.pick-card .pc-emoji { font-size: 30px; line-height: 1.1; }
+.pick-card .pc-art { display: block; width: 100%; aspect-ratio: 1; max-width: 84px; border-radius: 10px; object-fit: cover; background: var(--surface-2); }
 .pick-card .pc-name { font-size: 11.5px; font-weight: 700; line-height: 1.2; text-align: center; }
 .pick-card .pc-stats { font-size: 11px; color: var(--muted); font-weight: 600; }
 .pick-card.selected { border-color: var(--accent); background: var(--accent-soft); }
@@ -384,14 +389,14 @@ h1, h2, h3, p { margin: 0; }
 .fighter.active-turn { border-color: var(--accent); }
 .fighter.foe { border-top: 4px solid #ff8a5c; }
 .fighter.me { border-bottom: 4px solid var(--accent); }
-.fighter .f-emoji {
+.fighter .f-art {
   width: 68px; height: 68px; flex: 0 0 68px;
   border-radius: 16px;
+  overflow: hidden;
   background: var(--surface-2);
   border: 2px solid var(--rc, var(--border));
-  display: flex; align-items: center; justify-content: center;
-  font-size: 38px;
 }
+.fighter .f-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .fighter .f-body { flex: 1; min-width: 0; }
 .fighter .f-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .fighter .f-name { font-weight: 800; font-size: 16px; }
@@ -540,7 +545,7 @@ h1, h2, h3, p { margin: 0; }
   .stats-grid.three { grid-template-columns: repeat(3, 1fr); }
   .battle { grid-template-columns: 1fr; }
   .toast { bottom: 28px; }
-  .card-face .cf-emoji { font-size: 48px; }
+  .card-face .cf-art { border-radius: 14px; }
   .overlay-panel { padding: 28px; }
 }
 
