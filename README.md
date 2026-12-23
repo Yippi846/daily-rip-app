@@ -450,14 +450,15 @@ These four card pictures are real photographs from Wikimedia Commons, not drawn 
 
 ### Roger Taylor – `app/images/cards/roger-taylor.jpg`
 
-- **Title:** "Roger Taylor, Queen + Paul Rodgers live in Vienna, 1 November 2008"
-- **Author:** Kudlata.anka, retouched on Wikimedia Commons by Materialscientist
-- **Source:** <https://commons.wikimedia.org/wiki/File:Roger_Taylor_Vienna_1.11.2008.jpg>
-- **License:** Creative Commons Attribution 3.0 Unported (CC BY 3.0),
-  <https://creativecommons.org/licenses/by/3.0/>
-- **Changes:** cropped to his face and shoulders, resized to 256×256, brightness, contrast and
-  colour adjusted, saved as JPEG. The cropped picture is distributed under the same CC BY 3.0
-  license.
+- **Title:** "Roger Taylor of Queen in a promotional photo for their album News of the World,
+  1977"
+- **Author:** Christopher Hopper; distributed by Elektra Records
+- **Source:** <https://commons.wikimedia.org/wiki/File:Queen_News_Of_The_World_(1977_Press_Kit_Photo_06)_Roger_Taylor.jpg>
+- **License:** Public domain in the United States (PD-US-no-notice), because it was published
+  in 1977 without a copyright notice, per Wikimedia Commons:
+  <https://commons.wikimedia.org/wiki/Template:PD-US-no_notice>. It may still be copyrighted
+  in some other countries.
+- **Changes:** cropped to his face and shoulders, resized to 256×256 and saved as JPEG.
 
 ### John Deacon – `app/images/cards/john-deacon.jpg`
 
@@ -477,4 +478,4 @@ the band members.
 ## License
 
 MIT. The four band photographs: CC BY-SA 3.0 for Freddie Mercury, Brian May and John Deacon;
-CC BY 3.0 for Roger Taylor (see the credits above).
+public domain in the United States for Roger Taylor (see the credits above).
