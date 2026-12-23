@@ -3,7 +3,7 @@ node_modules/
 .DS_Store
 Thumbs.db
 
-# Build output and downloads (build them again with the scripts)
+# Build output and downloads (beild them again with the scripts)
 dist/
 android/.gradle/
 android/build/
