@@ -2,12 +2,13 @@
 // Network first: a reload or reopen gets the newest files when online.
 // The cache is only a fallback so the game still opens with no internet.
 
-const CACHE = 'daily-rip-web-v3';
+const CACHE = 'daily-rip-web-v4';
 const CORE = [
   'index.html',
   'styles.css',
   'manifest.webmanifest',
   'js/main.js',
+  'js/online.js',
   'js/cards.js',
   'js/game.js',
   'js/ai.js',
@@ -141,6 +142,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Online play calls the service directly. Never cache or fake the API.
+  if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return;
 
   event.respondWith(
     fetch(request)

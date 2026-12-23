@@ -1,0 +1,135 @@
+// Online play: the small web client for the Daily Rip online service.
+// Pure helpers + fetch calls. No DOM. The service runs on the Daily Rip site
+// (see README.md, "Online service"). If it cannot be reached, every call
+// returns { ok: false, error: 'offline', message: 'Online play needs internet.' }.
+
+export const ONLINE_SERVER = 'https://daily-rip-ivlhbq.freebuff.site';
+export const ONLINE_STORAGE_KEY = 'daily-rip-app-online-v1';
+export const ONLINE_TIMEOUT_MS = 8000;
+
+export const ONLINE_MESSAGES = {
+  offline: 'Online play needs internet.',
+  username_invalid: 'Use 3 to 16 characters: letters, numbers and _ only.',
+  username_taken: 'That name is taken. Pick another.',
+  username_required: 'Pick a username first.',
+  bad_code: 'That code is not right. Check it and try again.',
+  not_found: 'That code is not right. Check it and try again.',
+  expired: 'That code has expired. Ask your friend to make a new code.',
+  full: 'That room is full.',
+  same_room: 'This is your own room code. Send it to a friend.',
+  not_in_room: 'You are not in this room any more.',
+  waiting: 'Wait for your friend to join first.',
+  already_started: 'The battle has already started.',
+  already_picked: 'You already picked a card.',
+  bad_card: 'Pick one of your own cards.',
+  not_finished: 'The battle is not over yet.',
+  room_closed: 'Your friend left the room.',
+  server_error: 'The online service had a problem. Try again.',
+  no_service: 'Online play needs internet.',
+};
+
+/** The web app on the Freebuff sites talks to its own origin. Other builds use the full address. */
+export function onlineBase(hostname) {
+  return hostname === 'daily-rip-ivlhbq.freebuff.site' || hostname === 'daily-rip-ivlhbq-preview.freebuff.site'
+    ? ''
+    : ONLINE_SERVER;
+}
+
+export function validateUsername(raw) {
+  const name = String(raw ?? '').trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) {
+    return { ok: false, error: 'username_invalid', message: ONLINE_MESSAGES.username_invalid };
+  }
+  return { ok: true, name };
+}
+
+/** Make a typed code easy to compare: upper case, letters and numbers only. */
+export function normalizeRoomCode(raw) {
+  return String(raw ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+}
+
+export function isValidRoomCode(code) {
+  return /^[A-Z0-9]{6}$/.test(code);
+}
+
+/** Read the saved online username for this device. It is asked once and saved. */
+export function loadOnlineIdentity(storage) {
+  try {
+    const raw = JSON.parse(storage.getItem(ONLINE_STORAGE_KEY));
+    if (raw && typeof raw.username === 'string' && validateUsername(raw.username).ok) {
+      return { username: raw.username };
+    }
+  } catch {
+    // Not saved yet.
+  }
+  return null;
+}
+
+/** Save the online username for this device (only after the service accepts it). */
+export function saveOnlineIdentity(storage, username) {
+  const checked = validateUsername(username);
+  if (!checked.ok) return null;
+  const identity = { username: checked.name };
+  storage.setItem(ONLINE_STORAGE_KEY, JSON.stringify(identity));
+  return identity;
+}
+
+function offlineResult() {
+  return { ok: false, error: 'offline', message: ONLINE_MESSAGES.offline };
+}
+
+/** Small fetch wrapper for the online service. Never throws. */
+export function createOnlineClient({
+  base = onlineBase(typeof location !== 'undefined' ? location.hostname : ''),
+  fetchImpl = (...args) => fetch(...args),
+  timeoutMs = ONLINE_TIMEOUT_MS,
+} = {}) {
+  async function call(method, path, payload) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    let response;
+    try {
+      const init = { method, cache: 'no-store', headers: {} };
+      if (controller) init.signal = controller.signal;
+      if (payload !== undefined) {
+        init.headers['Content-Type'] = 'application/json';
+        init.body = JSON.stringify(payload);
+      }
+      response = await fetchImpl(`${base}${path}`, init);
+    } catch {
+      return offlineResult();
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    if (!response || !response.ok) {
+      // A server error or a wrong route is not an offline phone. Read the JSON if it has one.
+    }
+    let data = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+    if (!data || typeof data !== 'object') {
+      if (response && response.status >= 500) {
+        return { ok: false, error: 'server_error', message: ONLINE_MESSAGES.server_error };
+      }
+      return offlineResult();
+    }
+    if (data.ok === false && !data.message) {
+      data.message = ONLINE_MESSAGES[data.error] || ONLINE_MESSAGES.server_error;
+    }
+    return data;
+  }
+
+  return {
+    health: () => call('GET', '/api/health'),
+    claimUsername: (name) => call('POST', '/api/username', { name }),
+    createRoom: (name) => call('POST', '/api/rooms', { name }),
+    joinRoom: (code, name) => call('POST', '/api/rooms/join', { code, name }),
+    getState: (code, token) => call('GET', `/api/rooms?code=${encodeURIComponent(code)}&token=${encodeURIComponent(token)}`),
+    pickCard: (code, token, cardId) => call('POST', '/api/rooms/pick', { code, token, cardId }),
+    leaveRoom: (code, token) => call('POST', '/api/rooms/leave', { code, token }),
+    claimReward: (code, token) => call('POST', '/api/rooms/reward', { code, token }),
+  };
+}

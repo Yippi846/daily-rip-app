@@ -1,7 +1,8 @@
 # Daily Rip 🎴
 
 The Daily Rip card game as a standalone app for **Windows**, **iPhone/iPad** and **Android**.
-No Discord account, no bot token, no server. Everything runs on the device and works offline.
+No Discord account and no bot token. Single-player play runs on the device and works offline.
+Online battles against a friend use one small online service (see "Online service" below).
 
 Open one free pack of 3 creature cards every day (resets at 00:00 UTC), collect all 100 cards,
 then battle computer opponents (Easy / Normal / Hard) or a friend on the same device.
@@ -27,6 +28,13 @@ This project is a port of the rules and the original 19 cards from the Discord b
 - **Battles** – Attack / Use ability (once per battle) / Pass. First card at 0 HP loses.
   - **Vs Computer** – three difficulties. A win gives 25 coins and 1 extra rip.
   - **Pass & Play** – two players on one device with a hand-over screen. No rewards.
+- **Online battles (friends)** – new **Online** tab. Pick a username once (3–16 letters, numbers
+  or `_`, no spaces; saved on the device and kept on the online service). One player taps
+  **Create a code** and sends the 6-character code; the other taps **Join with a code**. Each
+  player picks one card from their own collection, then the battle runs with the same rules and
+  Normal computer logic as a normal battle. A win gives 25 coins and 1 extra rip, once; a loss
+  gives nothing. Rooms expire after 10 minutes. If the service cannot be reached, the Online tab
+  shows "Online play needs internet." and the rest of the game still works.
 - **Profile** – name, coins, extra rips, battle record (wins, losses, win rate, best streak)
   and a reset button.
 - **Local save** – collection, coins, extra rips, last rip day and battle record are saved on
@@ -71,6 +79,32 @@ The same `app/` game is hosted as a static site at <https://daily-rip-ivlhbq.fre
   reopen the page) and has no download or install button. Windows and Android keep their own
   updater.
 - **Saves:** stored in the browser's local storage for this site, on this device only.
+
+## Online service
+
+- **Where it runs:** inside the same Freebuff Site worker as the web app, at
+  <https://daily-rip-ivlhbq.freebuff.site/api/*>. The code is `site/worker.js` (routing) and
+  `app/js/online-core.js` (usernames, rooms, battle result, rewards). It uses the site's D1
+  database `DB` (preview and production each have their own database). The request handlers in
+  `app/js/online-core.js` also run under Node with the in-memory store, which is how the tests
+  check them.
+- **What it stores:** `usernames` is the permanent list of every claimed username. Names are
+  compared without capital letters and without spaces at the ends, so a taken name is refused
+  every time. `rooms` holds short-lived battle rooms (code, player tokens, picks, battle result,
+  rewarded flag). A room expires 10 minutes after it is made; old rows are cleaned up later.
+- **Address in the apps:** `ONLINE_SERVER` in `app/js/online.js`
+  (`https://daily-rip-ivlhbq.freebuff.site`). The web app on the main site calls its own origin;
+  the preview site, Windows, Android and iPhone use that full address (CORS is open on /api/*).
+- **If it is down or the device has no internet:** the game still opens and single-player play,
+  **Rip all**, collection, battles and offline play keep working. The Online tab shows
+  "Online play needs internet." and a **Try again** button.
+- **Restart / redeploy:** deploy this project's site again with `deploy.json` (Freebuff site ID
+  `6ed08dbc-7105-403d-922f-4cabb9b35a66`). `deploy.json` lists the worker modules:
+  `site/worker.js`, `app/js/online-core.js`, `app/js/game.js`, `app/js/cards.js`, `app/js/ai.js`,
+  plus the static assets in `app/`. Keep the D1 binding `DB` attached (Freebuff Sites storage
+  "d1", name `DB`; it was added on 2026-12-23). Deploy the preview first, then production. No
+  separate server process or install step is needed. Usernames live in D1, so a redeploy does
+  not lose them. Run `npm test` to check the online logic without a server.
 
 ## Auto updater
 
@@ -283,7 +317,7 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-88 tests with Node's built-in test runner:
+102 tests with Node's built-in test runner:
 
 - `test/cards.test.js` – 100 cards, unique ids and names, rarity counts (36/30/22/12), fair
   stat and ability bands, every card has a small JPEG picture that exists, pictures are in
@@ -295,6 +329,11 @@ npm test
   extra rip reward, loss resets streak, pass-and-play gives no reward.
 - `test/ai.test.js` – difficulty card pools, smart moves for Hard, legal moves only,
   Normal is not perfect, Easy can pass.
+- `test/online.test.js` – username rules and the permanent taken list (other case, trailing
+  spaces), username saved once on the device, 6-character room codes, invalid or wrong code,
+  room full, room expiry, both players pick and see both cards, battle runs with the normal rules
+  and ability types, reward given once on a win only, leaving closes the room, offline message
+  when the service is not reachable, HTTP routes with CORS, D1 store adapter.
 - `test/openall.test.js` – available rip count, Rip all with 0, 1 and several rips, rips
   used up, free rip used first, daily limit and 00:00 UTC reset, collection and coins
   update, new vs duplicate counts, battle extra rips, single rip flow unchanged.
