@@ -6,10 +6,12 @@ import { CARDS, RARITIES, RARITY_INFO, PACK_SIZE, getCard } from './cards.js';
 import { BATTLE_REWARD, applyAction, canAct, createBattle } from './game.js';
 import { AI_ID, DIFFICULTIES, PLAYER_ID, chooseAiAction, pickAiCard } from './ai.js';
 import {
+  availableRips,
   catalogRows,
   collectionRows,
   defaultProfile,
   normalizeProfile,
+  openAllRipsForProfile,
   openRipForProfile,
   ownedCardsByPower,
   profileRipStatus,
@@ -167,6 +169,7 @@ function renderHome() {
   const total = totalCards(profile);
   const pct = Math.round((unique / CARDS.length) * 100);
   const countdown = formatDuration(msUntilReset(now));
+  const ripCount = availableRips(profile, now);
 
   let headline;
   let statusLine;
@@ -185,6 +188,15 @@ function renderHome() {
     button = `<button type="button" class="btn primary big" disabled>🎁 Rip open free pack</button>`;
   }
 
+  // Open all: only when there is more than one rip right now.
+  let openAllButton = '';
+  if (ripCount > 1) {
+    const parts = status.free
+      ? `free rip${status.extraRips > 0 ? ` + ${status.extraRips} extra rip${status.extraRips === 1 ? '' : 's'}` : ''}`
+      : `${status.extraRips} extra rip${status.extraRips === 1 ? '' : 's'}`;
+    openAllButton = `<button type="button" class="btn big open-all-btn" data-action="open-all">⚡ Open all ${ripCount} rips <span class="btn-sub">(${parts})</span></button>`;
+  }
+
   view.innerHTML = `
     <section class="panel hero">
       <div class="hero-art" aria-hidden="true">${status.free ? '🎁' : status.extraRips > 0 ? '🎟️' : '🌙'}</div>
@@ -192,6 +204,7 @@ function renderHome() {
       <h1>${headline}</h1>
       <p class="status">${statusLine}</p>
       ${button}
+      ${openAllButton}
     </section>
 
     <div class="home-grid" style="margin-top:14px">
@@ -253,6 +266,63 @@ function startRip() {
   saveProfile();
   renderHome();
   showRipOverlay(result);
+}
+
+function startOpenAll() {
+  const result = openAllRipsForProfile(profile, new Date(), Math.random);
+  if (!result.ok) {
+    toast('No rips left today. The free rip resets at 00:00 UTC.');
+    render();
+    return;
+  }
+  profile = result.profile;
+  saveProfile();
+  renderHome();
+  showOpenAllOverlay(result);
+}
+
+function showOpenAllOverlay(result) {
+  const usedParts = [];
+  if (result.freeUsed === 1) usedParts.push('your free daily rip');
+  if (result.extraUsed > 0) usedParts.push(`${result.extraUsed} extra rip${result.extraUsed === 1 ? '' : 's'}`);
+  const usedText = `You used ${usedParts.join(' and ')}.`;
+  const nextFree = formatDuration(msUntilReset(new Date()));
+
+  overlay.className = 'overlay';
+  overlay.innerHTML = `
+    <div class="overlay-panel">
+      <div class="rip-head">
+        <h2>Opened ${result.ripsOpened} rip${result.ripsOpened === 1 ? '' : 's'}!</h2>
+        <p>${esc(usedText)}</p>
+      </div>
+      <div class="open-all-summary">
+        <div class="oa-stat"><b>${result.totalCards}</b><span>cards pulled</span></div>
+        <div class="oa-stat"><b>${result.newCount}</b><span>new</span></div>
+        <div class="oa-stat"><b>${result.duplicates}</b><span>duplicate${result.duplicates === 1 ? '' : 's'}</span></div>
+        <div class="oa-stat"><b>🪙 ${result.coinsBefore} → ${result.coinsAfter}</b><span>coins (+0)</span></div>
+        <div class="oa-stat"><b>🎟️ ${result.extraBefore} → ${result.extraAfter}</b><span>extra rips</span></div>
+      </div>
+      <div class="open-all-grid">
+        ${result.rows
+          .map((row, i) => {
+            const card = row.card;
+            const delay = Math.min(i, 18) * 28;
+            return `
+          <div class="oa-card r-${card.rarity}" style="animation-delay:${delay}ms">
+            <span class="oa-badge ${row.isNew ? 'new' : 'dup'}">${row.isNew ? 'NEW' : 'DUPLICATE'}</span>
+            ${row.count > 1 ? `<span class="oa-count">×${row.count}</span>` : ''}
+            <img src="${esc(card.image)}" alt="${esc(card.name)}" decoding="async">
+            <div class="oa-name">${esc(card.name)}</div>
+            <div class="oa-rarity rarity-text">${rarityLabel(card.rarity)}</div>
+          </div>`;
+          })
+          .join('')}
+      </div>
+      <p class="rip-note" style="margin-top:12px">Next free rip in <span class="countdown">${nextFree}</span> (00:00 UTC)</p>
+      <div class="rip-actions">
+        <button type="button" class="btn primary big" data-action="open-all-done">Done</button>
+      </div>
+    </div>`;
 }
 
 function showRipOverlay(result) {
@@ -1291,6 +1361,9 @@ function handleViewClick(event) {
     case 'rip':
       startRip();
       break;
+    case 'open-all':
+      startOpenAll();
+      break;
     case 'goto':
       switchTab(el.dataset.tab);
       break;
@@ -1376,6 +1449,10 @@ async function handleOverlayClick(event) {
     case 'rip-again':
       hideOverlay();
       startRip();
+      break;
+    case 'open-all-done':
+      hideOverlay();
+      render();
       break;
     case 'close':
       hideOverlay();

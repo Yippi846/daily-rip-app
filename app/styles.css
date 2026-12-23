@@ -279,6 +279,28 @@ h1, h2, h3, p { margin: 0; }
   .flip-card .face.back { font-size: 32px; }
 }
 
+/* ---------- Open all ---------- */
+.open-all-btn { margin-top: 10px; }
+.open-all-summary { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 14px; }
+.oa-stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; text-align: center; min-width: 84px; }
+.oa-stat b { display: block; font-size: 15px; font-weight: 800; }
+.oa-stat span { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
+.open-all-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.oa-card {
+  position: relative; display: flex; flex-direction: column; align-items: center; text-align: center;
+  background: var(--surface-2); border: 1.5px solid var(--border); border-top: 4px solid var(--rc, var(--border));
+  border-radius: 14px; padding: 8px 5px 9px; overflow: hidden;
+  animation: oa-pop 0.28s ease both;
+}
+@keyframes oa-pop { from { opacity: 0; transform: scale(0.88) translateY(6px); } to { opacity: 1; transform: none; } }
+.oa-card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 9px; background: var(--surface); display: block; }
+.oa-card .oa-name { font-size: 11.5px; font-weight: 700; line-height: 1.2; margin-top: 5px; }
+.oa-card .oa-rarity { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
+.oa-card .oa-badge { position: absolute; top: 12px; left: 9px; z-index: 1; font-size: 8.5px; font-weight: 800; letter-spacing: 0.3px; padding: 2px 5px; border-radius: 999px; }
+.oa-card .oa-badge.new { background: var(--good); color: #06251a; }
+.oa-card .oa-badge.dup { background: var(--surface-3); border: 1px solid var(--border); color: var(--muted); }
+.oa-card .oa-count { position: absolute; top: 12px; right: 9px; z-index: 1; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px; background: var(--surface-3); border: 1px solid var(--border); }
+
 /* ---------- Collection ---------- */
 .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .filter-chip {

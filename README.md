@@ -17,6 +17,10 @@ This project is a port of the rules and the original 19 cards from the Discord b
 - **Daily rip** – one free pack of 3 cards per day. The first two cards use normal odds
   (Common 62%, Rare 25%, Epic 10%, Legendary 3%). The third card is never Common
   (Rare 55%, Epic 35%, Legendary 10%). Duplicates add to the count (×2, ×3, …).
+- **Open all** – when you have more than one rip (free rip plus extra rips), an **Open all**
+  button opens every rip you have right now. It uses the free rip first, then your extra
+  rips, and never gives rips. One summary shows every card pulled (NEW or DUPLICATE, with
+  ×count), and coins and extra rips before and after. The single rip flow is unchanged.
 - **100 original creature cards** (36 Common, 30 Rare, 22 Epic, 12 Legendary) with picture art,
   attack, health and one ability: heal, boost, shield, stun or drain.
 - **Collection** – all 100 cards, owned and locked, with a card detail screen.
@@ -279,7 +283,7 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-79 tests with Node's built-in test runner:
+88 tests with Node's built-in test runner:
 
 - `test/cards.test.js` – 100 cards, unique ids and names, rarity counts (36/30/22/12), fair
   stat and ability bands, every card has a small JPEG picture that exists, pictures are in
@@ -291,6 +295,9 @@ npm test
   extra rip reward, loss resets streak, pass-and-play gives no reward.
 - `test/ai.test.js` – difficulty card pools, smart moves for Hard, legal moves only,
   Normal is not perfect, Easy can pass.
+- `test/openall.test.js` – available rip count, Open all with 0, 1 and several rips, rips
+  used up, free rip used first, daily limit and 00:00 UTC reset, collection and coins
+  update, new vs duplicate counts, battle extra rips, single rip flow unchanged.
 - `test/updater.test.js` – version parsing and comparison (numbers, not strings), broken
   versions never count as an update, SHA-256 checksum match and mismatch, checksum of a real
   file and of a changed file, version file parsing and unsafe links, current / available /

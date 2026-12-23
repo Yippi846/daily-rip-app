@@ -103,6 +103,96 @@ export function openRipForProfile(profile, now = new Date(), rng = Math.random) 
   };
 }
 
+/** How many rips the profile can open right now: the free rip plus extra rips. */
+export function availableRips(profile, now = new Date()) {
+  const status = profileRipStatus(profile, now);
+  return (status.free ? 1 : 0) + status.extraRips;
+}
+
+/**
+ * Open every rip the profile has right now, one after another.
+ * The free rip is used first, then extra rips. Never gives extra rips and
+ * never opens more than availableRips(). Returns { ok: false, reason: 'no_rips' }
+ * when there is nothing to open.
+ */
+export function openAllRipsForProfile(profile, now = new Date(), rng = Math.random) {
+  let current = normalizeProfile(profile);
+  const coinsBefore = current.coins;
+  const extraBefore = current.extraRips;
+  const limit = availableRips(current, now);
+  const packs = [];
+  const pulled = [];
+
+  for (let i = 0; i < limit; i += 1) {
+    const result = openRipForProfile(current, now, rng);
+    if (!result.ok) break;
+    packs.push(result);
+    for (const card of result.cards) {
+      pulled.push({ card, isNew: result.newCardIds.includes(card.id) });
+    }
+    current = result.profile;
+  }
+
+  if (packs.length === 0) {
+    return {
+      ok: false,
+      reason: 'no_rips',
+      ripsOpened: 0,
+      freeUsed: 0,
+      extraUsed: 0,
+      packs: [],
+      pulled: [],
+      rows: [],
+      totalCards: 0,
+      newCount: 0,
+      duplicates: 0,
+      coinsBefore,
+      coinsAfter: current.coins,
+      extraBefore,
+      extraAfter: current.extraRips,
+      profile: current,
+    };
+  }
+
+  // One row per card pulled in this run, with how many copies came out.
+  const rows = [];
+  const rowById = new Map();
+  for (const item of pulled) {
+    let row = rowById.get(item.card.id);
+    if (!row) {
+      row = { card: item.card, count: 0, isNew: false };
+      rowById.set(item.card.id, row);
+      rows.push(row);
+    }
+    row.count += 1;
+    if (item.isNew) row.isNew = true;
+  }
+
+  const totalCards = pulled.length;
+  const newCount = rows.filter((row) => row.isNew).length;
+  const freeUsed = packs.filter((pack) => !pack.usedExtra).length;
+  const extraUsed = packs.filter((pack) => pack.usedExtra).length;
+
+  return {
+    ok: true,
+    reason: null,
+    ripsOpened: packs.length,
+    freeUsed,
+    extraUsed,
+    packs,
+    pulled,
+    rows,
+    totalCards,
+    newCount,
+    duplicates: totalCards - newCount,
+    coinsBefore,
+    coinsAfter: current.coins,
+    extraBefore,
+    extraAfter: current.extraRips,
+    profile: current,
+  };
+}
+
 /**
  * Save the result of one battle.
  * `outcome` is { won, reward = true }. A win gives 25 coins and 1 extra rip
