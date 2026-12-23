@@ -8,6 +8,8 @@
 //   POST /api/account/signin            { name, password }       -> { ok, name, token, granted? }
 //   GET  /api/account?token=..          -> { ok, name }           (checks a saved session)
 //   POST /api/account/signout           { token }                -> { ok }
+//   GET  /api/progress?token=..         -> { ok, name, progress, updatedAt }
+//   POST /api/progress                  { token, progress, reset? } -> { ok, name, progress, updatedAt }
 //   POST /api/username                  { name }                 -> { ok, name, granted? }  (older apps, no password)
 //   GET  /api/grant?name=..             -> { ok, cards }          (four band cards, Freddie_Mercury only)
 //   POST /api/rooms                     { name }                 -> { code, token, role }
@@ -20,6 +22,7 @@
 import { SPECIAL_CARD_IDS, getCard, isSpecialCard } from './cards.js';
 import { BATTLE_REWARD, applyAction, createBattle } from './game.js';
 import { chooseAiAction } from './ai.js';
+import { mergeProfiles, normalizeProfile } from './profile.js';
 
 // The four special band cards belong to this username only.
 export const SPECIAL_USERNAME = 'Freddie_Mercury';
@@ -213,11 +216,13 @@ export function memoryStore() {
   const rooms = new Map();
   const credentials = new Map();
   const sessions = new Map();
+  const progress = new Map();
   const store = {
     usernames,
     rooms,
     credentials,
     sessions,
+    progress,
     async init() {},
     async claimUsername(key, name, now) {
       if (usernames.has(key)) return false;
@@ -250,6 +255,14 @@ export function memoryStore() {
     },
     async deleteSession(tokenHash) {
       sessions.delete(tokenHash);
+      return true;
+    },
+    async getProgress(key) {
+      const row = progress.get(key);
+      return row ? clone(row) : null;
+    },
+    async putProgress(key, data, now) {
+      progress.set(key, clone({ profile: data, updatedAt: now }));
       return true;
     },
     async getRoom(code) {
@@ -292,6 +305,11 @@ export function d1Store(db) {
         await db
           .prepare(
             'CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, name_key TEXT NOT NULL, created_at INTEGER NOT NULL)',
+          )
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS progress (name_key TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL)',
           )
           .run();
       })().catch((error) => {
@@ -360,6 +378,29 @@ export function d1Store(db) {
     async deleteSession(tokenHash) {
       await ready();
       await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
+      return true;
+    },
+    async getProgress(key) {
+      await ready();
+      const row = await db
+        .prepare('SELECT data, updated_at FROM progress WHERE name_key = ?')
+        .bind(key)
+        .first();
+      if (!row) return null;
+      try {
+        return { profile: JSON.parse(row.data), updatedAt: row.updated_at };
+      } catch {
+        return null;
+      }
+    },
+    async putProgress(key, data, now) {
+      await ready();
+      await db
+        .prepare(
+          'INSERT INTO progress (name_key, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(name_key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at',
+        )
+        .bind(key, JSON.stringify(data), now)
+        .run();
       return true;
     },
     async getRoom(code) {
@@ -502,6 +543,72 @@ export async function signOutAccount(store, { token } = {}) {
   const clean = typeof token === 'string' ? token.trim() : '';
   if (clean) await store.deleteSession(await sha256Hex(clean));
   return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Saved progress (collection, coins, rips and battle record) per account
+// ---------------------------------------------------------------------------
+
+async function sessionNameKey(store, token) {
+  const clean = typeof token === 'string' ? token.trim() : '';
+  if (!clean) return null;
+  const session = await store.getSession(await sha256Hex(clean));
+  if (!session) return null;
+  return session.nameKey;
+}
+
+/** The four band cards belong only to the Freddie_Mercury account. */
+function applySpecialCards(name, profile) {
+  const collection = { ...profile.collection };
+  let changed = false;
+  const freddie = isFreddieUsername(name);
+  for (const id of SPECIAL_CARD_IDS) {
+    if (freddie) {
+      if (!((collection[id] ?? 0) > 0)) {
+        collection[id] = 1;
+        changed = true;
+      }
+    } else if (Object.prototype.hasOwnProperty.call(collection, id)) {
+      delete collection[id];
+      changed = true;
+    }
+  }
+  return changed ? { ...profile, collection } : profile;
+}
+
+/** Read the saved progress of the signed-in account. */
+export async function getAccountProgress(store, { token } = {}) {
+  const key = await sessionNameKey(store, token);
+  if (!key) return fail('bad_session');
+  const name = await store.getName(key);
+  if (!name) return fail('bad_session');
+  const row = await store.getProgress(key);
+  const progress = applySpecialCards(name, normalizeProfile(row ? row.profile : null));
+  return { ok: true, name, progress, updatedAt: row ? row.updatedAt : null };
+}
+
+/**
+ * Save progress for the signed-in account. The incoming save is merged with
+ * what the account already has, so offline play from any device is kept.
+ * With reset: true the account save is replaced (Reset all progress).
+ */
+export async function saveAccountProgress(
+  store,
+  { token, progress: raw, reset = false, now = Date.now() } = {},
+) {
+  const key = await sessionNameKey(store, token);
+  if (!key) return fail('bad_session');
+  const name = await store.getName(key);
+  if (!name) return fail('bad_session');
+  const incoming = normalizeProfile(raw);
+  let next = incoming;
+  if (!reset) {
+    const row = await store.getProgress(key);
+    next = mergeProfiles(row ? row.profile : null, incoming);
+  }
+  next = applySpecialCards(name, next);
+  await store.putProgress(key, next, now);
+  return { ok: true, name, progress: next, updatedAt: now };
 }
 
 // ---------------------------------------------------------------------------
@@ -844,6 +951,20 @@ export async function handleOnlineRequest(request, store, options = {}) {
     if (request.method === 'POST' && path === '/api/account/signout') {
       const body = await readJson(request);
       return jsonResponse(await signOutAccount(store, { token: body.token }));
+    }
+    if (request.method === 'GET' && path === '/api/progress') {
+      const result = await getAccountProgress(store, { token: url.searchParams.get('token') });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/progress') {
+      const body = await readJson(request);
+      const result = await saveAccountProgress(store, {
+        token: body.token,
+        progress: body.progress,
+        reset: body.reset === true,
+        now,
+      });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
     }
     if (request.method === 'POST' && path === '/api/username') {
       const body = await readJson(request);

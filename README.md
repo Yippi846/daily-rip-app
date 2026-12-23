@@ -28,7 +28,23 @@ This project is a port of the rules and the original 19 cards from the Discord b
   - Passwords are stored on the online service only as salted PBKDF2-SHA256 hashes, never as
     plain text. The device keeps only the username and a session token, so the player stays
     signed in after reopening the app.
-  - **Profile → Account → Sign out** signs out and returns to the sign-in screen.
+  - **Profile → Account → Sign out** signs out and returns to the sign-in screen. Sign out
+    saves the newest progress to the account first.
+  - **Progress is saved to the account:** every card owned (with duplicate counts and the four
+    band cards), coins, extra rips, the daily rip count and reset day (`lastRipDay`), and the
+    win/loss record and streaks. Signing in on another device or after a reinstall loads the
+    account save. The Profile screen shows "Progress is saved to your account." or an offline
+    note when a save is still waiting to sync.
+  - **Offline play:** the device save is always written first. When the device is back online
+    (or the app comes back to the screen), the save is merged into the account. Merging keeps
+    every card from both sides (higher count per card), the higher coins and extra rips, the
+    later daily reset day, and the higher wins, losses and best streak. Syncing the same save
+    twice changes nothing.
+  - **Old local saves:** when a player with an old saved username (or an old local save)
+    signs in or creates an account, the local progress on that device is merged into the
+    account instead of starting fresh.
+  - **If a session ends or the player signs out offline:** unsynced progress stays on the
+    device under that username and is uploaded at the next sign in with that name.
   - Signing in or creating an account needs internet. After that, the signed-in player can
     play offline.
   - **Existing players:** a username saved by an older version (for example from the Online
@@ -130,9 +146,9 @@ The same `app/` game is hosted as a static site at <https://daily-rip-ivlhbq.fre
 - **Updates on the web:** the Profile screen says the web version updates by itself (reload or
   reopen the page) and has no download or install button. Windows and Android keep their own
   updater.
-  - **Saves:** stored in the browser's local storage for this site, on this device only. The
-    sign-in session is stored there too, so a reload keeps the player signed in. Signing in or
-    creating an account needs internet; offline play works with the saved session.
+  - **Saves:** the working save and the sign-in session are stored in the browser's local
+    storage for this site, so a reload keeps the player signed in and offline play works. A
+    copy is synced to the player's account on the online service and loaded on any device.
 
 ## Online service
 
@@ -149,6 +165,15 @@ The same `app/` game is hosted as a static site at <https://daily-rip-ivlhbq.fre
   `credentials` holds each account's salted PBKDF2-SHA256 password hash (100,000 rounds, a new
   random salt per account; the plain password is never stored or sent back). `sessions` holds
   SHA-256 hashes of the sign-in session tokens. Session tokens stay valid until sign out.
+  `progress` holds each account's saved progress as JSON (`name_key`, `data`, `updated_at`):
+  collection, coins, extra rips, `lastRipDay`, and the battle record. The four band cards are
+  added to the `Freddie_Mercury` save by the service and removed from every other account's
+  save.
+- **Progress routes:** `GET /api/progress?token=..` returns `{ ok, name, progress, updatedAt }`;
+  `POST /api/progress` `{ token, progress }` cleans the save, merges it with the account save
+  and returns the merged `{ ok, name, progress, updatedAt }`. `{ token, progress, reset: true }`
+  replaces the account save (used by Reset all progress). A bad token gives `bad_session`
+  (HTTP 401). Merging never lowers a number and keeps every card from both sides.
 - **Account routes:** `POST /api/account/signup` `{ name, password }` creates the account and
   returns `{ ok, name, token, granted? }`; `POST /api/account/signin` `{ name, password }` signs
   in on any device; `GET /api/account?token=..` checks a saved session; `POST /api/account/signout`
@@ -157,7 +182,7 @@ The same `app/` game is hosted as a static site at <https://daily-rip-ivlhbq.fre
 - **Old usernames without a password:** a name claimed before accounts existed (a `usernames` row
   with no `credentials` row) is claimed by the first sign-in or sign-up with that name, using
   the password typed. After that the password is locked to the account. `POST /api/username`
-  stays for older app versions; the 1.11.0 app does not call it.
+  stays for older app versions; the 1.12.0 app does not call it.
 - **Freddie_Mercury card rule:** claiming the username `Freddie_Mercury` returns
   `granted: ["freddie-mercury", "brian-may", "roger-taylor", "john-deacon"]` once.
   `GET /api/grant?name=..` returns these four cards only for that username (an empty list for
@@ -273,7 +298,7 @@ app/                  The game (shared by all platforms)
     game.js           Pure rules: daily rip limit, battle turns, win condition
     ai.js             Computer opponent for Easy / Normal / Hard
     profile.js        Player profile: rip, collection, rewards, record
-    auth.js           Sign-in helpers on the device (saved session, password rule)
+    auth.js           Sign-in helpers on the device (saved session, password rule, unsynced progress)
     storage.js        Save storage (Electron file / WebView localStorage)
     main.js           Screens, navigation, animations, input, update screens
     updater.js        Version compare, version file parsing, checksum check
@@ -398,7 +423,7 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-144 tests with Node's built-in test runner:
+154 tests with Node's built-in test runner:
 
 - `test/cards.test.js` – 100 normal cards plus the 4 special band cards (104 total), unique ids
   and names, rarity counts (36/30/22/12), fair stat and ability bands, the four special cards
@@ -421,6 +446,11 @@ npm test
   hashed, sessions stay valid after reopening and stop after sign out, `Freddie_Mercury` still
   gets the four band cards, old saved names are claimed on first sign in or sign up, HTTP routes
   and status codes, offline messages, D1 store adapter.
+- `test/progress.test.js` – progress saved to the account and loaded on another device,
+  merging offline saves from two devices without losing cards, coins, rips or wins, old
+  usernames keeping local progress when claimed, Reset all progress, band cards only in the
+  `Freddie_Mercury` account save, progress HTTP routes and status codes, client calls, pending
+  unsynced progress across sign out and sign in, D1 store adapter.
 - `test/game.test.js` – battle rules: turn order, attack, shield, boost, heal cap, stun,
   drain, pass, ability used once, 0 HP win, no moves after the end, log cap.
 - `test/profile.test.js` – daily rip on a saved profile, 00:00 UTC reset, extra rips,

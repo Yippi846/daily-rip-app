@@ -220,6 +220,63 @@ export function recordBattle(profile, { won, reward = true }) {
   return { ...current, record, coins, extraRips };
 }
 
+/** True when the profile has any progress worth keeping (cards, coins, rips or battles). */
+export function hasProgress(profile) {
+  const current = normalizeProfile(profile);
+  return (
+    Object.keys(current.collection).length > 0 ||
+    current.coins > 0 ||
+    current.extraRips > 0 ||
+    current.lastRipDay !== null ||
+    current.record.wins > 0 ||
+    current.record.losses > 0
+  );
+}
+
+/**
+ * Combine two saves of the same player without losing progress made on either
+ * side. Used when an offline save syncs to the account and when two devices
+ * have each played since the last sync.
+ * - Collection: every card kept, the higher quantity per card wins.
+ * - Coins and extra rips: the higher number wins (never goes down on sync).
+ * - Daily rip: the later reset day wins, so a used free rip stays used.
+ * - Battle record: higher wins, losses and best streak win. The current streak
+ *   comes from the side that played more battles.
+ */
+export function mergeProfiles(a, b) {
+  const left = normalizeProfile(a);
+  const right = normalizeProfile(b);
+  const collection = {};
+  for (const card of CARDS) {
+    const qty = Math.max(left.collection[card.id] ?? 0, right.collection[card.id] ?? 0);
+    if (qty > 0) collection[card.id] = qty;
+  }
+  let lastRipDay = left.lastRipDay;
+  if (!lastRipDay || (right.lastRipDay && right.lastRipDay > lastRipDay)) lastRipDay = right.lastRipDay;
+  const leftGames = left.record.wins + left.record.losses;
+  const rightGames = right.record.wins + right.record.losses;
+  const streak =
+    leftGames > rightGames
+      ? left.record.streak
+      : rightGames > leftGames
+        ? right.record.streak
+        : Math.max(left.record.streak, right.record.streak);
+  return {
+    version: PROFILE_VERSION,
+    name: left.name !== 'Player' ? left.name : right.name,
+    coins: Math.max(left.coins, right.coins),
+    extraRips: Math.max(left.extraRips, right.extraRips),
+    lastRipDay,
+    collection,
+    record: {
+      wins: Math.max(left.record.wins, right.record.wins),
+      losses: Math.max(left.record.losses, right.record.losses),
+      streak,
+      bestStreak: Math.max(left.record.bestStreak, right.record.bestStreak),
+    },
+  };
+}
+
 /** Rarity rank for sorting: the special card first, then legendary down to common. */
 export function rarityRank(rarity) {
   return rarity === SPECIAL_RARITY ? RARITIES.length : RARITIES.indexOf(rarity);

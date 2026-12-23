@@ -18,6 +18,8 @@ import {
   catalogRows,
   collectionRows,
   defaultProfile,
+  hasProgress,
+  mergeProfiles,
   normalizeProfile,
   openAllRipsForProfile,
   openRipForProfile,
@@ -37,7 +39,15 @@ import {
   normalizeRoomCode,
   saveOnlineIdentity,
 } from './online.js';
-import { AUTH_OFFLINE_MESSAGE, clearAuth, loadAuth, saveAuth } from './auth.js';
+import {
+  AUTH_OFFLINE_MESSAGE,
+  clearAuth,
+  clearPendingProgress,
+  loadAuth,
+  loadPendingProgress,
+  saveAuth,
+  savePendingProgress,
+} from './auth.js';
 import { ANDROID_DOWNLOAD_URL, APP_VERSION, RELEASES_URL, UPDATE_MANIFEST_URL } from './version.js';
 import { evaluateUpdate, formatBytes } from './updater.js';
 
@@ -122,9 +132,140 @@ function loadProfile() {
   }
 }
 
+// Progress sync: the device save is always written first, so offline play is
+// safe. A copy is sent to the signed-in account, which merges it with what the
+// account already has and sends the merged save back.
+let profileRev = 0;
+let progressDirty = false;
+let progressSyncBusy = false;
+let progressSyncTimer = null;
+let progressRetryTimer = null;
+let syncState = 'idle';
+
+function syncStatusText() {
+  if (syncState === 'saving') return 'Saving progress…';
+  if (syncState === 'offline') {
+    return 'Offline. Progress is saved on this device and will sync to your account when you are back online.';
+  }
+  return 'Progress is saved to your account.';
+}
+
+function setSyncState(state) {
+  syncState = state;
+  const el = document.getElementById('syncStatus');
+  if (el) el.textContent = syncStatusText();
+}
+
+function clearProgressTimers() {
+  clearTimeout(progressSyncTimer);
+  clearTimeout(progressRetryTimer);
+  progressSyncTimer = null;
+  progressRetryTimer = null;
+}
+
+function scheduleProgressSync(delay = 1200) {
+  if (!auth) return;
+  progressDirty = true;
+  clearTimeout(progressSyncTimer);
+  progressSyncTimer = setTimeout(() => {
+    progressSyncTimer = null;
+    syncProgress();
+  }, delay);
+}
+
+function refreshAfterSync() {
+  if (!auth) return;
+  const overlayOpen = overlay && !overlay.classList.contains('hidden');
+  const battleActive = battleState && battleState.battle && battleState.battle.status === 'active';
+  if (!overlayOpen && !battleActive) render();
+  else updateWallet();
+}
+
+async function syncProgress({ quiet = false } = {}) {
+  if (!auth) return false;
+  clearTimeout(progressSyncTimer);
+  progressSyncTimer = null;
+  if (progressSyncBusy) {
+    progressDirty = true;
+    return false;
+  }
+  clearTimeout(progressRetryTimer);
+  progressRetryTimer = null;
+  progressSyncBusy = true;
+  const token = auth.token;
+  const revAtStart = profileRev;
+  const snapshot = JSON.parse(JSON.stringify(profile));
+  if (!quiet) setSyncState('saving');
+  let result = null;
+  try {
+    result = await onlineClient.saveProgress(token, snapshot);
+  } catch {
+    result = null;
+  }
+  progressSyncBusy = false;
+  if (!auth || auth.token !== token) return false;
+  if (result && result.ok && result.progress) {
+    const merged = mergeProfiles(profile, result.progress);
+    const changed = JSON.stringify(merged) !== JSON.stringify(profile);
+    if (changed) {
+      profile = merged;
+      profileRev += 1;
+      storage.setItem(STORAGE_KEY, JSON.stringify(profile));
+      refreshAfterSync();
+    }
+    const again = progressDirty || profileRev !== revAtStart;
+    progressDirty = false;
+    setSyncState('saved');
+    if (again) scheduleProgressSync(300);
+    return true;
+  }
+  if (result && result.error === 'bad_session') {
+    handleBadSession(token);
+    return false;
+  }
+  // Offline or a server problem. The local save is safe; try again later.
+  setSyncState('offline');
+  progressDirty = true;
+  progressRetryTimer = setTimeout(() => {
+    progressRetryTimer = null;
+    if (auth) syncProgress();
+  }, 15000);
+  return false;
+}
+
+async function resetProgressEverywhere() {
+  if (!auth) return false;
+  clearProgressTimers();
+  const token = auth.token;
+  const username = auth.username;
+  const empty = defaultProfile();
+  let result = null;
+  try {
+    result = await onlineClient.saveProgress(token, empty, { reset: true });
+  } catch {
+    result = null;
+  }
+  if (!auth || auth.token !== token) return false;
+  if (!result || !result.ok || !result.progress) {
+    if (result && result.error === 'bad_session') handleBadSession(token);
+    else toast('Reset needs internet. Connect and try again.');
+    return false;
+  }
+  profile = normalizeProfile(result.progress);
+  profileRev += 1;
+  storage.setItem(STORAGE_KEY, JSON.stringify(profile));
+  clearPendingProgress(storage, username);
+  progressDirty = false;
+  updateWallet();
+  setSyncState('saved');
+  return true;
+}
+
 function saveProfile() {
+  profileRev += 1;
   storage.setItem(STORAGE_KEY, JSON.stringify(profile));
   updateWallet();
+  scheduleProgressSync();
 }
 
 function updateWallet() {
@@ -348,8 +489,19 @@ async function submitAuth() {
   online.checked = false;
   authForm = { mode: 'signin', name: result.name, error: '', busy: false };
   legacyName = null;
+  // Keep the progress that was on this device (an old local save or changes
+  // made offline). It is merged into the account save on the online service.
+  const pending = loadPendingProgress(storage, result.name);
+  if (pending) {
+    profile = mergeProfiles(profile, pending);
+    clearPendingProgress(storage, result.name);
+  }
   if (Array.isArray(result.granted)) grantSpecialCards(result.granted);
+  profileRev += 1;
+  storage.setItem(STORAGE_KEY, JSON.stringify(profile));
   render();
+  await syncProgress();
+  if (auth) render();
 }
 
 async function checkSavedSession() {
@@ -365,14 +517,40 @@ async function checkSavedSession() {
       if (auth) render();
     }
     if (Array.isArray(result.granted)) grantSpecialCards(result.granted);
+    // Load the account save and upload any offline progress from this device.
+    await syncProgress();
   } else if (result && result.ok === false && result.error === 'bad_session') {
     // The session token is no longer valid. Offline or a server error keeps the session.
-    signOutNow({ notifyServer: false });
+    handleBadSession(token);
   }
 }
 
-function signOutNow({ notifyServer = true } = {}) {
-  const token = auth ? auth.token : null;
+/** The saved session stopped working. Keep local progress for the next sign in. */
+function handleBadSession(token) {
+  if (!auth || auth.token !== token) return;
+  const username = auth.username;
+  if (hasProgress(profile)) savePendingProgress(storage, username, profile);
+  signOutNow({ notifyServer: false });
+  authForm.name = username;
+  authForm.error = 'Your session ended. Sign in again to get your progress back.';
+  renderAuth();
+}
+
+async function signOutNow({ notifyServer = true } = {}) {
+  if (!auth) {
+    renderAuth();
+    return;
+  }
+  const token = auth.token;
+  const username = auth.username;
+  clearProgressTimers();
+  if (notifyServer) {
+    // Save the newest progress first. If offline, keep a copy for the next sign in.
+    const synced = await syncProgress({ quiet: true });
+    if (!auth || auth.token !== token) return;
+    if (!synced && hasProgress(profile)) savePendingProgress(storage, username, profile);
+  }
+  clearProgressTimers();
   stopOnlinePoll();
   clearTimeout(onlineReplayTimer);
   onlineReplayTimer = null;
@@ -388,6 +566,11 @@ function signOutNow({ notifyServer = true } = {}) {
   clearAuth(storage);
   clearOnlineIdentity(storage);
   onlineIdentity = null;
+  storage.removeItem(STORAGE_KEY);
+  profile = defaultProfile();
+  profileRev += 1;
+  progressDirty = false;
+  syncState = 'idle';
   authForm = { mode: 'signin', name: '', error: '', busy: false };
   legacyName = null;
   tab = 'home';
@@ -2170,12 +2353,13 @@ function renderProfile() {
         <div class="section-title">Your name</div>
         <input id="nameInput" class="name-input" type="text" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(profile.name)}" aria-label="Your name">
       </div>
-      <p class="muted" style="font-size:13px">Your name is shown in battles. Everything is saved on this device only.</p>
+      <p class="muted" style="font-size:13px">Your name is shown in battles.</p>
     </section>
 
     <section class="panel" style="margin-top:14px">
       <div class="section-title">Account</div>
-      <p class="muted" style="font-size:14px">Signed in as <b style="color:var(--text)">${esc(auth ? auth.username : '')}</b>. Your online name and the four band cards use this account.</p>
+      <p class="muted" style="font-size:14px">Signed in as <b style="color:var(--text)">${esc(auth ? auth.username : '')}</b>. Your cards, coins, rips and battle record are saved to this account. Sign in with the same username and password on any device to get them back.</p>
+      <p class="muted" style="font-size:13px;margin-top:8px" id="syncStatus">${esc(syncStatusText())}</p>
       <div class="row" style="margin-top:12px">
         <button type="button" class="btn small ghost" data-action="sign-out">Sign out</button>
       </div>
@@ -2241,7 +2425,7 @@ function renderProfile() {
 
     <section class="panel" style="margin-top:14px">
       <div class="section-title">Reset</div>
-      <p class="muted" style="font-size:13px;margin-bottom:12px">This deletes your cards, coins and battle record on this device. It cannot be undone.</p>
+      <p class="muted" style="font-size:13px;margin-bottom:12px">This deletes your cards, coins and battle record on your account and on this device. It cannot be undone.</p>
       <button type="button" class="btn danger small" data-action="reset-progress">Reset all progress</button>
     </section>`;
 }
@@ -2473,10 +2657,10 @@ async function handleOverlayClick(event) {
       hideOverlay();
       if (key === 'reset') {
         clearBattle();
-        profile = defaultProfile();
-        saveProfile();
-        toast('Progress reset.');
-        render();
+        if (await resetProgressEverywhere()) {
+          toast('Progress reset.');
+          render();
+        }
       } else if (key === 'forfeit') {
         const state = battleState;
         if (state && state.battle.status === 'active') {
@@ -2530,6 +2714,14 @@ view.addEventListener('change', (event) => {
 });
 
 overlay.addEventListener('click', handleOverlayClick);
+
+// Sync when the device gets internet back or the app comes back to the screen.
+window.addEventListener('online', () => {
+  if (auth) syncProgress();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && auth) syncProgress();
+});
 
 setInterval(tick, 1000);
 render();

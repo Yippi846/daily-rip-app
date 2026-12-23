@@ -144,6 +144,9 @@ export function createOnlineClient({
     signIn: (name, password) => call('POST', '/api/account/signin', { name, password }),
     getAccount: (token) => call('GET', `/api/account?token=${encodeURIComponent(token)}`),
     signOut: (token) => call('POST', '/api/account/signout', { token }),
+    getProgress: (token) => call('GET', `/api/progress?token=${encodeURIComponent(token)}`),
+    saveProgress: (token, progress, { reset = false } = {}) =>
+      call('POST', '/api/progress', reset ? { token, progress, reset: true } : { token, progress }),
     claimUsername: (name) => call('POST', '/api/username', { name }),
     getGrant: (name) => call('GET', `/api/grant?name=${encodeURIComponent(name)}`),
     createRoom: (name) => call('POST', '/api/rooms', { name }),

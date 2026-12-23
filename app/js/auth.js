@@ -51,3 +51,49 @@ export function saveAuth(storage, { username, token }) {
 export function clearAuth(storage) {
   storage.removeItem(AUTH_STORAGE_KEY);
 }
+
+// Progress that was made on this device but is not on the account yet (for
+// example offline play before sign out, or an expired session). It waits under
+// the player's name and is merged into the account at the next sign in.
+export const PENDING_PROGRESS_KEY = 'daily-rip-app-pending-sync-v1';
+
+function normalizeName(name) {
+  return String(name ?? '').trim().toLowerCase();
+}
+
+function readPending(storage) {
+  try {
+    const raw = JSON.parse(storage.getItem(PENDING_PROGRESS_KEY));
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Progress waiting to be uploaded for this username, or null. */
+export function loadPendingProgress(storage, username) {
+  const key = normalizeName(username);
+  const map = readPending(storage);
+  return map[key] && typeof map[key] === 'object' ? map[key] : null;
+}
+
+/** Keep a copy of unsynced progress on this device for this username. */
+export function savePendingProgress(storage, username, profile) {
+  const key = normalizeName(username);
+  if (!key || !profile || typeof profile !== 'object') return false;
+  const map = readPending(storage);
+  map[key] = profile;
+  storage.setItem(PENDING_PROGRESS_KEY, JSON.stringify(map));
+  return true;
+}
+
+/** Remove the waiting copy after it uploaded to the account. */
+export function clearPendingProgress(storage, username) {
+  const key = normalizeName(username);
+  const map = readPending(storage);
+  if (!Object.prototype.hasOwnProperty.call(map, key)) return false;
+  delete map[key];
+  if (Object.keys(map).length === 0) storage.removeItem(PENDING_PROGRESS_KEY);
+  else storage.setItem(PENDING_PROGRESS_KEY, JSON.stringify(map));
+  return true;
+}
