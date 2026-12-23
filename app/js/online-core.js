@@ -4,7 +4,11 @@
 //
 // Endpoints (all JSON, CORS open so the Windows and Android apps can call the site):
 //   GET  /api/health
-//   POST /api/username                  { name }                 -> { ok, name, granted? }
+//   POST /api/account/signup            { name, password }       -> { ok, name, token, granted? }
+//   POST /api/account/signin            { name, password }       -> { ok, name, token, granted? }
+//   GET  /api/account?token=..          -> { ok, name }           (checks a saved session)
+//   POST /api/account/signout           { token }                -> { ok }
+//   POST /api/username                  { name }                 -> { ok, name, granted? }  (older apps, no password)
 //   GET  /api/grant?name=..             -> { ok, cards }          (four band cards, Freddie_Mercury only)
 //   POST /api/rooms                     { name }                 -> { code, token, role }
 //   POST /api/rooms/join                { code, name }           -> { code, token, role }
@@ -30,12 +34,21 @@ export const AWAY_MS = 20 * 1000;
 export const ONLINE_DIFFICULTY = 'normal';
 export const MAX_BATTLE_STEPS = 160;
 export const ROOM_OLD_MS = 24 * 60 * 60 * 1000;
+export const PASSWORD_MIN = 6;
+export const PASSWORD_MAX = 128;
+export const PASSWORD_ITERATIONS = 100000;
+export const SESSION_TOKEN_BYTES = 32;
 
 export const ERROR_MESSAGES = {
   offline: 'Online play needs internet.',
   username_invalid: 'Use 3 to 16 characters: letters, numbers and _ only.',
   username_taken: 'That name is taken. Pick another.',
   username_required: 'Pick a username first.',
+  password_invalid: 'Use a password with at least 6 characters.',
+  account_exists: 'That name already has an account. Sign in instead.',
+  no_account: 'No account with that name. Create an account to make one.',
+  bad_credentials: 'That username and password do not match. Try again.',
+  bad_session: 'Sign in again.',
   bad_code: 'That code is not right. Check it and try again.',
   not_found: 'That code is not right. Check it and try again.',
   expired: 'That code has expired. Ask your friend to make a new code.',
@@ -66,8 +79,93 @@ export function validateUsername(raw) {
   return { ok: true, name };
 }
 
+export function validatePassword(raw) {
+  const password = String(raw ?? '');
+  if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) return fail('password_invalid');
+  return { ok: true, password };
+}
+
 export function usernameKey(name) {
   return String(name ?? '').trim().toLowerCase();
+}
+
+// ---------------------------------------------------------------------------
+// Passwords and sessions (Web Crypto: works in the worker and in Node 20+)
+// ---------------------------------------------------------------------------
+
+const textEncoder = new TextEncoder();
+
+function subtleCrypto() {
+  const c = globalThis.crypto;
+  if (!c || !c.subtle) throw new Error('Web Crypto is not available');
+  return c;
+}
+
+function toHex(bytes) {
+  let out = '';
+  for (const byte of bytes) out += byte.toString(16).padStart(2, '0');
+  return out;
+}
+
+function fromHex(hex) {
+  const text = String(hex ?? '');
+  if (text.length % 2 !== 0 || /[^0-9a-f]/i.test(text)) throw new Error('Bad hex');
+  const out = new Uint8Array(text.length / 2);
+  for (let i = 0; i < out.length; i += 1) out[i] = parseInt(text.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+
+async function derivePassword(password, salt, iterations) {
+  const cryptoApi = subtleCrypto();
+  const key = await cryptoApi.subtle.importKey(
+    'raw',
+    textEncoder.encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits'],
+  );
+  const bits = await cryptoApi.subtle.deriveBits(
+    { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' },
+    key,
+    256,
+  );
+  return new Uint8Array(bits);
+}
+
+/** Hash a password with a new random salt. Format: pbkdf2-sha256$iterations$salt$hash. */
+export async function hashPassword(password) {
+  const salt = subtleCrypto().getRandomValues(new Uint8Array(16));
+  const hash = await derivePassword(String(password), salt, PASSWORD_ITERATIONS);
+  return `pbkdf2-sha256$${PASSWORD_ITERATIONS}$${toHex(salt)}$${toHex(hash)}`;
+}
+
+/** Check a password against a stored hash. Never throws. */
+export async function verifyPassword(password, stored) {
+  try {
+    const parts = String(stored ?? '').split('$');
+    if (parts.length !== 4 || parts[0] !== 'pbkdf2-sha256') return false;
+    const iterations = Number(parts[1]);
+    if (!Number.isInteger(iterations) || iterations < 1 || iterations > PASSWORD_ITERATIONS) return false;
+    const salt = fromHex(parts[2]);
+    if (salt.length < 8) return false;
+    const expected = parts[3];
+    const actual = toHex(await derivePassword(String(password), salt, iterations));
+    if (actual.length !== expected.length) return false;
+    let diff = 0;
+    for (let i = 0; i < actual.length; i += 1) diff |= actual.charCodeAt(i) ^ expected.charCodeAt(i);
+    return diff === 0;
+  } catch {
+    return false;
+  }
+}
+
+function randomSessionToken() {
+  return toHex(subtleCrypto().getRandomValues(new Uint8Array(SESSION_TOKEN_BYTES)));
+}
+
+async function sha256Hex(text) {
+  const digest = await subtleCrypto().subtle.digest('SHA-256', textEncoder.encode(text));
+  return toHex(new Uint8Array(digest));
 }
 
 /** True only for the Freddie_Mercury account (usernames are case-insensitive keys). */
@@ -113,9 +211,13 @@ function clone(value) {
 export function memoryStore() {
   const usernames = new Map();
   const rooms = new Map();
+  const credentials = new Map();
+  const sessions = new Map();
   const store = {
     usernames,
     rooms,
+    credentials,
+    sessions,
     async init() {},
     async claimUsername(key, name, now) {
       if (usernames.has(key)) return false;
@@ -124,6 +226,31 @@ export function memoryStore() {
     },
     async hasUsername(key) {
       return usernames.has(key);
+    },
+    async getName(key) {
+      const row = usernames.get(key);
+      return row ? row.name : null;
+    },
+    async getCredential(key) {
+      const row = credentials.get(key);
+      return row ? { hash: row.hash } : null;
+    },
+    async putCredential(key, hash, now) {
+      if (credentials.has(key)) return false;
+      credentials.set(key, { hash, createdAt: now });
+      return true;
+    },
+    async createSession(tokenHash, key, now) {
+      sessions.set(tokenHash, { nameKey: key, createdAt: now });
+      return true;
+    },
+    async getSession(tokenHash) {
+      const row = sessions.get(tokenHash);
+      return row ? { nameKey: row.nameKey } : null;
+    },
+    async deleteSession(tokenHash) {
+      sessions.delete(tokenHash);
+      return true;
     },
     async getRoom(code) {
       const room = rooms.get(code);
@@ -157,6 +284,16 @@ export function d1Store(db) {
             'CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER NOT NULL)',
           )
           .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS credentials (name_key TEXT PRIMARY KEY, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL)',
+          )
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, name_key TEXT NOT NULL, created_at INTEGER NOT NULL)',
+          )
+          .run();
       })().catch((error) => {
         schemaReady = null;
         throw error;
@@ -181,6 +318,49 @@ export function d1Store(db) {
       await ready();
       const row = await db.prepare('SELECT name_key FROM usernames WHERE name_key = ?').bind(key).first();
       return Boolean(row);
+    },
+    async getName(key) {
+      await ready();
+      const row = await db.prepare('SELECT name FROM usernames WHERE name_key = ?').bind(key).first();
+      return row ? row.name : null;
+    },
+    async getCredential(key) {
+      await ready();
+      const row = await db
+        .prepare('SELECT password_hash FROM credentials WHERE name_key = ?')
+        .bind(key)
+        .first();
+      return row ? { hash: row.password_hash } : null;
+    },
+    async putCredential(key, hash, now) {
+      await ready();
+      const result = await db
+        .prepare('INSERT OR IGNORE INTO credentials (name_key, password_hash, created_at) VALUES (?, ?, ?)')
+        .bind(key, hash, now)
+        .run();
+      const changes = result && result.meta ? Number(result.meta.changes) : 0;
+      return changes > 0;
+    },
+    async createSession(tokenHash, key, now) {
+      await ready();
+      await db
+        .prepare('INSERT INTO sessions (token_hash, name_key, created_at) VALUES (?, ?, ?)')
+        .bind(tokenHash, key, now)
+        .run();
+      return true;
+    },
+    async getSession(tokenHash) {
+      await ready();
+      const row = await db
+        .prepare('SELECT name_key FROM sessions WHERE token_hash = ?')
+        .bind(tokenHash)
+        .first();
+      return row ? { nameKey: row.name_key } : null;
+    },
+    async deleteSession(tokenHash) {
+      await ready();
+      await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
+      return true;
     },
     async getRoom(code) {
       await ready();
@@ -238,6 +418,90 @@ export function specialGrant(rawName) {
     return { ok: true, name: checked.name, cards: [...SPECIAL_CARD_IDS] };
   }
   return { ok: true, cards: [] };
+}
+
+// ---------------------------------------------------------------------------
+// Accounts: username + password, password hashed, sessions in the store
+// ---------------------------------------------------------------------------
+
+function accountResult(name, token, extra = {}) {
+  const result = { ok: true, name, token, ...extra };
+  if (isFreddieUsername(name)) result.granted = [...SPECIAL_CARD_IDS];
+  return result;
+}
+
+async function startSession(store, key, now) {
+  const token = randomSessionToken();
+  await store.createSession(await sha256Hex(token), key, now);
+  return token;
+}
+
+/**
+ * Create an account and sign in. The username is claimed for good (same rules as before).
+ * If the name was saved before accounts existed (a username row without a password),
+ * the first player who signs up with that name claims it with a new password.
+ */
+export async function signUpAccount(store, { name, password, now = Date.now() } = {}) {
+  const checked = validateUsername(name);
+  if (!checked.ok) return checked;
+  const pw = validatePassword(password);
+  if (!pw.ok) return pw;
+  const key = usernameKey(checked.name);
+  if (await store.getCredential(key)) return fail('account_exists');
+  const created = await store.claimUsername(key, checked.name, now);
+  const canonical = created ? checked.name : await store.getName(key);
+  if (!canonical) return fail('server_error');
+  const stored = await store.putCredential(key, await hashPassword(pw.password), now);
+  if (!stored) return fail('account_exists');
+  const token = await startSession(store, key, now);
+  return accountResult(canonical, token);
+}
+
+/**
+ * Sign in with the username and password. Wrong details are refused.
+ * A name saved before accounts existed (no password yet) is claimed by its first sign-in.
+ */
+export async function signInAccount(store, { name, password, now = Date.now() } = {}) {
+  const checked = validateUsername(name);
+  if (!checked.ok) return checked;
+  const pw = validatePassword(password);
+  if (!pw.ok) return pw;
+  const key = usernameKey(checked.name);
+  const canonical = await store.getName(key);
+  if (!canonical) return fail('no_account');
+  const credential = await store.getCredential(key);
+  if (credential) {
+    if (!(await verifyPassword(pw.password, credential.hash))) return fail('bad_credentials');
+  } else {
+    // Old username without a password: the first sign-in claims it with a new password.
+    const stored = await store.putCredential(key, await hashPassword(pw.password), now);
+    if (!stored) {
+      const current = await store.getCredential(key);
+      if (!current || !(await verifyPassword(pw.password, current.hash))) return fail('bad_credentials');
+    }
+  }
+  const token = await startSession(store, key, now);
+  return accountResult(canonical, token);
+}
+
+/** Check a saved session token and return the signed-in name. */
+export async function getSessionAccount(store, { token } = {}) {
+  const clean = typeof token === 'string' ? token.trim() : '';
+  if (!clean) return fail('bad_session');
+  const session = await store.getSession(await sha256Hex(clean));
+  if (!session) return fail('bad_session');
+  const name = await store.getName(session.nameKey);
+  if (!name) return fail('bad_session');
+  const result = { ok: true, name };
+  if (isFreddieUsername(name)) result.granted = [...SPECIAL_CARD_IDS];
+  return result;
+}
+
+/** Sign out: the session token stops working. */
+export async function signOutAccount(store, { token } = {}) {
+  const clean = typeof token === 'string' ? token.trim() : '';
+  if (clean) await store.deleteSession(await sha256Hex(clean));
+  return { ok: true };
 }
 
 // ---------------------------------------------------------------------------
@@ -536,6 +800,12 @@ function jsonResponse(body, status = 200) {
   });
 }
 
+function accountErrorStatus(error) {
+  if (error === 'account_exists' || error === 'username_taken') return 409;
+  if (error === 'bad_credentials' || error === 'bad_session') return 401;
+  return 400;
+}
+
 async function readJson(request) {
   if (!request || typeof request.json !== 'function') return {};
   try {
@@ -556,6 +826,24 @@ export async function handleOnlineRequest(request, store, options = {}) {
   try {
     if (request.method === 'GET' && path === '/api/health') {
       return jsonResponse({ ok: true, service: 'daily-rip-online', version: 1 });
+    }
+    if (request.method === 'POST' && path === '/api/account/signup') {
+      const body = await readJson(request);
+      const result = await signUpAccount(store, { name: body.name, password: body.password, now });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/account/signin') {
+      const body = await readJson(request);
+      const result = await signInAccount(store, { name: body.name, password: body.password, now });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'GET' && path === '/api/account') {
+      const result = await getSessionAccount(store, { token: url.searchParams.get('token') });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/account/signout') {
+      const body = await readJson(request);
+      return jsonResponse(await signOutAccount(store, { token: body.token }));
     }
     if (request.method === 'POST' && path === '/api/username') {
       const body = await readJson(request);

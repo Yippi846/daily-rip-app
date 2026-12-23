@@ -36,8 +36,8 @@ import {
   loadOnlineIdentity,
   normalizeRoomCode,
   saveOnlineIdentity,
-  validateUsername,
 } from './online.js';
+import { AUTH_OFFLINE_MESSAGE, clearAuth, loadAuth, saveAuth } from './auth.js';
 import { ANDROID_DOWNLOAD_URL, APP_VERSION, RELEASES_URL, UPDATE_MANIFEST_URL } from './version.js';
 import { evaluateUpdate, formatBytes } from './updater.js';
 
@@ -46,6 +46,19 @@ const PVP_P2 = 'p2';
 const storage = detectStorage();
 let profile = loadProfile();
 let tab = 'home';
+
+// Account gate: nobody can play until signed in. Only the username and the
+// session token are kept on the device, never the password.
+let auth = loadAuth(storage);
+let legacyName = null;
+let authForm = { mode: 'signin', name: '', error: '', busy: false };
+if (!auth) {
+  const oldIdentity = loadOnlineIdentity(storage);
+  if (oldIdentity) {
+    legacyName = oldIdentity.username;
+    authForm.name = oldIdentity.username;
+  }
+}
 let collectionFilter = 'all';
 let battleSetup = { mode: 'ai', difficulty: 'normal', p1CardId: null, p2CardId: null };
 let battleState = null;
@@ -59,7 +72,7 @@ let updateOffProgress = null;
 
 // Online play state (see online.js for the server address and messages).
 const onlineClient = createOnlineClient();
-let onlineIdentity = loadOnlineIdentity(storage);
+let onlineIdentity = auth ? saveOnlineIdentity(storage, auth.username) : loadOnlineIdentity(storage);
 let onlinePollTimer = null;
 let onlinePollBusy = false;
 let onlineReplayTimer = null;
@@ -196,6 +209,7 @@ function pickerHtml(title, side, selectedId) {
 // ---------------------------------------------------------------------------
 
 function switchTab(nextTab) {
+  if (!auth) return;
   tab = nextTab;
   if (tab !== 'online') {
     stopOnlinePoll();
@@ -221,6 +235,13 @@ function switchTab(nextTab) {
 }
 
 function render() {
+  const appEl = document.getElementById('app');
+  if (!auth) {
+    appEl.classList.add('locked');
+    renderAuth();
+    return;
+  }
+  appEl.classList.remove('locked');
   view.dataset.tab = tab;
   for (const btn of nav.querySelectorAll('.nav-btn')) {
     btn.classList.toggle('active', btn.dataset.tab === tab);
@@ -231,6 +252,146 @@ function render() {
   else if (tab === 'battle') renderBattleTab();
   else if (tab === 'online') renderOnline();
   else renderProfile();
+}
+
+// ---------------------------------------------------------------------------
+// Sign in gate
+// ---------------------------------------------------------------------------
+
+function renderAuth() {
+  const signup = authForm.mode === 'signup';
+  view.dataset.tab = 'auth';
+  view.innerHTML = `
+    <section class="auth-wrap">
+      <div class="panel stack auth-card">
+        <div class="auth-head">
+          <div class="auth-mark" aria-hidden="true">🎴</div>
+          <h1>Daily Rip</h1>
+          <p class="muted">${signup ? 'Create an account to play.' : 'Sign in to play.'}</p>
+        </div>
+        <div class="seg">
+          <button type="button" class="seg-btn ${signup ? '' : 'active'}" data-action="auth-mode" data-mode="signin">Sign in</button>
+          <button type="button" class="seg-btn ${signup ? 'active' : ''}" data-action="auth-mode" data-mode="signup">Create account</button>
+        </div>
+        <label class="auth-field">
+          <span class="section-title">Username</span>
+          <input id="authNameInput" class="online-input" type="text" value="${esc(authForm.name)}" maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="e.g. Ani_2026">
+        </label>
+        <label class="auth-field">
+          <span class="section-title">Password</span>
+          <input id="authPasswordInput" class="online-input" type="password" maxlength="128" autocomplete="${signup ? 'new-password' : 'current-password'}" placeholder="At least 6 characters">
+        </label>
+        ${authForm.error ? `<p class="online-error">${esc(authForm.error)}</p>` : ''}
+        <button type="button" class="btn primary big" data-action="auth-submit" ${authForm.busy ? 'disabled' : ''}>${
+          authForm.busy ? 'Please wait…' : signup ? 'Create account' : 'Sign in'
+        }</button>
+        <p class="muted auth-note">${
+          signup
+            ? 'Use 3 to 16 letters, numbers or _. One username belongs to one player. Your password is kept on the online service as a safe hash, never as plain text.'
+            : 'Use the same username and password on any device. You stay signed in on this device.'
+        }</p>
+        ${legacyName
+          ? `<p class="special-note">You played as <b>${esc(legacyName)}</b> before. ${
+              signup
+                ? 'Create the account with that name and a new password to claim it.'
+                : 'Sign in with that name and a new password to claim it.'
+            }</p>`
+          : ''}
+      </div>
+    </section>`;
+}
+
+async function submitAuth() {
+  if (authForm.busy) return;
+  const nameEl = document.getElementById('authNameInput');
+  const passEl = document.getElementById('authPasswordInput');
+  authForm.name = nameEl ? nameEl.value : authForm.name;
+  const password = passEl ? passEl.value : '';
+  const signup = authForm.mode === 'signup';
+  if (!signup && password.length === 0) {
+    authForm.error = 'Type your password.';
+    renderAuth();
+    return;
+  }
+  if (password.length < 6) {
+    authForm.error = ONLINE_MESSAGES.password_invalid;
+    renderAuth();
+    return;
+  }
+  authForm.busy = true;
+  authForm.error = '';
+  renderAuth();
+  let result;
+  try {
+    result = signup
+      ? await onlineClient.signUp(authForm.name.trim(), password)
+      : await onlineClient.signIn(authForm.name.trim(), password);
+  } catch {
+    result = null;
+  }
+  authForm.busy = false;
+  if (!result || !result.ok) {
+    if (!result || result.error === 'offline' || result.error === 'no_service') {
+      authForm.error = AUTH_OFFLINE_MESSAGE;
+    } else {
+      authForm.error = result.message || ONLINE_MESSAGES.server_error;
+    }
+    renderAuth();
+    return;
+  }
+  auth = saveAuth(storage, { username: result.name, token: result.token });
+  onlineIdentity = saveOnlineIdentity(storage, result.name);
+  online.username = result.name;
+  online.draftName = result.name;
+  online.screen = 'menu';
+  online.error = '';
+  online.checked = false;
+  authForm = { mode: 'signin', name: result.name, error: '', busy: false };
+  legacyName = null;
+  if (Array.isArray(result.granted)) grantSpecialCards(result.granted);
+  render();
+}
+
+async function checkSavedSession() {
+  if (!auth) return;
+  const token = auth.token;
+  const result = await onlineClient.getAccount(token);
+  if (!auth || auth.token !== token) return;
+  if (result && result.ok && result.name) {
+    if (auth.username !== result.name) {
+      auth = saveAuth(storage, { username: result.name, token });
+      onlineIdentity = saveOnlineIdentity(storage, result.name);
+      online.username = result.name;
+      if (auth) render();
+    }
+    if (Array.isArray(result.granted)) grantSpecialCards(result.granted);
+  } else if (result && result.ok === false && result.error === 'bad_session') {
+    // The session token is no longer valid. Offline or a server error keeps the session.
+    signOutNow({ notifyServer: false });
+  }
+}
+
+function signOutNow({ notifyServer = true } = {}) {
+  const token = auth ? auth.token : null;
+  stopOnlinePoll();
+  clearTimeout(onlineReplayTimer);
+  onlineReplayTimer = null;
+  resetOnlineRoom();
+  clearBattle();
+  hideOverlay();
+  online.screen = 'loading';
+  online.checked = false;
+  online.username = null;
+  online.draftName = '';
+  if (notifyServer && token) onlineClient.signOut(token);
+  auth = null;
+  clearAuth(storage);
+  clearOnlineIdentity(storage);
+  onlineIdentity = null;
+  authForm = { mode: 'signin', name: '', error: '', busy: false };
+  legacyName = null;
+  tab = 'home';
+  render();
 }
 
 // ---------------------------------------------------------------------------
@@ -323,7 +484,7 @@ function renderHome() {
 }
 
 function tick() {
-  if (tab !== 'home') return;
+  if (!auth || tab !== 'home') return;
   const status = profileRipStatus(profile, new Date());
   if (status.free !== homeFreeState) {
     renderHome();
@@ -1069,19 +1230,17 @@ async function enterOnline() {
     renderOnline();
     return;
   }
-  const identity = onlineIdentity || loadOnlineIdentity(storage);
-  if (identity) {
-    onlineIdentity = identity;
-    online.username = identity.username;
-    online.draftName = identity.username;
+  const name = auth ? auth.username : onlineIdentity ? onlineIdentity.username : null;
+  if (name) {
+    online.username = name;
+    online.draftName = name;
     online.screen = 'menu';
     renderOnline();
-    // A saved Freddie_Mercury name still gets the special cards (asked again once).
-    if (tab === 'online') syncSpecialGrant(identity.username);
+    // A Freddie_Mercury account gets the special cards (asked again once).
+    if (tab === 'online') syncSpecialGrant(name);
     return;
   }
-  online.screen = 'username';
-  renderOnline();
+  onlineGoOffline(ONLINE_MESSAGES.bad_session);
 }
 
 /** Give the Untouchable band cards to this device once. Only the service can say who gets them. */
@@ -1117,36 +1276,6 @@ function onlineGoOffline(message) {
   resetOnlineRoom();
   online.screen = 'offline';
   online.error = message || ONLINE_MESSAGES.offline;
-  renderOnline();
-}
-
-async function onlineSaveUsername() {
-  const input = document.getElementById('onlineNameInput');
-  const raw = input ? input.value : online.draftName;
-  online.draftName = raw;
-  const checked = validateUsername(raw);
-  if (!checked.ok) {
-    online.nameError = ONLINE_MESSAGES.username_invalid;
-    renderOnline();
-    return;
-  }
-  online.nameError = '';
-  const result = await onlineClient.claimUsername(checked.name);
-  if (tab !== 'online') return;
-  if (!result.ok) {
-    if (result.error === 'offline') {
-      onlineGoOffline(result.message);
-      return;
-    }
-    online.nameError = result.error === 'username_taken' ? ONLINE_MESSAGES.username_taken : result.message || ONLINE_MESSAGES.server_error;
-    renderOnline();
-    return;
-  }
-  online.username = result.name;
-  online.draftName = result.name;
-  onlineIdentity = saveOnlineIdentity(storage, result.name);
-  online.screen = 'menu';
-  if (Array.isArray(result.granted)) grantSpecialCards(result.granted);
   renderOnline();
 }
 
@@ -1553,22 +1682,6 @@ function renderOnline() {
     return;
   }
 
-  if (online.screen === 'username') {
-    view.innerHTML = `
-      <div class="battle-top"><div class="bt-title">🌐 Play online</div></div>
-      <section class="panel stack">
-        <div>
-          <div class="section-title">Pick your username</div>
-          <p class="muted" style="font-size:14px">Your friend sees this name in a battle. Use 3 to 16 characters: letters, numbers and _ only. No spaces. You pick it once and it is saved on this device.</p>
-        </div>
-        <input id="onlineNameInput" class="online-input" type="text" value="${esc(online.draftName)}" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. Ani_2026">
-        ${online.nameError ? `<p class="online-error">${esc(online.nameError)}</p>` : ''}
-        <button type="button" class="btn primary big" data-action="online-username-save">Save username</button>
-        <p class="muted" style="font-size:12.5px;text-align:center">Usernames are kept on the online service. Two players cannot use the same name.</p>
-      </section>`;
-    return;
-  }
-
   if (online.screen === 'menu') {
     view.innerHTML = `
       <div class="battle-top"><div class="bt-title">🌐 Play online</div></div>
@@ -1584,7 +1697,6 @@ function renderOnline() {
         ${online.error ? `<p class="online-error">${esc(online.error)}</p>` : ''}
         <button type="button" class="btn primary big" data-action="online-create">Create a code</button>
         <button type="button" class="btn big" data-action="online-join-open">Join with a code</button>
-        <button type="button" class="btn small ghost" data-action="online-change-name">Change username</button>
       </section>
       <section class="panel">
         <div class="section-title">How it works</div>
@@ -2062,6 +2174,14 @@ function renderProfile() {
     </section>
 
     <section class="panel" style="margin-top:14px">
+      <div class="section-title">Account</div>
+      <p class="muted" style="font-size:14px">Signed in as <b style="color:var(--text)">${esc(auth ? auth.username : '')}</b>. Your online name and the four band cards use this account.</p>
+      <div class="row" style="margin-top:12px">
+        <button type="button" class="btn small ghost" data-action="sign-out">Sign out</button>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-top:14px">
       <div class="section-title">Battle record</div>
       <div class="stats-grid">
         <div class="stat-box"><div class="sb-label">Coins</div><div class="sb-value">🪙 ${profile.coins}</div></div>
@@ -2204,22 +2324,19 @@ function handleViewClick(event) {
         });
       }
       break;
+    case 'auth-mode':
+      authForm.mode = el.dataset.mode === 'signup' ? 'signup' : 'signin';
+      authForm.error = '';
+      renderAuth();
+      break;
+    case 'auth-submit':
+      submitAuth();
+      break;
+    case 'sign-out':
+      signOutNow();
+      break;
     case 'online-retry':
       enterOnline();
-      break;
-    case 'online-username-save':
-      onlineSaveUsername();
-      break;
-    case 'online-change-name':
-      showConfirm({
-        emoji: '👤',
-        title: 'Change your username?',
-        text: isSpecialUsername(online.username)
-          ? 'If you change from Freddie_Mercury, that name stays taken and you cannot get it back. The four Untouchable band cards belong to that name only. Pick a new name only if you are sure.'
-          : 'You can pick a new name now. Your old name stays taken on the online service. You can claim Freddie_Mercury only if nobody has claimed it yet.',
-        confirmLabel: 'Change username',
-        key: 'change-name',
-      });
       break;
     case 'online-create':
       onlineCreateRoom();
@@ -2371,15 +2488,6 @@ async function handleOverlayClick(event) {
           toast('Battle forfeited.');
           render();
         }
-      } else if (key === 'change-name') {
-        clearOnlineIdentity(storage);
-        onlineIdentity = null;
-        online.username = null;
-        online.draftName = '';
-        online.nameError = '';
-        online.error = '';
-        online.screen = 'username';
-        renderOnline();
       }
       break;
     }
@@ -2403,6 +2511,14 @@ nav.addEventListener('click', (event) => {
 
 view.addEventListener('click', handleViewClick);
 
+view.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || auth) return;
+  if (event.target && (event.target.id === 'authNameInput' || event.target.id === 'authPasswordInput')) {
+    event.preventDefault();
+    submitAuth();
+  }
+});
+
 view.addEventListener('change', (event) => {
   if (event.target && event.target.id === 'nameInput') {
     const name = event.target.value.trim().slice(0, 24) || 'Player';
@@ -2417,6 +2533,7 @@ overlay.addEventListener('click', handleOverlayClick);
 
 setInterval(tick, 1000);
 render();
+checkSavedSession();
 
 // Check for a new version shortly after startup. The result is only a note or
 // a question; nothing is downloaded or installed until the user taps yes.

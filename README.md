@@ -1,7 +1,8 @@
 # Daily Rip 🎴
 
 The Daily Rip card game as a standalone app for **Windows**, **iPhone/iPad** and **Android**.
-No Discord account and no bot token. Single-player play runs on the device and works offline.
+No Discord account and no bot token. Players sign in with a username and a password before
+playing. Single-player play runs on the device and works offline once signed in.
 Online battles against a friend use one small online service (see "Online service" below).
 
 Open one free pack of 3 creature cards every day (resets at 00:00 UTC), collect all 100 creature cards,
@@ -18,6 +19,24 @@ This project is a port of the rules and the original 19 cards from the Discord b
 
 ## What is in the app
 
+- **Sign in** – the game opens on a sign-in screen. Nobody can play anything (rip, Rip all,
+  collection, battles, online rooms) until they are signed in. Use a username (3–16 letters,
+  numbers or `_`, no spaces) and a password (at least 6 characters).
+  - **Create account** makes the account and signs in. **Sign in** uses the same username and
+    password on any device. There is no email.
+  - Each username belongs to one player for good, the same rule as before.
+  - Passwords are stored on the online service only as salted PBKDF2-SHA256 hashes, never as
+    plain text. The device keeps only the username and a session token, so the player stays
+    signed in after reopening the app.
+  - **Profile → Account → Sign out** signs out and returns to the sign-in screen.
+  - Signing in or creating an account needs internet. After that, the signed-in player can
+    play offline.
+  - **Existing players:** a username saved by an older version (for example from the Online
+    tab) had no password. The first time that name signs in or creates an account with a new
+    password, the name is claimed with that password. The game shows the old name on the
+    sign-in screen to make this easy. If the name was never saved, just create an account.
+  - The `Freddie_Mercury` account still gets the four Untouchable band cards when Ani creates
+    it with a password (or signs in to it).
 - **Daily rip** – one free pack of 3 cards per day. The first two cards use normal odds
   (Common 62%, Rare 25%, Epic 10%, Legendary 3%). The third card is never Common
   (Rare 55%, Epic 35%, Legendary 10%). Duplicates add to the count (×2, ×3, …).
@@ -60,11 +79,9 @@ This project is a port of the rules and the original 19 cards from the Discord b
     and the same card (no Battle again for online battles). Small buttons go back to the battle
     screen or home. On the battle screen, Start battle sits in a sticky bar above the cards.
   - **Pass & Play** – two players on one device with a hand-over screen. No rewards.
-- **Online battles (friends)** – new **Online** tab. Pick a username once (3–16 letters, numbers
-  or `_`, no spaces; saved on the device and kept on the online service). The **Change username**
-  button picks a new name; your old name stays taken on the service. The name `Freddie_Mercury`
-  is still free to claim until someone claims it, and that claim gives the four Untouchable band
-  cards. One player taps
+- **Online battles (friends)** – new **Online** tab. It uses the signed-in account name; your
+  friend sees this name in a battle. The name `Freddie_Mercury` gives the four Untouchable band
+  cards to that account. One player taps
   **Create a code** and sends the 6-character code; the other taps **Join with a code**. Each
   player picks one card from their own collection, then the battle runs with the same rules and
   Normal computer logic as a normal battle. A win gives 25 coins and 1 extra rip, once; a loss
@@ -113,7 +130,9 @@ The same `app/` game is hosted as a static site at <https://daily-rip-ivlhbq.fre
 - **Updates on the web:** the Profile screen says the web version updates by itself (reload or
   reopen the page) and has no download or install button. Windows and Android keep their own
   updater.
-- **Saves:** stored in the browser's local storage for this site, on this device only.
+  - **Saves:** stored in the browser's local storage for this site, on this device only. The
+    sign-in session is stored there too, so a reload keeps the player signed in. Signing in or
+    creating an account needs internet; offline play works with the saved session.
 
 ## Online service
 
@@ -127,10 +146,24 @@ The same `app/` game is hosted as a static site at <https://daily-rip-ivlhbq.fre
   compared without capital letters and without spaces at the ends, so a taken name is refused
   every time. `rooms` holds short-lived battle rooms (code, player tokens, picks, battle result,
   rewarded flag). A room expires 10 minutes after it is made; old rows are cleaned up later.
+  `credentials` holds each account's salted PBKDF2-SHA256 password hash (100,000 rounds, a new
+  random salt per account; the plain password is never stored or sent back). `sessions` holds
+  SHA-256 hashes of the sign-in session tokens. Session tokens stay valid until sign out.
+- **Account routes:** `POST /api/account/signup` `{ name, password }` creates the account and
+  returns `{ ok, name, token, granted? }`; `POST /api/account/signin` `{ name, password }` signs
+  in on any device; `GET /api/account?token=..` checks a saved session; `POST /api/account/signout`
+  `{ token }` ends that session. A wrong password gives `bad_credentials`, an unknown name
+  gives `no_account`, a name that already has an account gives `account_exists` (HTTP 409).
+- **Old usernames without a password:** a name claimed before accounts existed (a `usernames` row
+  with no `credentials` row) is claimed by the first sign-in or sign-up with that name, using
+  the password typed. After that the password is locked to the account. `POST /api/username`
+  stays for older app versions; the 1.11.0 app does not call it.
 - **Freddie_Mercury card rule:** claiming the username `Freddie_Mercury` returns
   `granted: ["freddie-mercury", "brian-may", "roger-taylor", "john-deacon"]` once.
   `GET /api/grant?name=..` returns these four cards only for that username (an empty list for
-  every other name), so a device that saved the name before 1.10.0 still gets all four cards.
+  every other name), and creating or signing in to the `Freddie_Mercury` account with a password
+  returns `granted` with the four cards. A device that saved the name before 1.10.0 still gets
+  all four cards.
   `POST /api/rooms/pick` refuses any of the four cards for any other username (`bad_card`).
   Usernames are unique and permanent, so only one account can ever have the cards.
 - **Address in the apps:** `ONLINE_SERVER` in `app/js/online.js`
@@ -240,6 +273,7 @@ app/                  The game (shared by all platforms)
     game.js           Pure rules: daily rip limit, battle turns, win condition
     ai.js             Computer opponent for Easy / Normal / Hard
     profile.js        Player profile: rip, collection, rewards, record
+    auth.js           Sign-in helpers on the device (saved session, password rule)
     storage.js        Save storage (Electron file / WebView localStorage)
     main.js           Screens, navigation, animations, input, update screens
     updater.js        Version compare, version file parsing, checksum check
@@ -364,7 +398,7 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-135 tests with Node's built-in test runner:
+144 tests with Node's built-in test runner:
 
 - `test/cards.test.js` – 100 normal cards plus the 4 special band cards (104 total), unique ids
   and names, rarity counts (36/30/22/12), fair stat and ability bands, the four special cards
@@ -382,6 +416,11 @@ npm test
   pick is refused for other players, the battle shows the photo card, Untouchable takes no
   damage and cannot be stunned or drained for each card, a 3939 vs 3939 battle ends cleanly as
   a draw at the move limit, and the computer does not crash against 3939.
+- `test/auth.test.js` – sign up, sign in on any device, wrong password and unknown name
+  refused, password hashes are salted PBKDF2 and never plain text, the session token is stored
+  hashed, sessions stay valid after reopening and stop after sign out, `Freddie_Mercury` still
+  gets the four band cards, old saved names are claimed on first sign in or sign up, HTTP routes
+  and status codes, offline messages, D1 store adapter.
 - `test/game.test.js` – battle rules: turn order, attack, shield, boost, heal cap, stun,
   drain, pass, ability used once, 0 HP win, no moves after the end, log cap.
 - `test/profile.test.js` – daily rip on a saved profile, 00:00 UTC reset, extra rips,
@@ -393,7 +432,7 @@ npm test
   battle (full HP, new id, CPU card from the right pool), reward 25 coins + 1 extra rip on a
   win only and once per win, no cards case, and the rematch button is only on computer results.
 - `test/online.test.js` – username rules and the permanent taken list (other case, trailing
-  spaces), username saved once on the device, 6-character room codes, invalid or wrong code,
+  spaces), username saved once on the device (older versions), 6-character room codes, invalid or wrong code,
   room full, room expiry, both players pick and see both cards, battle runs with the normal rules
   and ability types, reward given once on a win only, leaving closes the room, offline message
   when the service is not reachable, HTTP routes with CORS, D1 store adapter.

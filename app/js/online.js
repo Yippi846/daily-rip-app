@@ -13,6 +13,11 @@ export const ONLINE_MESSAGES = {
   username_invalid: 'Use 3 to 16 characters: letters, numbers and _ only.',
   username_taken: 'That name is taken. Pick another.',
   username_required: 'Pick a username first.',
+  password_invalid: 'Use a password with at least 6 characters.',
+  account_exists: 'That name already has an account. Sign in instead.',
+  no_account: 'No account with that name. Create an account to make one.',
+  bad_credentials: 'That username and password do not match. Try again.',
+  bad_session: 'Sign in again.',
   bad_code: 'That code is not right. Check it and try again.',
   not_found: 'That code is not right. Check it and try again.',
   expired: 'That code has expired. Ask your friend to make a new code.',
@@ -135,6 +140,10 @@ export function createOnlineClient({
 
   return {
     health: () => call('GET', '/api/health'),
+    signUp: (name, password) => call('POST', '/api/account/signup', { name, password }),
+    signIn: (name, password) => call('POST', '/api/account/signin', { name, password }),
+    getAccount: (token) => call('GET', `/api/account?token=${encodeURIComponent(token)}`),
+    signOut: (token) => call('POST', '/api/account/signout', { token }),
     claimUsername: (name) => call('POST', '/api/username', { name }),
     getGrant: (name) => call('GET', `/api/grant?name=${encodeURIComponent(name)}`),
     createRoom: (name) => call('POST', '/api/rooms', { name }),
