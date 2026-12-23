@@ -5,6 +5,9 @@ import { getCard, rollPack } from './cards.js';
 
 export const BATTLE_REWARD = { coins: 25, extraRips: 1 };
 export const CHALLENGE_TTL_MS = 10 * 60 * 1000;
+// Move limit for every battle. Two Untouchable cards cannot hurt each other,
+// so a battle that reaches this many moves ends as a draw instead of going on forever.
+export const MAX_BATTLE_TURNS = 60;
 export const DEFAULT_USER = { last_rip_day: null, extra_rips: 0, coins: 0 };
 
 /** The "day" for the daily rip limit. Days roll over at 00:00 UTC. */
@@ -75,6 +78,7 @@ export function createBattle({
     players: { [first.user_id]: first, [second.user_id]: second },
     winner_id: null,
     rewarded: false,
+    turns: 0,
     log: [],
     created_at: new Date(now).toISOString(),
   };
@@ -230,7 +234,7 @@ export function applyAction(battle, userId, action) {
         break;
       }
       case 'untouchable': {
-        // Passive: Freddie Mercury is always Untouchable. Using the ability is a taunt.
+        // Passive: the band cards are always Untouchable. Using the ability is a taunt.
         events.push(
           `${card.emoji} ${me.name} uses ${ability.name}. No attack or ability can hurt or stop ${me.name}!`,
         );
@@ -240,14 +244,15 @@ export function applyAction(battle, userId, action) {
         throw new Error(`Unknown ability type: ${ability.type}`);
     }
   } else if (typeof action === 'string' && action.startsWith('move:')) {
-    // Named moves (Freddie Mercury). Either move can be used on every turn.
+    // Named moves (the four Untouchable band cards). Either move can be used on every turn.
     const moveId = action.slice('move:'.length);
     const move = getCardMove(card, moveId);
     if (!move) {
       return { ok: false, error: `${card.name} has no move "${moveId}".`, events, battle };
     }
     if (move.type === 'strike') {
-      const raw = card.attack + (Number.isFinite(me.boost) ? me.boost : 0);
+      const bonus = Number.isFinite(move.bonus) ? move.bonus : 0;
+      const raw = card.attack + bonus + (Number.isFinite(me.boost) ? me.boost : 0);
       const hadBoost = me.boost;
       me.boost = 0;
       if (isUntouchable(foe)) {
@@ -258,11 +263,12 @@ export function applyAction(battle, userId, action) {
         const { dealt, blocked } = hit(foe, raw);
         let line = `${card.emoji} ${me.name} uses ${move.name} with ${card.name} for ${dealt} damage`;
         if (hadBoost > 0) line += ` (includes +${hadBoost} boost)`;
+        if (bonus > 0) line += ` (includes +${bonus} move bonus)`;
         if (blocked > 0) line += ` (${blocked} blocked by shield)`;
         line += `. ${foe.name} has ${foe.hp} HP left.`;
         events.push(line);
       }
-    } else if (move.type === 'bad-guy') {
+    } else if (move.type === 'power-up') {
       const boost = Number.isFinite(move.boost) ? move.boost : 0;
       const heal = Number.isFinite(move.heal) ? move.heal : 0;
       me.boost = (Number.isFinite(me.boost) ? me.boost : 0) + boost;
@@ -280,10 +286,15 @@ export function applyAction(battle, userId, action) {
     return { ok: false, error: `Unknown action: ${action}`, events, battle };
   }
 
+  battle.turns = (Number.isFinite(battle.turns) ? battle.turns : 0) + 1;
   if (foe.hp <= 0) {
     battle.status = 'finished';
     battle.winner_id = uid;
     events.push(`🏆 ${me.name} wins the battle!`);
+  } else if (battle.turns >= MAX_BATTLE_TURNS) {
+    battle.status = 'finished';
+    battle.winner_id = null;
+    events.push(`⚖️ The battle reached the move limit of ${MAX_BATTLE_TURNS} moves. It is a draw!`);
   } else if (!keepsTurn) {
     advanceTurn(battle, events);
   }

@@ -9,6 +9,8 @@ import {
   PACK_SIZE,
   RARITIES,
   RARITY_INFO,
+  SPECIAL_CARD_IDS,
+  SPECIAL_CARDS,
   SPECIAL_RARITY,
   UNTOUCHABLE_ID,
   getCard,
@@ -39,9 +41,10 @@ const ABILITY_VALUES = {
 
 const RARITY_COUNTS = { common: 36, rare: 30, epic: 22, legendary: 12 };
 
-test('card catalog has 100 normal cards and 1 special Untouchable card', () => {
-  assert.equal(CARDS.length, 101);
+test('card catalog has 100 normal cards and 4 special Untouchable cards', () => {
+  assert.equal(CARDS.length, 104);
   assert.equal(NORMAL_CARDS.length, 100);
+  assert.equal(SPECIAL_CARDS.length, 4);
   const ids = new Set();
   const names = new Set();
   for (const card of CARDS) {
@@ -64,8 +67,8 @@ test('card catalog has 100 normal cards and 1 special Untouchable card', () => {
   }
   assert.equal(getCard(CARDS[0].id), CARDS[0]);
   assert.equal(getCard('not-a-card'), undefined);
-  // One special card only.
-  assert.deepEqual(CARDS.filter(isSpecialCard).map((card) => card.id), [UNTOUCHABLE_ID]);
+  // Only the four band cards are special.
+  assert.deepEqual(CARDS.filter(isSpecialCard).map((card) => card.id), SPECIAL_CARD_IDS);
 });
 
 test('rarity pools match the planned counts', () => {
@@ -81,11 +84,12 @@ test('stats stay in a fair band per rarity; the special card is far stronger', (
     const power = card.attack + card.health;
     assert.ok(power >= min && power <= max, `${card.id} (${card.rarity}) has power ${power}, expected ${min}-${max}`);
   }
-  const special = getCard(UNTOUCHABLE_ID);
-  assert.equal(special.rarity, SPECIAL_RARITY);
-  assert.equal(special.attack, 3939);
-  assert.equal(special.health, 3939);
-  assert.ok(special.attack + special.health > 21, 'stronger than any legendary');
+  for (const special of SPECIAL_CARDS) {
+    assert.equal(special.rarity, SPECIAL_RARITY);
+    assert.equal(special.attack, 3939, `${special.id} attack`);
+    assert.equal(special.health, 3939, `${special.id} health`);
+    assert.ok(special.attack + special.health > 21, 'stronger than any legendary');
+  }
 });
 
 test('ability values fit the rarity and the text matches the value', () => {
@@ -102,9 +106,10 @@ test('ability values fit the rarity and the text matches the value', () => {
     }[type];
     assert.equal(text, expected, `${card.id} ability text`);
   }
-  const special = getCard(UNTOUCHABLE_ID);
-  assert.equal(special.ability.name, 'Untouchable');
-  assert.equal(special.ability.type, 'untouchable');
+  for (const special of SPECIAL_CARDS) {
+    assert.equal(special.ability.name, 'Untouchable');
+    assert.equal(special.ability.type, 'untouchable');
+  }
 });
 
 test('every card has its own picture file, and it is a small JPEG', () => {
@@ -121,6 +126,18 @@ test('every card has its own picture file, and it is a small JPEG', () => {
     total += info.size;
     const head = readFileSync(file).subarray(0, 3);
     assert.deepEqual([...head], [0xff, 0xd8, 0xff], `${card.image} is not a JPEG`);
+  }
+  // The four special cards use real 256x256 photographs.
+  for (const special of SPECIAL_CARDS) {
+    const bytes = readFileSync(path.join(root, 'app', special.image));
+    let dims = null;
+    for (let i = 2; i < bytes.length - 9; i += 1) {
+      if (bytes[i] === 0xff && [0xc0, 0xc1, 0xc2].includes(bytes[i + 1])) {
+        dims = { height: bytes.readUInt16BE(i + 5), width: bytes.readUInt16BE(i + 7) };
+        break;
+      }
+    }
+    assert.deepEqual(dims, { width: 256, height: 256 }, `${special.image} is 256x256`);
   }
   // Keep the whole picture set light for phone downloads.
   assert.ok(total < 3 * 1024 * 1024, `card pictures are too heavy: ${total} bytes`);

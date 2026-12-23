@@ -628,7 +628,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-/* ---------- Large numbers (Freddie Mercury: 3939) ---------- */
+/* ---------- Large numbers (band cards: 3939) ---------- */
 .card-face .cf-stats.big-num { font-size: 12px; gap: 6px; }
 .card-face .cf-stats.big-num span { white-space: nowrap; }
 .card-tile .ct-meta.big-num { gap: 5px; font-size: 11px; }
@@ -641,7 +641,7 @@ h1, h2, h3, p { margin: 0; }
 .detail-moves p b { color: var(--text); }
 .action-bar.moves { grid-template-columns: 1.35fr 1.15fr 0.7fr; }
 .action-btn.move.strike { background: #3a1f1a; border-color: #6b3126; }
-.action-btn.move.bad-guy { background: var(--accent-soft); border-color: #3d3175; }
+.action-btn.move.power-up { background: var(--accent-soft); border-color: #3d3175; }
 @media (max-width: 520px) {
   .card-face .cf-stats.big-num { font-size: 10px; gap: 4px; }
   .action-bar.moves .action-btn { font-size: 13px; padding: 8px 4px; }

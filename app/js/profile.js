@@ -238,7 +238,7 @@ export function collectionRows(profile) {
 
 /**
  * Cards in the collection screen with the owned quantity (0 when not owned).
- * The special Freddie Mercury card is listed only for the player who owns it.
+ * The special band cards are listed only for the player who owns them.
  */
 export function catalogRows(profile) {
   const current = normalizeProfile(profile);

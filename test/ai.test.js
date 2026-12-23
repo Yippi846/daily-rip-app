@@ -159,15 +159,17 @@ test('easy AI can pass and can use its ability', () => {
 });
 
 test('catalog check: all 100 normal cards are present and AI pools are filled', () => {
-  assert.equal(CARDS.length, 101);
-  assert.equal(CARDS.filter((card) => card.rarity !== 'untouchable').length, 100);
-  assert.ok(CARDS.filter((card) => card.attack + card.health <= 10).length >= 20, 'easy pool');
-  assert.ok(CARDS.filter((card) => card.attack + card.health >= 16).length >= 15, 'hard pool');
-  // The Untouchable card is never picked by the computer.
+  assert.equal(CARDS.length, 104);
+  const normal = CARDS.filter((card) => card.rarity !== 'untouchable');
+  assert.equal(normal.length, 100);
+  assert.ok(normal.filter((card) => card.attack + card.health <= 10).length >= 20, 'easy pool');
+  assert.ok(normal.filter((card) => card.attack + card.health >= 16).length >= 15, 'hard pool');
+  // The four Untouchable band cards are never picked by the computer.
+  const specialIds = ['freddie-mercury', 'brian-may', 'roger-taylor', 'john-deacon'];
   for (const difficulty of ['easy', 'normal', 'hard']) {
     const rng = seededRng(99);
     for (let i = 0; i < 500; i += 1) {
-      assert.notEqual(pickAiCard(difficulty, rng).id, 'freddie-mercury');
+      assert.ok(!specialIds.includes(pickAiCard(difficulty, rng).id));
     }
   }
 });

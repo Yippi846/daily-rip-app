@@ -212,12 +212,22 @@ test('collection rows list owned cards best rarity first; catalog lists all 100'
   assert.equal(catalog.length, 100);
   assert.equal(catalog.find((row) => row.card.id === 'star-whale').quantity, 1);
   assert.equal(catalog.find((row) => row.card.id === 'burp-frog').quantity, 0);
-  // The special Freddie Mercury card stays hidden until it is owned.
-  assert.equal(catalog.find((row) => row.card.id === 'freddie-mercury'), undefined);
-  const owner = catalogRows({ ...profile, collection: { ...profile.collection, 'freddie-mercury': 1 } });
+  // The four special band cards stay hidden until they are owned.
+  const specialIds = ['freddie-mercury', 'brian-may', 'roger-taylor', 'john-deacon'];
+  for (const id of specialIds) assert.equal(catalog.find((row) => row.card.id === id), undefined);
+  const owner = catalogRows({
+    ...profile,
+    collection: {
+      ...profile.collection,
+      'freddie-mercury': 1,
+      'brian-may': 1,
+      'roger-taylor': 1,
+      'john-deacon': 1,
+    },
+  });
   assert.equal(owner.length, CARDS.length);
-  assert.equal(owner.length, 101);
-  assert.equal(owner.find((row) => row.card.id === 'freddie-mercury').quantity, 1);
+  assert.equal(owner.length, 104);
+  for (const id of specialIds) assert.equal(owner.find((row) => row.card.id === id).quantity, 1);
 });
 
 test('strongest card and power order pick the best owned card', () => {

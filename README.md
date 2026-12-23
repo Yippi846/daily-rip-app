@@ -6,8 +6,9 @@ Online battles against a friend use one small online service (see "Online servic
 
 Open one free pack of 3 creature cards every day (resets at 00:00 UTC), collect all 100 creature cards,
 then battle computer opponents (Easy / Normal / Hard) or a friend on the same device.
-The one extra card, **Freddie Mercury** (Untouchable), belongs only to the username
-`Freddie_Mercury` (see "Freddie Mercury – the Untouchable card" below).
+The four extra cards, **Freddie Mercury, Brian May, Roger Taylor and John Deacon** (the band
+Queen, rarity Untouchable), belong only to the username `Freddie_Mercury` (see "The Untouchable
+band cards" below).
 Win a battle against the computer to get **25 coins** and **1 extra rip**.
 
 This project is a port of the rules and the original 19 cards from the Discord bot
@@ -28,19 +29,31 @@ This project is a port of the rules and the original 19 cards from the Discord b
   attack, health and one ability: heal, boost, shield, stun or drain. Since 1.6.0 every picture
   is painted card-style art (ink lines, soft watercolour shading, a small natural scene behind
   the creature).
-- **Freddie Mercury – the Untouchable card** – one special 101st card with a real photograph
-  of Freddie Mercury and a holographic diamond border (a rainbow ring with a slow moving
-  shine). Rarity **Untouchable** in gold, attack **3939**, health **3939** (shown as 3939
-  everywhere, never rounded). Ability **Untouchable**: he takes no damage, and no attack or
-  ability can stun, drain or stop him. Two named moves, picked on every turn: **Death on Two
-  Legs** (deals 3939 damage) and **Mr. Bad Guy** (next attack +500 damage, heals 500 HP). The
-  other 100 cards are unchanged. The card never comes from a rip, **Rip all**, a reward or a computer pick, and it is not
-  in the normal card list. Only the username `Freddie_Mercury` gets it: the online service gives
-  it to that account once, when the name is claimed (or the next time the Online tab opens with
-  that saved name). Other players never get it and cannot pick it in an online battle. When
-  `Freddie_Mercury` plays a friend online, the friend sees the photo card in the battle.
+- **The Untouchable band cards (Queen)** – four special cards with real photographs and the
+  same holographic diamond border (a rainbow ring with a slow moving shine): **Freddie
+  Mercury** (🎤), **Brian May** (🎸), **Roger Taylor** (🥁) and **John Deacon** (🎹). Each one
+  has rarity **Untouchable** in gold, attack **3939**, health **3939** (shown as 3939
+  everywhere, never rounded), and the ability **Untouchable**: takes no damage, and no attack
+  or ability can stun, drain or stop them. Each one has two named moves, picked on every turn:
+  - Freddie Mercury: **Death on Two Legs** (deals 3939 damage) and **Mr. Bad Guy** (next attack
+    +500 damage, heals 500 HP).
+  - Brian May: **All Dead, All Dead** (deals 4439 damage) and **Too Much Love Will Kill You**
+    (next attack +400 damage, heals 700 HP).
+  - Roger Taylor: **I'm in Love with My Car** (deals 4839 damage) and **We Will Rock You**
+    (next attack +900 damage, heals 200 HP).
+  - John Deacon: **You're My Best Friend** (next attack +300 damage, heals 1000 HP) and
+    **I Want to Break Free** (deals 4239 damage).
+
+  The other 100 cards are unchanged. The band cards never come from a rip, **Rip all**, a
+  reward or a computer pick, and they are not in the normal card list. Only the username
+  `Freddie_Mercury` gets them: the online service gives all four to that account once, when the
+  name is claimed (or the next time the Online tab opens with that saved name). Other players
+  never get them and cannot pick them in an online battle. When `Freddie_Mercury` plays a
+  friend online, the friend sees the photo cards in the battle. If two Untouchable cards fight
+  each other, nobody takes damage; a battle that reaches the 60-move limit ends as a draw (no
+  reward, and it does not count as a loss).
 - **Collection** – all 100 normal cards, owned and locked, with a card detail screen. The
-  Untouchable card is shown in the collection only when you own it.
+  Untouchable band cards are shown in the collection only when you own them.
 - **Battles** – Attack / Use ability (once per battle) / Pass. First card at 0 HP loses.
   - **Vs Computer** – three difficulties. A win gives 25 coins and 1 extra rip. The result
     screen has **Battle again**, which starts a new battle right away with the same difficulty
@@ -50,7 +63,8 @@ This project is a port of the rules and the original 19 cards from the Discord b
 - **Online battles (friends)** – new **Online** tab. Pick a username once (3–16 letters, numbers
   or `_`, no spaces; saved on the device and kept on the online service). The **Change username**
   button picks a new name; your old name stays taken on the service. The name `Freddie_Mercury`
-  is still free to claim until someone claims it, and that claim gives the Untouchable card. One player taps
+  is still free to claim until someone claims it, and that claim gives the four Untouchable band
+  cards. One player taps
   **Create a code** and sends the 6-character code; the other taps **Join with a code**. Each
   player picks one card from their own collection, then the battle runs with the same rules and
   Normal computer logic as a normal battle. A win gives 25 coins and 1 extra rip, once; a loss
@@ -114,10 +128,11 @@ The same `app/` game is hosted as a static site at <https://daily-rip-ivlhbq.fre
   every time. `rooms` holds short-lived battle rooms (code, player tokens, picks, battle result,
   rewarded flag). A room expires 10 minutes after it is made; old rows are cleaned up later.
 - **Freddie_Mercury card rule:** claiming the username `Freddie_Mercury` returns
-  `granted: ["freddie-mercury"]` once. `GET /api/grant?name=..` returns the card only for that
-  username (an empty list for every other name), so a device that saved the name before 1.8.0
-  still gets it. `POST /api/rooms/pick` refuses `freddie-mercury` for any other username
-  (`bad_card`). Usernames are unique and permanent, so only one account can ever have the card.
+  `granted: ["freddie-mercury", "brian-may", "roger-taylor", "john-deacon"]` once.
+  `GET /api/grant?name=..` returns these four cards only for that username (an empty list for
+  every other name), so a device that saved the name before 1.10.0 still gets all four cards.
+  `POST /api/rooms/pick` refuses any of the four cards for any other username (`bad_card`).
+  Usernames are unique and permanent, so only one account can ever have the cards.
 - **Address in the apps:** `ONLINE_SERVER` in `app/js/online.js`
   (`https://daily-rip-ivlhbq.freebuff.site`). The web app on the main site calls its own origin;
   the preview site, Windows, Android and iPhone use that full address (CORS is open on /api/*).
@@ -221,7 +236,7 @@ app/                  The game (shared by all platforms)
   index.html
   styles.css
   js/
-    cards.js          Card catalog (100 normal cards + 1 special card), rarity odds, pack rolling
+    cards.js          Card catalog (100 normal cards + 4 special band cards), rarity odds, pack rolling
     game.js           Pure rules: daily rip limit, battle turns, win condition
     ai.js             Computer opponent for Easy / Normal / Hard
     profile.js        Player profile: rip, collection, rewards, record
@@ -260,10 +275,12 @@ recreate them from `app/` and `assets/icon-only.png`.
   again. Drain deals damage and heals. Heal never goes over max HP. The first card at
   **0 HP** loses.
 - Winner reward: **25 coins + 1 extra rip**.
-- **Untouchable** (Freddie Mercury only): takes no damage from attacks or drain, cannot be
-  stunned, and does not lose a turn. He has two named moves instead of the one ability, and
-  either move can be used on every turn: **Death on Two Legs** (3939 damage) and **Mr. Bad Guy**
-  (+500 on the next attack, heals 500 HP). The computer never picks this card.
+- **Untouchable** (the four band cards only): takes no damage from attacks or drain, cannot be
+  stunned, and does not lose a turn. Each card has two named moves instead of the one ability,
+  and either move can be used on every turn (see "The Untouchable band cards" for the list).
+  The computer never picks these cards.
+- **Move limit:** every battle ends after 60 moves at the latest. If nobody is at 0 HP by then
+  (only possible when two Untouchable cards fight), the battle is a draw: no reward and no loss.
 
 ## Run in a browser (fastest way to look at it)
 
@@ -347,20 +364,24 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-130 tests with Node's built-in test runner:
+135 tests with Node's built-in test runner:
 
-- `test/cards.test.js` – 100 normal cards plus the 1 special card (101 total), unique ids and
-  names, rarity counts (36/30/22/12), fair stat and ability bands, the special card is
-  3939/3939 with the Untouchable ability, every card has a small JPEG picture that exists,
-  pictures are in the offline cache, odds, third card never Common, pack sorted by rarity.
-- `test/freddie.test.js` – the Freddie Mercury card and its real photo (256×256 JPEG), 3939
-  attack and health shown as the real values, the two named moves (Death on Two Legs and
-  Mr. Bad Guy) work and can be chosen on every turn, the holographic border class is only on
-  the Freddie card (other 100 cards unchanged), no sound, never in packs, Rip all or computer
-  picks, granted only by claiming `Freddie_Mercury` (also through `GET /api/grant`), other
-  names get nothing, online pick is refused for other players, the battle shows the photo card,
-  Untouchable takes no damage, cannot be stunned or drained, and the computer does not crash
-  against 3939.
+- `test/cards.test.js` – 100 normal cards plus the 4 special band cards (104 total), unique ids
+  and names, rarity counts (36/30/22/12), fair stat and ability bands, the four special cards
+  are 3939/3939 with the Untouchable ability and real 256×256 JPEG photos, every card has a
+  small JPEG picture that exists, pictures are in the offline cache, odds, third card never
+  Common, pack sorted by rarity.
+- `test/freddie.test.js` – the four Untouchable band cards (Freddie Mercury, Brian May, Roger
+  Taylor, John Deacon) and their real photos (256×256 JPEG), 3939 attack and health shown as
+  the real values, the exact named moves (Freddie: Death on Two Legs and Mr. Bad Guy; Brian:
+  All Dead, All Dead and Too Much Love Will Kill You; Roger: I'm in Love with My Car and We
+  Will Rock You; John: You're My Best Friend and I Want to Break Free) work and can be chosen
+  on every turn, the holographic border class is only on these four cards (other 100 cards
+  unchanged), no sound, never in packs, Rip all or computer picks, all four cards granted only
+  by claiming `Freddie_Mercury` (also through `GET /api/grant`), other names get nothing, online
+  pick is refused for other players, the battle shows the photo card, Untouchable takes no
+  damage and cannot be stunned or drained for each card, a 3939 vs 3939 battle ends cleanly as
+  a draw at the move limit, and the computer does not crash against 3939.
 - `test/game.test.js` – battle rules: turn order, attack, shield, boost, heal cap, stun,
   drain, pass, ability used once, 0 HP win, no moves after the end, log cap.
 - `test/profile.test.js` – daily rip on a saved profile, 00:00 UTC reset, extra rips,
@@ -402,9 +423,11 @@ highlights, creature big and centred in a small natural scene, no text, no logos
 Each picture is 256x256 JPEG (under 50 KB). A 100-card contact sheet is kept at
 `screenshots/cards-new-100.jpg` to check for text, logos, extra limbs and real characters.
 
-## Photo credit – Freddie Mercury card
+## Photo credits – the four Untouchable band cards
 
-`app/images/cards/freddie-mercury.jpg` is a real photograph, not drawn art.
+These four card pictures are real photographs from Wikimedia Commons, not drawn art.
+
+### Freddie Mercury – `app/images/cards/freddie-mercury.jpg`
 
 - **Title:** "Freddie Mercury performing in New Haven, CT, November 1977"
 - **Author:** Carl Lender (Flickr: clender), retouched by Lošmi on Wikimedia Commons
@@ -413,8 +436,45 @@ Each picture is 256x256 JPEG (under 50 KB). A 100-card contact sheet is kept at
   <https://creativecommons.org/licenses/by-sa/3.0/>
 - **Changes:** cropped to his face and shoulders, resized to 256×256 and saved as JPEG. The
   cropped picture is distributed under the same CC BY-SA 3.0 license.
-- This is a fan card game. It is not endorsed by the photographer or the Freddie Mercury estate.
+
+### Brian May – `app/images/cards/brian-may.jpg`
+
+- **Title:** "Brian May performing at New Haven Coliseum, New Haven, CT, 16 November 1977"
+- **Author:** Carl Lender (Flickr: clender)
+- **Source:** <https://commons.wikimedia.org/wiki/File:BrianMayNov1977.jpg>
+- **License:** Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0),
+  <https://creativecommons.org/licenses/by-sa/3.0/> (also GNU Free Documentation License 1.2 or later)
+- **Changes:** cropped to his face and shoulders, resized to 256×256, brightness, contrast and
+  colour adjusted, saved as JPEG. The cropped picture is distributed under the same CC BY-SA
+  3.0 license.
+
+### Roger Taylor – `app/images/cards/roger-taylor.jpg`
+
+- **Title:** "Roger Taylor, Queen + Paul Rodgers live in Vienna, 1 November 2008"
+- **Author:** Kudlata.anka, retouched on Wikimedia Commons by Materialscientist
+- **Source:** <https://commons.wikimedia.org/wiki/File:Roger_Taylor_Vienna_1.11.2008.jpg>
+- **License:** Creative Commons Attribution 3.0 Unported (CC BY 3.0),
+  <https://creativecommons.org/licenses/by/3.0/>
+- **Changes:** cropped to his face and shoulders, resized to 256×256, brightness, contrast and
+  colour adjusted, saved as JPEG. The cropped picture is distributed under the same CC BY 3.0
+  license.
+
+### John Deacon – `app/images/cards/john-deacon.jpg`
+
+- **Title:** "John Deacon performing with Queen at New Haven Coliseum, New Haven, CT,
+  16 November 1977"
+- **Author:** Carl Lender (Flickr: clender)
+- **Source:** <https://commons.wikimedia.org/wiki/File:John_Deacon_(1977).jpg>
+- **License:** Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0),
+  <https://creativecommons.org/licenses/by-sa/3.0/> (also GNU Free Documentation License 1.2 or later)
+- **Changes:** cropped to his face and shoulders, resized to 256×256, brightness, contrast and
+  colour adjusted, saved as JPEG. The cropped picture is distributed under the same CC BY-SA
+  3.0 license.
+
+This is a fan card game. It is not endorsed by the photographers, the band or the estates of
+the band members.
 
 ## License
 
-MIT (the Freddie Mercury photo: CC BY-SA 3.0, see above)
+MIT. The four band photographs: CC BY-SA 3.0 for Freddie Mercury, Brian May and John Deacon;
+CC BY 3.0 for Roger Taylor (see the credits above).

@@ -5,7 +5,7 @@
 // Endpoints (all JSON, CORS open so the Windows and Android apps can call the site):
 //   GET  /api/health
 //   POST /api/username                  { name }                 -> { ok, name, granted? }
-//   GET  /api/grant?name=..             -> { ok, cards }          (Freddie_Mercury only)
+//   GET  /api/grant?name=..             -> { ok, cards }          (four band cards, Freddie_Mercury only)
 //   POST /api/rooms                     { name }                 -> { code, token, role }
 //   POST /api/rooms/join                { code, name }           -> { code, token, role }
 //   GET  /api/rooms?code=..&token=..    room state for that player
@@ -13,13 +13,13 @@
 //   POST /api/rooms/leave               { code, token }
 //   POST /api/rooms/reward              { code, token }          -> reward, once, winner only
 
-import { UNTOUCHABLE_ID, getCard, isSpecialCard } from './cards.js';
+import { SPECIAL_CARD_IDS, getCard, isSpecialCard } from './cards.js';
 import { BATTLE_REWARD, applyAction, createBattle } from './game.js';
 import { chooseAiAction } from './ai.js';
 
-// The one special card belongs to this username only.
+// The four special band cards belong to this username only.
 export const SPECIAL_USERNAME = 'Freddie_Mercury';
-export const SPECIAL_CARD_ID = UNTOUCHABLE_ID;
+export const SPECIAL_CARD_ID = SPECIAL_CARD_IDS[0];
 
 export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 16;
@@ -214,7 +214,7 @@ export function d1Store(db) {
 
 /**
  * Claim a username for good. Taken names are refused, also in other case or with spaces.
- * The first claim of Freddie_Mercury also gives that account the Freddie Mercury card.
+ * The first claim of Freddie_Mercury also gives that account the four Untouchable band cards.
  */
 export async function claimUsername(store, rawName, { now = Date.now() } = {}) {
   const checked = validateUsername(rawName);
@@ -223,19 +223,19 @@ export async function claimUsername(store, rawName, { now = Date.now() } = {}) {
   const created = await store.claimUsername(key, checked.name, now);
   if (!created) return fail('username_taken');
   if (isFreddieUsername(checked.name)) {
-    return { ok: true, name: checked.name, granted: [SPECIAL_CARD_ID] };
+    return { ok: true, name: checked.name, granted: [...SPECIAL_CARD_IDS] };
   }
   return { ok: true, name: checked.name };
 }
 
 /**
- * The special cards an account may own. Only Freddie_Mercury gets one.
- * The app asks this so a device that saved the name before this update still gets the card.
+ * The special cards an account may own. Only Freddie_Mercury gets them.
+ * The app asks this so a device that saved the name before this update still gets the cards.
  */
 export function specialGrant(rawName) {
   const checked = validateUsername(rawName);
   if (checked.ok && isFreddieUsername(checked.name)) {
-    return { ok: true, name: checked.name, cards: [SPECIAL_CARD_ID] };
+    return { ok: true, name: checked.name, cards: [...SPECIAL_CARD_IDS] };
   }
   return { ok: true, cards: [] };
 }
@@ -297,12 +297,14 @@ export function simulateOnlineBattle({ host, guest, now = Date.now(), rng = Math
     });
   }
 
+  // A draw (both cards Untouchable, move limit reached) has winnerRole null.
   const winnerRole = battle.winner_id;
   return {
     steps,
     log: battle.log,
     winnerRole,
-    winnerName: battle.players[winnerRole].name,
+    winnerName: winnerRole ? battle.players[winnerRole].name : null,
+    draw: winnerRole === null,
     cards: { host: host.cardId, guest: guest.cardId },
     finishedAt: now,
   };
@@ -468,7 +470,7 @@ export async function pickCard(
   if (me.cardId) return fail('already_picked');
   const card = getCard(cardId);
   if (!card) return fail('bad_card');
-  // Only Freddie_Mercury can fight with the Untouchable card.
+  // Only Freddie_Mercury can fight with any of the Untouchable band cards.
   if (isSpecialCard(card) && !isFreddieUsername(me.name)) return fail('bad_card');
 
   me.cardId = card.id;

@@ -7,7 +7,7 @@ import {
   RARITIES,
   RARITY_INFO,
   SPECIAL_RARITY,
-  UNTOUCHABLE_ID,
+  SPECIAL_CARD_IDS,
   PACK_SIZE,
   getCard,
 } from './cards.js';
@@ -145,12 +145,12 @@ function formatDuration(ms) {
 
 const rarityLabel = (rarity) => RARITY_INFO[rarity].label;
 
-// Large numbers (Freddie Mercury: 3939) get a smaller font class, never a rounded value.
+// Large numbers (band cards: 3939) get a smaller font class, never a rounded value.
 const bigNum = (...values) => values.some((value) => Number(value) >= 1000);
-const moveIcon = (move) => (move.type === 'strike' ? '🗡️' : '😈');
+const moveIcon = (move) => move.icon || (move.type === 'strike' ? '🗡️' : '💜');
 const moveSummary = (move, card, boost = 0) =>
   move.type === 'strike'
-    ? `Deal ${card.attack + boost} damage`
+    ? `Deal ${card.attack + (Number(move.bonus) || 0) + boost} damage`
     : `Boost +${move.boost} · Heal ${move.heal}`;
 
 // ---------------------------------------------------------------------------
@@ -562,7 +562,7 @@ function openCardDetail(cardId) {
           </div>
           ${Array.isArray(card.moves) && card.moves.length > 0
             ? `<div class="detail-ability detail-moves" style="margin-bottom:10px">
-            <h3>🎤 Signature moves <span class="muted" style="font-weight:600;font-size:12px">· pick one each turn</span></h3>
+            <h3>${esc(card.emoji)} Signature moves <span class="muted" style="font-weight:600;font-size:12px">· pick one each turn</span></h3>
             ${card.moves.map((move) => `<p><b>${moveIcon(move)} ${esc(move.name)}</b>: ${esc(move.text)}</p>`).join('')}
           </div>`
             : ''}
@@ -909,10 +909,16 @@ function onBattleFinished() {
   if (!state.resultShown) {
     state.resultShown = true;
     if (mode === 'ai') {
-      const won = battle.winner_id === PLAYER_ID;
-      state.playerWon = won;
-      profile = recordBattle(profile, { won, reward: true });
-      saveProfile();
+      const draw = battle.status === 'finished' && !battle.winner_id;
+      if (draw) {
+        // Two Untouchable cards: the move limit ended the battle. No win, no loss, no reward.
+        state.playerWon = false;
+      } else {
+        const won = battle.winner_id === PLAYER_ID;
+        state.playerWon = won;
+        profile = recordBattle(profile, { won, reward: true });
+        saveProfile();
+      }
     }
     renderBattleScreen();
     setTimeout(() => {
@@ -946,14 +952,23 @@ function showResultOverlay() {
   if (battle.status !== 'finished') return;
   state.resultOverlayShown = true;
 
-  const winner = battle.players[battle.winner_id];
-  const winnerCard = getCard(winner.card_id);
+  const winner = battle.winner_id ? battle.players[battle.winner_id] : null;
+  const winnerCard = winner ? getCard(winner.card_id) : null;
   let emoji;
   let title;
   let sub;
   let rewardHtml;
 
-  if (mode === 'pvp') {
+  if (!winner) {
+    // Draw: both cards are Untouchable and the battle reached the move limit.
+    emoji = '🤝';
+    title = 'Draw!';
+    sub = 'Both cards are Untouchable, so nobody takes damage. The battle reached the move limit.';
+    rewardHtml =
+      mode === 'pvp'
+        ? `<div class="result-reward">Just for fun<div class="rr-line">Pass-and-play battles do not give coins or extra rips.</div></div>`
+        : `<div class="result-reward">No reward this time<div class="rr-line">Win a battle to get ${BATTLE_REWARD.coins} coins and ${BATTLE_REWARD.extraRips} extra rip.</div></div>`;
+  } else if (mode === 'pvp') {
     emoji = '🏆';
     title = `${esc(winner.name)} wins!`;
     sub = `${esc(winnerCard.name)} is the last one standing.`;
@@ -1061,7 +1076,7 @@ async function enterOnline() {
     online.draftName = identity.username;
     online.screen = 'menu';
     renderOnline();
-    // A saved Freddie_Mercury name still gets the special card (asked again once).
+    // A saved Freddie_Mercury name still gets the special cards (asked again once).
     if (tab === 'online') syncSpecialGrant(identity.username);
     return;
   }
@@ -1069,7 +1084,7 @@ async function enterOnline() {
   renderOnline();
 }
 
-/** Give the Untouchable card to this device once. Only the service can say who gets it. */
+/** Give the Untouchable band cards to this device once. Only the service can say who gets them. */
 function grantSpecialCards(cardIds) {
   if (!Array.isArray(cardIds) || cardIds.length === 0) return false;
   let changed = false;
@@ -1082,15 +1097,15 @@ function grantSpecialCards(cardIds) {
   }
   if (changed) {
     saveProfile();
-    toast('👑 You got the Untouchable Freddie Mercury card!');
+    toast('👑 You got the four Untouchable band cards!');
   }
   return changed;
 }
 
-/** Ask the online service for special cards for this username. Only Freddie_Mercury gets one. */
+/** Ask the online service for the special cards for this username. Only Freddie_Mercury gets them. */
 async function syncSpecialGrant(username) {
   if (!isSpecialUsername(username)) return;
-  if ((profile.collection[UNTOUCHABLE_ID] ?? 0) > 0) return;
+  if (SPECIAL_CARD_IDS.every((id) => (profile.collection[id] ?? 0) > 0)) return;
   const result = await onlineClient.getGrant(username);
   if (tab !== 'online') return;
   if (result && result.ok && Array.isArray(result.cards)) {
@@ -1333,12 +1348,15 @@ async function finishOnlineReplay() {
   const battle = online.battle;
   if (!battle) return;
   online.current = battle.steps[battle.steps.length - 1];
-  const won = battle.winnerRole === online.role;
+  const draw = battle.winnerRole === null;
+  const won = !draw && battle.winnerRole === online.role;
   if (!online.rewardHandled) {
     online.rewardHandled = true;
     online.resultReward = false;
     online.resultOffline = false;
-    if (won) {
+    if (draw) {
+      // Both cards were Untouchable. No reward and no loss is recorded.
+    } else if (won) {
       const result = await onlineClient.claimReward(online.code, online.token);
       if (result && result.ok && result.won && result.granted) {
         profile = recordBattle(profile, { won: true, reward: true });
@@ -1479,13 +1497,18 @@ function renderOnlineBattleScreen() {
 function showOnlineResultOverlay() {
   const battle = online.battle;
   if (!battle || tab !== 'online') return;
-  const won = battle.winnerRole === online.role;
+  const draw = battle.winnerRole === null;
+  const won = !draw && battle.winnerRole === online.role;
   const oppName = onlineOpponentName();
-  const winnerCard = getCard(battle.cards[battle.winnerRole]);
-  const title = won ? 'You win!' : `${esc(battle.winnerName)} wins!`;
-  const sub = `${esc(winnerCard.name)} wins the online battle.`;
+  const winnerCard = draw ? null : getCard(battle.cards[battle.winnerRole]);
+  const title = draw ? 'Draw!' : won ? 'You win!' : `${esc(battle.winnerName)} wins!`;
+  const sub = draw
+    ? 'Both cards are Untouchable, so nobody takes damage. The battle reached the move limit.'
+    : `${esc(winnerCard.name)} wins the online battle.`;
   let rewardHtml;
-  if (won && online.resultReward) {
+  if (draw) {
+    rewardHtml = `<div class="result-reward">No reward this time<div class="rr-line">🌐 Online battle vs ${esc(oppName)}. Two Untouchable cards cannot hurt each other.</div></div>`;
+  } else if (won && online.resultReward) {
     rewardHtml = `<div class="result-reward">🎁 You got +${BATTLE_REWARD.coins} 🪙 coins and +${BATTLE_REWARD.extraRips} 🎟️ extra rip!<div class="rr-line">🌐 Online battle vs ${esc(oppName)}</div></div>`;
   } else if (won && online.resultOffline) {
     rewardHtml = `<div class="result-reward">No reward this time<div class="rr-line">🌐 Online battle vs ${esc(oppName)}. The online service was not reachable, so the reward could not be claimed.</div></div>`;
@@ -1497,7 +1520,7 @@ function showOnlineResultOverlay() {
   overlay.className = 'overlay';
   overlay.innerHTML = `
     <div class="overlay-panel narrow">
-      <div class="result-emoji" aria-hidden="true">${won ? '🏆' : '💀'}</div>
+      <div class="result-emoji" aria-hidden="true">${draw ? '🤝' : won ? '🏆' : '💀'}</div>
       <div class="result-title">${title}</div>
       <p class="result-sub">${sub}</p>
       ${rewardHtml}
@@ -1555,7 +1578,7 @@ function renderOnline() {
           <span class="chip">🌐 Online battle</span>
         </div>
         ${isSpecialUsername(online.username)
-          ? `<p class="special-note">👑 <b class="rarity-text r-untouchable">Freddie Mercury</b> is in your collection. He is Untouchable.</p>`
+          ? `<p class="special-note">👑 <b class="rarity-text r-untouchable">Queen</b> is in your collection: Freddie Mercury, Brian May, Roger Taylor and John Deacon. They are Untouchable.</p>`
           : ''}
         <p class="muted" style="font-size:14px">Battle a friend. Each of you picks one card from your own collection. The winner gets ${BATTLE_REWARD.coins} coins and ${BATTLE_REWARD.extraRips} extra rip, the same as a computer win.</p>
         ${online.error ? `<p class="online-error">${esc(online.error)}</p>` : ''}
@@ -2192,7 +2215,7 @@ function handleViewClick(event) {
         emoji: '👤',
         title: 'Change your username?',
         text: isSpecialUsername(online.username)
-          ? 'If you change from Freddie_Mercury, that name stays taken and you cannot get it back. Pick a new name only if you are sure.'
+          ? 'If you change from Freddie_Mercury, that name stays taken and you cannot get it back. The four Untouchable band cards belong to that name only. Pick a new name only if you are sure.'
           : 'You can pick a new name now. Your old name stays taken on the online service. You can claim Freddie_Mercury only if nobody has claimed it yet.',
         confirmLabel: 'Change username',
         key: 'change-name',

@@ -1,7 +1,8 @@
 // Card catalog and pack rolling for Daily Rip.
-// 100 creatures with original, free-to-use pictures, plus one special card:
-// Freddie Mercury (rarity "untouchable"), owned only by the username Freddie_Mercury.
-// Its picture is a free-licensed photograph (see README.md, "Photo credit").
+// 100 creatures with original, free-to-use pictures, plus four special cards:
+// Freddie Mercury, Brian May, Roger Taylor and John Deacon (rarity "untouchable"),
+// owned only by the username Freddie_Mercury.
+// Their pictures are free-licensed photographs (see README.md, "Photo credits").
 // Every card has a picture at images/cards/<id>.jpg (see the image field).
 
 export const RARITIES = ['common', 'rare', 'epic', 'legendary'];
@@ -9,6 +10,7 @@ export const RARITIES = ['common', 'rare', 'epic', 'legendary'];
 // Special rarity: never in packs, rewards or computer picks. Not part of RARITIES.
 export const SPECIAL_RARITY = 'untouchable';
 export const UNTOUCHABLE_ID = 'freddie-mercury';
+export const SPECIAL_CARD_IDS = ['freddie-mercury', 'brian-may', 'roger-taylor', 'john-deacon'];
 
 // `weight` is used for the first two cards in a pack.
 // `lateWeight` is used for the last card, which never comes out common.
@@ -934,7 +936,7 @@ const RAW_CARDS = [
     ability: { name: 'Polar Glow', type: 'drain', value: 4, text: 'Deal 4 damage and heal 4 HP.' },
   },
 
-  // ---------- Special (1) - only for the username Freddie_Mercury ----------
+  // ---------- Special (4) - only for the username Freddie_Mercury ----------
   {
     id: 'freddie-mercury',
     name: 'Freddie Mercury',
@@ -948,21 +950,122 @@ const RAW_CARDS = [
       value: 0,
       text: 'Takes no damage. No attack or ability can hurt or stop him.',
     },
-    // Two named attacks. Freddie_Mercury picks either one on every turn.
+    // Two named moves. Freddie_Mercury picks either one on every turn.
     moves: [
       {
         id: 'death-on-two-legs',
         name: 'Death on Two Legs',
         type: 'strike',
+        icon: '🗡️',
         text: 'Hits hard. Deals 3939 damage.',
       },
       {
         id: 'mr-bad-guy',
         name: 'Mr. Bad Guy',
-        type: 'bad-guy',
+        type: 'power-up',
+        icon: '😈',
         boost: 500,
         heal: 500,
         text: 'Next attack deals +500 damage. Heal 500 HP.',
+      },
+    ],
+  },
+  {
+    id: 'brian-may',
+    name: 'Brian May',
+    emoji: '🎸',
+    rarity: 'untouchable',
+    attack: 3939,
+    health: 3939,
+    ability: {
+      name: 'Untouchable',
+      type: 'untouchable',
+      value: 0,
+      text: 'Takes no damage. No attack or ability can hurt or stop them.',
+    },
+    moves: [
+      {
+        id: 'all-dead-all-dead',
+        name: 'All Dead, All Dead',
+        type: 'strike',
+        icon: '🎸',
+        bonus: 500,
+        text: 'Hits hard. Deals 4439 damage.',
+      },
+      {
+        id: 'too-much-love-will-kill-you',
+        name: 'Too Much Love Will Kill You',
+        type: 'power-up',
+        icon: '💜',
+        boost: 400,
+        heal: 700,
+        text: 'Next attack deals +400 damage. Heal 700 HP.',
+      },
+    ],
+  },
+  {
+    id: 'roger-taylor',
+    name: 'Roger Taylor',
+    emoji: '🥁',
+    rarity: 'untouchable',
+    attack: 3939,
+    health: 3939,
+    ability: {
+      name: 'Untouchable',
+      type: 'untouchable',
+      value: 0,
+      text: 'Takes no damage. No attack or ability can hurt or stop them.',
+    },
+    moves: [
+      {
+        id: 'im-in-love-with-my-car',
+        name: "I'm in Love with My Car",
+        type: 'strike',
+        icon: '🚗',
+        bonus: 900,
+        text: 'Hits hard. Deals 4839 damage.',
+      },
+      {
+        id: 'we-will-rock-you',
+        name: 'We Will Rock You',
+        type: 'power-up',
+        icon: '👏',
+        boost: 900,
+        heal: 200,
+        text: 'Next attack deals +900 damage. Heal 200 HP.',
+      },
+    ],
+  },
+  {
+    id: 'john-deacon',
+    name: 'John Deacon',
+    emoji: '🎹',
+    rarity: 'untouchable',
+    attack: 3939,
+    health: 3939,
+    ability: {
+      name: 'Untouchable',
+      type: 'untouchable',
+      value: 0,
+      text: 'Takes no damage. No attack or ability can hurt or stop them.',
+    },
+    moves: [
+      {
+        id: 'youre-my-best-friend',
+        name: "You're My Best Friend",
+        type: 'power-up',
+        icon: '🤝',
+        boost: 300,
+        heal: 1000,
+        text: 'Next attack deals +300 damage. Heal 1000 HP.',
+      },
+      {
+        id: 'i-want-to-break-free',
+        name: 'I Want to Break Free',
+        type: 'strike',
+        icon: '🕊️',
+        bonus: 300,
+        text: 'Hits hard. Deals 4239 damage.',
       },
     ],
   },
@@ -974,7 +1077,7 @@ export const CARDS = RAW_CARDS.map((card) => ({
 }));
 
 const byId = new Map(CARDS.map((card) => [card.id, card]));
-// Pack pools only hold the four normal rarities. The special card is never here.
+// Pack pools only hold the four normal rarities. The special cards are never here.
 const byRarity = new Map(
   RARITIES.map((rarity) => [rarity, CARDS.filter((card) => card.rarity === rarity)]),
 );
@@ -982,7 +1085,10 @@ const byRarity = new Map(
 /** The 100 normal cards. Packs, rewards and computer picks use only these. */
 export const NORMAL_CARDS = CARDS.filter((card) => RARITIES.includes(card.rarity));
 
-/** True for the one special card that is not in the packs. */
+/** The four Untouchable band cards. */
+export const SPECIAL_CARDS = CARDS.filter((card) => card.rarity === SPECIAL_RARITY);
+
+/** True for the special cards that are not in the packs. */
 export function isSpecialCard(card) {
   return Boolean(card) && card.rarity === SPECIAL_RARITY;
 }

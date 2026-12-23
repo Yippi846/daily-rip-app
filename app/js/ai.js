@@ -92,12 +92,19 @@ function bestMove(battle, aiId) {
   const attackDamage = Math.max(0, rawAttack - foe.shield);
   const attackKills = attackDamage >= foe.hp;
 
-  // 0. Cards with named moves (Freddie Mercury in online battles):
-  //    finish with Death on Two Legs, or boost first with Mr. Bad Guy.
+  // 0. Cards with named moves (the Untouchable band cards in online battles):
+  //    finish with the strike move, or boost first with the power-up move.
   if (Array.isArray(myCard.moves) && myCard.moves.length > 0) {
-    if (attackKills) return 'move:death-on-two-legs';
-    if (boost === 0) return 'move:mr-bad-guy';
-    return 'move:death-on-two-legs';
+    const strikeMove = myCard.moves.find((move) => move.type === 'strike');
+    const boostMove = myCard.moves.find((move) => move.type === 'power-up');
+    if (strikeMove) {
+      const bonus = Number.isFinite(strikeMove.bonus) ? strikeMove.bonus : 0;
+      const strikeDamage = Math.max(0, myCard.attack + bonus + boost - foe.shield);
+      if (strikeDamage >= foe.hp) return `move:${strikeMove.id}`;
+    }
+    if (boostMove && boost === 0) return `move:${boostMove.id}`;
+    if (strikeMove) return `move:${strikeMove.id}`;
+    return `move:${myCard.moves[0].id}`;
   }
 
   // 1. Finish the foe now if an attack does it.
@@ -169,7 +176,7 @@ export function chooseAiAction(battle, aiId = AI_ID, difficulty = 'normal', rng 
   const canAbility = !me.ability_used;
   const myCard = getCard(me.card_id);
 
-  // Cards with named moves: the auto-player picks one of the two moves.
+  // Cards with named moves: the auto-player picks one of the named moves.
   if (myCard && Array.isArray(myCard.moves) && myCard.moves.length > 0) {
     const moveActions = myCard.moves.map((move) => `move:${move.id}`);
     const all = [...moveActions, 'pass'];
