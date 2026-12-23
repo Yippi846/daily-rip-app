@@ -23,7 +23,9 @@ This project is a port of the rules and the original 19 cards from the Discord b
   rips, and never gives rips. One summary shows every card pulled (NEW or DUPLICATE, with
   ×count), and coins and extra rips before and after. The single rip flow is unchanged.
 - **100 original creature cards** (36 Common, 30 Rare, 22 Epic, 12 Legendary) with picture art,
-  attack, health and one ability: heal, boost, shield, stun or drain.
+  attack, health and one ability: heal, boost, shield, stun or drain. Since 1.6.0 every picture
+  is painted card-style art (ink lines, soft watercolour shading, a small natural scene behind
+  the creature).
 - **Collection** – all 100 cards, owned and locked, with a card detail screen.
 - **Battles** – Attack / Use ability (once per battle) / Pass. First card at 0 HP loses.
   - **Vs Computer** – three difficulties. A win gives 25 coins and 1 extra rip.
@@ -351,6 +353,14 @@ Edit `CARDS` in `app/js/cards.js`, then run `npm test`. Each card needs `id`, `n
 picture at `app/images/cards/<id>.jpg` (256x256 JPEG, under 50 KB) and add its path to the
 list in `app/sw.js` so the web version caches it for offline play. Then run `npx cap sync`
 before rebuilding Android/iOS.
+
+## Card pictures
+
+The 1.6.0 pictures were made from the 1.4.0 pictures with one fixed style prompt: classic
+painted trading-card art, clean dark ink lines, soft watercolour and gouache shading, warm
+highlights, creature big and centred in a small natural scene, no text, no logos, no frame.
+Each picture is 256x256 JPEG (under 50 KB). A 100-card contact sheet is kept at
+`screenshots/cards-new-100.jpg` to check for text, logos, extra limbs and real characters.
 
 ## License
 
