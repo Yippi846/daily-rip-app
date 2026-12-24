@@ -389,8 +389,10 @@ The `android/` and `ios/` folders hold the generated native projects (including 
 In a fresh clone where those folders are missing, run `bash scripts/setup-platforms.sh` to
 recreate them from `app/` and `assets/icon-only.png`.
 
-The app icon (since 1.12.3) is a flat violet tile with a tilted cream card, a dark-outlined
-violet rip through the card and a yellow star. `node scripts/make-icon.js --force` rebuilds
+The app icon (since 1.14.1) is a flat black tile with a tilted cream card, a dark outline and a
+thin cream rim around the card, a black jagged rip with a dark edge through the card, and a yellow
+star. The cream rim and the black rip keep the card and the rip clear on the black tile at small
+sizes. `node scripts/make-icon.js --force` rebuilds
 `assets/icon-only.png`, `icon-foreground.png`, `icon-background.png`, `icon.ico` and
 `app/icons/*.png` from `assets/icon.svg`. `npx capacitor-assets generate --android --ios`
 copies them into the Android and iOS projects. The Windows build uses `assets/icon.ico`
@@ -490,7 +492,7 @@ code, but the final build needs one of these:
    the phone's UDID for a direct install.
 
 Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already included
-(the new flat card-with-rip icon since 1.12.3).
+(the new flat card-with-rip icon since 1.12.3, black background since 1.14.1).
 
 ## Tests
 
