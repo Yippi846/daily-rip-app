@@ -218,7 +218,7 @@ test('upgrades and evolutions save, reconcile and merge across devices', () => {
   const older = rich({ collection: { [c1.id]: 3 } });
   const both = mergeProfiles(evolved, older);
   assert.equal(both.evolved[c1.id], true);
-  assert.equal(both.collection[c1.id], 3, 'collection merge keeps the higher quantity');
+  assert.equal(both.collection[c1.id], 1, 'an older save with 3 copies does not give back the copies that evolving took');
 });
 
 test('the account service saves the 3-copy evolve and online battles use the real evolved form', async () => {
@@ -267,5 +267,5 @@ test('the account service saves the 3-copy evolve and online battles use the rea
     now: T0 + 20,
   });
   assert.equal(stale.progress.evolved[card.id], true);
-  assert.equal(stale.progress.collection[card.id], 3, 'the account keeps the higher copy count');
+  assert.equal(stale.progress.collection[card.id], 1, 'a stale save does not give back the evolved copies');
 });

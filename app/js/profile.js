@@ -315,7 +315,9 @@ export function hasProgress(profile) {
  * Combine two saves of the same player without losing progress made on either
  * side. Used when an offline save syncs to the account and when two devices
  * have each played since the last sync.
- * - Collection: every card kept, the higher quantity per card wins.
+ * - Collection: every card kept, the higher quantity per card wins. For an
+ *   evolved card the copy count comes from the evolved side, so an older save
+ *   with 3 copies never gives back the copies that evolving took.
  * - Card levels and evolution: the higher level and the evolved form win.
  * - Coins and extra rips: earned and spent are tracked separately. The higher
  *   earned total is kept. For coins the spent total also covers every upgrade
@@ -329,9 +331,19 @@ export function hasProgress(profile) {
 export function mergeProfiles(a, b) {
   const left = normalizeProfile(a);
   const right = normalizeProfile(b);
+  const { levels, evolved } = mergeUpgrades(left, right);
   const collection = {};
   for (const card of CARDS) {
-    const qty = Math.max(left.collection[card.id] ?? 0, right.collection[card.id] ?? 0);
+    const leftCount = left.collection[card.id] ?? 0;
+    const rightCount = right.collection[card.id] ?? 0;
+    let qty = Math.max(leftCount, rightCount);
+    if (evolved[card.id] === true) {
+      const leftEvolved = left.evolved[card.id] === true;
+      const rightEvolved = right.evolved[card.id] === true;
+      if (leftEvolved && rightEvolved) qty = Math.max(leftCount, rightCount);
+      else if (leftEvolved) qty = leftCount;
+      else qty = rightCount;
+    }
     if (qty > 0) collection[card.id] = qty;
   }
   let lastRipDay = left.lastRipDay;
@@ -345,7 +357,6 @@ export function mergeProfiles(a, b) {
         ? right.record.streak
         : Math.max(left.record.streak, right.record.streak);
 
-  const { levels, evolved } = mergeUpgrades(left, right);
   const coinsEarned = Math.max(left.coinsEarned, right.coinsEarned);
   const coinsSpent = Math.max(
     left.coinsSpent,
