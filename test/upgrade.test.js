@@ -30,8 +30,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rich = (extra = {}) => ({ ...defaultProfile(), coins: 9999, coinsEarned: 9999, ...extra });
 const T0 = Date.UTC(2026, 5, 1, 12, 0, 0);
 
-test('all 100 normal cards can upgrade and evolve; band cards and Sushi cannot', () => {
-  assert.equal(NORMAL_CARDS.length, 100);
+test('all 500 normal cards can upgrade and evolve; band cards and Sushi cannot', () => {
+  assert.equal(NORMAL_CARDS.length, 500);
   for (const card of NORMAL_CARDS) {
     assert.equal(canUpgrade(card), true, `${card.id} upgradable`);
     assert.ok(EVOLVED_NAMES[card.id], `${card.id} has an evolved name`);
@@ -46,9 +46,56 @@ test('all 100 normal cards can upgrade and evolve; band cards and Sushi cannot',
     assert.equal(evolveCard(rich(), card.id).error, 'cannot_evolve');
   }
   assert.equal(canUpgrade(getCard('sushi-loser')), false);
-  assert.equal(Object.keys(EVOLVED_NAMES).length, 100);
+  assert.equal(Object.keys(EVOLVED_NAMES).length, 500);
   assert.equal(EVOLVE_COPIES, 3);
   assert.equal(EVOLVE_BONUS, 4, 'existing +2 plus extra +2 bonus');
+});
+
+test('the 400 new cards upgrade and evolve with 3 copies and coins', () => {
+  const newCards = NORMAL_CARDS.slice(100);
+  assert.equal(newCards.length, 400, '400 new cards were added after the first 100');
+  for (const rarity of ['common', 'rare', 'epic', 'legendary']) {
+    const card = newCards.find((c) => c.rarity === rarity);
+    assert.ok(card, `a new ${rarity} card exists`);
+    const start = normalizeProfile(
+      rich({ coins: 5000, coinsEarned: 5000, collection: { [card.id]: 3 } }),
+    );
+    const before = cardProgress(start, card.id);
+    assert.equal(before.level, 1);
+    assert.equal(before.canEvolve, true);
+    assert.equal(before.evolveCost, EVOLVE_COST[rarity]);
+    // Level up the new card with coins.
+    const up = upgradeCard(start, card.id);
+    assert.equal(up.ok, true);
+    assert.equal(up.level, 2);
+    assert.equal(up.attack, card.attack + 1);
+    assert.equal(up.health, card.health + 1);
+    assert.equal(up.profile.coins, 5000 - UPGRADE_COST[rarity]);
+    // 3 copies + coins evolve the new card into its evolved form.
+    const ev = evolveCard(up.profile, card.id);
+    assert.equal(ev.ok, true);
+    assert.equal(ev.cost, EVOLVE_COST[rarity]);
+    assert.equal(ev.name, EVOLVED_NAMES[card.id]);
+    assert.equal(ev.level, 2, 'the card keeps its level');
+    assert.equal(ev.copies, 1, '3 copies become 1 evolved card');
+    const info = cardProgress(ev.profile, card.id);
+    assert.equal(info.evolved, true);
+    assert.equal(info.level, 2);
+    assert.equal(info.attack, card.attack + 1 + EVOLVE_BONUS);
+    assert.equal(info.health, card.health + 1 + EVOLVE_BONUS);
+    assert.equal(info.image, `images/evolved/${card.id}.jpg`);
+    assert.equal(info.name, EVOLVED_NAMES[card.id]);
+    const eff = effectiveCard(ev.profile, card.id);
+    assert.equal(eff.name, EVOLVED_NAMES[card.id]);
+    assert.equal(eff.ability.name, card.ability.name);
+    assert.equal(eff.attack, info.attack);
+    assert.equal(eff.health, info.health);
+    // A save survives a JSON round trip with the new evolved card.
+    const saved = normalizeProfile(JSON.parse(JSON.stringify(ev.profile)));
+    assert.equal(saved.evolved[card.id], true);
+    assert.equal(saved.collection[card.id], 1);
+    assert.equal(saved.levels[card.id], 2);
+  }
 });
 
 test('level costs and growth match the chosen rules', () => {

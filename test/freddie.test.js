@@ -116,12 +116,12 @@ test('the sign in example username is neutral and ani_2026 is gone from the app 
 test('the four band cards exist with 3939 attack, 3939 health, a real 256x256 photo and exact move names', () => {
   assert.deepEqual(SPECIAL_CARD_IDS, ['freddie-mercury', 'brian-may', 'roger-taylor', 'john-deacon']);
   assert.deepEqual(SPECIAL_CARDS.map((card) => card.id), SPECIAL_CARD_IDS);
-  assert.equal(CARDS.length, 105);
-  assert.equal(NORMAL_CARDS.length, 100);
+  assert.equal(CARDS.length, 505);
+  assert.equal(NORMAL_CARDS.length, 500);
   assert.equal(RARITY_INFO.untouchable.label, 'Untouchable');
 
   const sw = readFileSync(path.join(root, 'app', 'sw.js'), 'utf8');
-  assert.ok(sw.includes('daily-rip-web-v18'), 'new offline cache version');
+  assert.ok(sw.includes('daily-rip-web-v19'), 'new offline cache version');
   assert.ok(sw.includes('images/cards/freddie-mercury.jpg'), 'Freddie photo is cached');
 
   for (const member of BAND) {
@@ -173,7 +173,7 @@ test('the four band cards exist with 3939 attack, 3939 health, a real 256x256 ph
   assert.equal(hashes.size, 4, 'all four photos are different pictures');
 });
 
-test('the holographic border class is only on the four band cards and the other 100 cards are unchanged', () => {
+test('the holographic border class is only on the four band cards and the normal cards are unchanged', () => {
   // Only the four special cards have the untouchable rarity (the class that draws the holo border).
   assert.deepEqual(CARDS.filter((card) => card.rarity === 'untouchable').map((card) => card.id), SPECIAL_CARD_IDS);
   for (const card of NORMAL_CARDS) {
@@ -219,7 +219,7 @@ test('3939 shows as the real value in card, battle and detail text; never rounde
 // ---------- Never in rips, Rip all, rewards or computer picks ----------
 
 test('the band cards never come out of a rip or Rip all', () => {
-  assert.equal(NORMAL_CARDS.length, 100);
+  assert.equal(NORMAL_CARDS.length, 500);
   for (const id of SPECIAL_CARD_IDS) {
     assert.ok(!NORMAL_CARDS.some((card) => card.id === id), `${id} is not a normal card`);
   }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -42,11 +43,21 @@ const ABILITY_VALUES = {
   legendary: { heal: [5], boost: [4, 5], shield: [5], stun: [0], drain: [4] },
 };
 
-const RARITY_COUNTS = { common: 36, rare: 30, epic: 22, legendary: 12 };
+const RARITY_COUNTS = { common: 180, rare: 150, epic: 110, legendary: 60 };
 
-test('card catalog has 100 normal cards, 4 special Untouchable cards and 1 joke card', () => {
-  assert.equal(CARDS.length, 105);
-  assert.equal(NORMAL_CARDS.length, 100);
+// Attack and health ranges per rarity (unchanged from the original 100 cards).
+const STAT_RANGES = {
+  common: { attack: [4, 6], health: [16, 20] },
+  rare: { attack: [7, 8], health: [21, 23] },
+  epic: { attack: [9, 11], health: [24, 26] },
+  legendary: { attack: [11, 13], health: [28, 30] },
+};
+const FIRST_CARD_COUNT = 100; // the original 100 cards, kept unchanged
+const NEW_CARD_COUNT = 400;
+
+test('card catalog has 500 normal cards, 4 special Untouchable cards and 1 joke card', () => {
+  assert.equal(CARDS.length, 505);
+  assert.equal(NORMAL_CARDS.length, 500);
   assert.equal(SPECIAL_CARDS.length, 4);
   const ids = new Set();
   const names = new Set();
@@ -81,7 +92,7 @@ test('rarity pools match the planned counts', () => {
   const counts = { common: 0, rare: 0, epic: 0, legendary: 0 };
   for (const card of NORMAL_CARDS) counts[card.rarity] += 1;
   assert.deepEqual(counts, RARITY_COUNTS);
-  assert.equal(Object.values(counts).reduce((sum, n) => sum + n, 0), 100);
+  assert.equal(Object.values(counts).reduce((sum, n) => sum + n, 0), 500);
 });
 
 test('stats stay in a fair band per rarity; the special card is far stronger', () => {
@@ -173,8 +184,56 @@ test('every card has its own picture file, and it is a small JPEG', () => {
     assert.deepEqual(dims, { width: 256, height: 256 }, `${special.image} is 256x256`);
   }
   // Keep the whole picture set light for phone downloads.
-  assert.ok(total < 3 * 1024 * 1024, `card pictures are too heavy: ${total} bytes`);
+  assert.ok(total < 12 * 1024 * 1024, `card pictures are too heavy: ${total} bytes`);
   assert.equal(readdirSync(imageDir).length, CARDS.length, 'no extra or missing image files');
+});
+
+test('all 500 normal cards are valid, unique and inside their rarity ranges', () => {
+  assert.equal(NORMAL_CARDS.length, FIRST_CARD_COUNT + NEW_CARD_COUNT);
+  assert.equal(NORMAL_CARDS.length, 500);
+  const ids = new Set();
+  const names = new Set();
+  for (const card of NORMAL_CARDS) {
+    assert.ok(/^[a-z0-9-]+$/.test(card.id), `bad id ${card.id}`);
+    assert.ok(!ids.has(card.id), `duplicate id ${card.id}`);
+    ids.add(card.id);
+    assert.ok(card.name && typeof card.name === 'string', `missing name on ${card.id}`);
+    assert.ok(!names.has(card.name), `duplicate name ${card.name}`);
+    names.add(card.name);
+    const [minAtk, maxAtk] = STAT_RANGES[card.rarity].attack;
+    const [minHp, maxHp] = STAT_RANGES[card.rarity].health;
+    assert.ok(Number.isInteger(card.attack) && card.attack >= minAtk && card.attack <= maxAtk,
+      `${card.id} (${card.rarity}) attack ${card.attack} outside ${minAtk}-${maxAtk}`);
+    assert.ok(Number.isInteger(card.health) && card.health >= minHp && card.health <= maxHp,
+      `${card.id} (${card.rarity}) health ${card.health} outside ${minHp}-${maxHp}`);
+    const allowed = ABILITY_VALUES[card.rarity][card.ability.type];
+    assert.ok(allowed.includes(card.ability.value), `${card.id} ability value`);
+    assert.ok(card.emoji && card.ability.name && card.ability.text, `${card.id} missing text`);
+    assert.equal(card.moves, undefined, `${card.id} must keep the normal one-ability format`);
+  }
+  assert.equal(ids.size, 500);
+  assert.equal(names.size, 500);
+  // The 400 new cards keep the same rarity proportions as the old 100.
+  for (const rarity of RARITIES) {
+    const oldCount = { common: 36, rare: 30, epic: 22, legendary: 12 }[rarity];
+    const newCount = NORMAL_CARDS.filter((card) => card.rarity === rarity).length;
+    assert.equal(newCount, RARITY_COUNTS[rarity], `${rarity} count`);
+    assert.ok(RARITY_COUNTS[rarity] > oldCount, `${rarity} grew`);
+  }
+  // The original 100 card ids are still present.
+  assert.equal(getCard('nibbles-sock-goblin').name, 'Nibbles the Sock Goblin');
+  assert.equal(getCard('aurora-serpent').rarity, 'legendary');
+});
+
+test('no two normal cards share the same picture file or bytes', () => {
+  const seen = new Set();
+  for (const card of NORMAL_CARDS) {
+    const bytes = readFileSync(path.join(root, 'app', card.image));
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    assert.ok(!seen.has(hash), `duplicate art for ${card.id}`);
+    seen.add(hash);
+  }
+  assert.equal(seen.size, NORMAL_CARDS.length);
 });
 
 test('the offline cache lists all card pictures and core files', () => {

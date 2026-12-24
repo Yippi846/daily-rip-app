@@ -2739,6 +2739,7 @@ function renderProfile() {
         <h3>🎁 Daily rip</h3>
         <ul>
           <li>One free pack of 3 cards every day. The day resets at <b>00:00 UTC</b>.</li>
+          <li>The game has <b>500 normal cards</b>: 180 Common, 150 Rare, 110 Epic and 60 Legendary. Each normal card has two moves: <b>Attack</b> and one <b>ability</b>.</li>
           <li>Duplicates add up (×2, ×3, …). You keep every card you rip.</li>
           <li>Card 3 of every pack is never Common.</li>
           <li>Win battles to earn extra rips. Extra rips work on the same day.</li>

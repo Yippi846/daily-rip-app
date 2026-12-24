@@ -159,10 +159,10 @@ test('easy AI can pass and can use its ability', () => {
   assert.equal(seen.size, 3);
 });
 
-test('catalog check: all 100 normal cards are present and AI pools are filled', () => {
-  assert.equal(CARDS.length, 105);
+test('catalog check: all 500 normal cards are present and AI pools are filled', () => {
+  assert.equal(CARDS.length, 505);
   const normal = CARDS.filter((card) => ['common', 'rare', 'epic', 'legendary'].includes(card.rarity));
-  assert.equal(normal.length, 100);
+  assert.equal(normal.length, 500);
   assert.ok(normal.filter((card) => card.attack + card.health <= 24).length >= 20, 'easy pool');
   assert.ok(normal.filter((card) => card.attack + card.health >= 34).length >= 15, 'hard pool');
   // The four Untouchable band cards are never picked by the computer.

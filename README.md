@@ -5,7 +5,7 @@ No Discord account and no bot token. Players sign in with a username and a passw
 playing. Single-player play runs on the device and works offline once signed in.
 Online battles against a friend use one small online service (see "Online service" below).
 
-Open one free pack of 3 creature cards every day (resets at 00:00 UTC), collect all 100 creature cards,
+Open one free pack of 3 creature cards every day (resets at 00:00 UTC), collect all 500 creature cards,
 then battle computer opponents (Easy / Normal / Hard) or a friend on the same device.
 The four extra cards, **Freddie Mercury, Brian May, Roger Taylor and John Deacon** (the band
 Queen, rarity Untouchable), belong only to the username `Freddie_Mercury` (see "The Untouchable
@@ -64,7 +64,7 @@ This project is a port of the rules and the original 19 cards from the Discord b
   button opens every rip you have right now. It uses the free rip first, then your extra
   rips, and never gives rips. One summary shows every card pulled (NEW or DUPLICATE, with
   ×count), and coins and extra rips before and after. The single rip flow is unchanged.
-- **100 original creature cards** (36 Common, 30 Rare, 22 Epic, 12 Legendary) with picture art,
+- **500 original creature cards** (180 Common, 150 Rare, 110 Epic, 60 Legendary) with picture art,
   attack, health and one ability: heal, boost, shield, stun or drain. Since 1.6.0 every picture
   is painted card-style art (ink lines, soft watercolour shading, a small natural scene behind
   the creature).
@@ -83,7 +83,7 @@ This project is a port of the rules and the original 19 cards from the Discord b
   - John Deacon: **You're My Best Friend** (next attack +300 damage, heals 1000 HP) and
     **I Want to Break Free** (deals 4239 damage).
 
-  The band cards are unchanged. Since 1.12.2 the other 100 cards have higher health and
+  The band cards are unchanged. Since 1.12.2 the normal cards have higher health and
   attack, in clear rarity bands (attack + health): Common 22-24 (attack 4-6, health 16-20),
   Rare 29-30 (7-8, 21-23), Epic 34-35 (9-11, 24-26), Legendary 40-42 (11-13, 28-30). Every
   normal card has at least 16 health, which is more than the highest normal attack (13), so
@@ -96,7 +96,7 @@ This project is a port of the rules and the original 19 cards from the Discord b
   friend online, the friend sees the photo cards in the battle. If two Untouchable cards fight
   each other, nobody takes damage; a battle that reaches the 60-move limit ends as a draw (no
   reward, and it does not count as a loss).
-- **Collection** – all 100 normal cards, owned and locked, with a card detail screen. The
+- **Collection** – all 500 normal cards, owned and locked, with a card detail screen. The
   Untouchable band cards are shown in the collection only when you own them.
 - **Battles** – Attack / Use ability (once per battle) / Pass. First card at 0 HP loses.
   Normal cards have at least 16 health, so a normal battle lasts at least 3 turns (most last
@@ -307,7 +307,7 @@ app/                  The game (shared by all platforms)
   index.html
   styles.css
   js/
-    cards.js          Card catalog (100 normal cards + 4 special band cards), rarity odds, pack rolling
+    cards.js          Card catalog (500 normal cards + 4 special band cards), rarity odds, pack rolling
     game.js           Pure rules: daily rip limit, battle turns, win condition
     ai.js             Computer opponent for Easy / Normal / Hard
     profile.js        Player profile: rip, collection, rewards, record
@@ -446,11 +446,12 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-187 tests with Node's built-in test runner:
+190 tests with Node's built-in test runner:
 
-- `test/cards.test.js` – 100 normal cards plus the 4 special band cards (104 total), unique ids
-  and names, rarity counts (36/30/22/12), higher health on every normal card, fair stat and
-  ability bands (rarity order), the four special cards
+- `test/cards.test.js` – 500 normal cards plus the 4 special band cards and 1 joke card
+  (505 total), all 500 normal cards valid, unique and inside their rarity attack, health and
+  ability ranges, unique art bytes, rarity counts (180/150/110/60), higher health on every
+  normal card, fair stat and ability bands (rarity order), the four special cards
   are 3939/3939 with the Untouchable ability and real 256×256 JPEG photos, every card has a
   small JPEG picture that exists, pictures are in the offline cache, odds, third card never
   Common, pack sorted by rarity.
@@ -459,7 +460,7 @@ npm test
   the real values, the exact named moves (Freddie: Death on Two Legs and Mr. Bad Guy; Brian:
   All Dead, All Dead and Too Much Love Will Kill You; Roger: I'm in Love with My Car and We
   Will Rock You; John: You're My Best Friend and I Want to Break Free) work and can be chosen
-  on every turn, the holographic border class is only on these four cards (other 100 cards
+  on every turn, the holographic border class is only on these four cards (normal cards
   unchanged), no sound, never in packs, Rip all or computer picks, all four cards granted only
   by claiming `Freddie_Mercury` (also through `GET /api/grant`), other names get nothing, online
   pick is refused for other players, the battle shows the photo card, Untouchable takes no
@@ -500,6 +501,10 @@ npm test
 - `test/openall.test.js` – available rip count, Rip all with 0, 1 and several rips, rips
   used up, free rip used first, daily limit and 00:00 UTC reset, collection and coins
   update, new vs duplicate counts, battle extra rips, single rip flow unchanged.
+- `test/upgrade.test.js` – all 500 normal cards upgrade and evolve, the 3-copy evolve rule
+  (3 copies plus coins become 1 evolved card, +4 attack and +4 health, keeps its level), short
+  copies and short coins, the 400 new cards level up and evolve with 3 copies, account save
+  and online battle cards use the real evolved form.
 - `test/updater.test.js` – version parsing and comparison (numbers, not strings), broken
   versions never count as an update, SHA-256 checksum match and mismatch, checksum of a real
   file and of a changed file, version file parsing and unsafe links, current / available /
@@ -521,7 +526,15 @@ The 1.6.0 pictures were made from the 1.4.0 pictures with one fixed style prompt
 painted trading-card art, clean dark ink lines, soft watercolour and gouache shading, warm
 highlights, creature big and centred in a small natural scene, no text, no logos, no frame.
 Each picture is 256x256 JPEG (under 50 KB). A 100-card contact sheet is kept at
-`screenshots/cards-new-100.jpg` to check for text, logos, extra limbs and real characters.
+`screenshots/cards-new-100.jpg`, and a 400-card contact sheet of the new 1.13.3 cards is at
+`screenshots/cards-new-400.jpg`, to check for text, logos, extra limbs and real characters.
+
+Since 1.13.3 the catalog has 500 normal cards. The 400 new cards keep the same look: each
+picture is painted card-style art (ink lines, soft watercolour shading, a small natural
+scene behind the creature). They were generated in 4x4 grids (16 cards per picture) with
+that style prompt and cut into 256x256 JPEG tiles. Each new card's evolved picture keeps
+the same art with a golden frame, warm glow and sparkles. `test/cards.test.js` checks that
+no two normal cards share the same picture bytes.
 
 ## Photo credits – the four Untouchable band cards
 

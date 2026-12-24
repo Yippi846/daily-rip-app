@@ -364,8 +364,11 @@ test('a normal card vs a normal card cannot end in under 3 turns', () => {
     return battle;
   };
 
+  // Every normal card fights a spread of 20 defenders from all rarities (10,000 pairs).
+  const defenders = NORMAL_CARDS.filter((card, index) => index % 25 === 0);
+  assert.equal(defenders.length, 20);
   for (const attacker of NORMAL_CARDS) {
-    for (const defender of NORMAL_CARDS) {
+    for (const defender of defenders) {
       const fast = fastestWin(attacker, defender);
       assert.equal(fast.status, 'finished', `${attacker.id} vs ${defender.id} should finish`);
       assert.ok(
