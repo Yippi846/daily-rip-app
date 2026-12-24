@@ -68,11 +68,11 @@ function cardPower(card) {
 export function pickAiCard(difficulty = 'normal', rng = Math.random) {
   // NORMAL_CARDS has the 100 pack cards only. The Untouchable card is never picked.
   if (difficulty === 'easy') {
-    const pool = NORMAL_CARDS.filter((card) => cardPower(card) <= 10);
+    const pool = NORMAL_CARDS.filter((card) => cardPower(card) <= 24);
     return pick(pool, rng);
   }
   if (difficulty === 'hard') {
-    const pool = NORMAL_CARDS.filter((card) => cardPower(card) >= 16);
+    const pool = NORMAL_CARDS.filter((card) => cardPower(card) >= 34);
     return pick(pool, rng);
   }
   return pick(NORMAL_CARDS, rng);

@@ -25,10 +25,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 // Fair stat bands per rarity: attack + health stays inside the band.
 const POWER_BANDS = {
-  common: [8, 10],
-  rare: [11, 13],
-  epic: [14, 16],
-  legendary: [19, 21],
+  common: [22, 24],
+  rare: [29, 30],
+  epic: [34, 35],
+  legendary: [40, 42],
 };
 
 // Allowed ability values per rarity.
@@ -88,8 +88,35 @@ test('stats stay in a fair band per rarity; the special card is far stronger', (
     assert.equal(special.rarity, SPECIAL_RARITY);
     assert.equal(special.attack, 3939, `${special.id} attack`);
     assert.equal(special.health, 3939, `${special.id} health`);
-    assert.ok(special.attack + special.health > 21, 'stronger than any legendary');
+    assert.ok(special.attack + special.health > POWER_BANDS.legendary[1], 'stronger than any legendary');
   }
+});
+
+test('every normal card has more health than before, so a normal battle needs at least 3 turns', () => {
+  const oldHealth = {
+    common: [4, 8],
+    rare: [7, 9],
+    epic: [9, 11],
+    legendary: [12, 14],
+  };
+  let maxAttack = 0;
+  let minHealth = Infinity;
+  for (const card of NORMAL_CARDS) {
+    const [, oldMax] = oldHealth[card.rarity];
+    assert.ok(card.health > oldMax, `${card.id} health ${card.health} must be higher than the old max ${oldMax}`);
+    maxAttack = Math.max(maxAttack, card.attack);
+    minHealth = Math.min(minHealth, card.health);
+  }
+  assert.ok(minHealth > maxAttack, `lowest health ${minHealth} must be above highest attack ${maxAttack}`);
+  assert.ok(minHealth >= 16, 'lowest health is at least 16');
+  // Higher rarity is clearly stronger on average.
+  const avgPower = (rarity) => {
+    const cards = NORMAL_CARDS.filter((card) => card.rarity === rarity);
+    return cards.reduce((sum, card) => sum + card.attack + card.health, 0) / cards.length;
+  };
+  assert.ok(avgPower('common') < avgPower('rare'));
+  assert.ok(avgPower('rare') < avgPower('epic'));
+  assert.ok(avgPower('epic') < avgPower('legendary'));
 });
 
 test('ability values fit the rarity and the text matches the value', () => {

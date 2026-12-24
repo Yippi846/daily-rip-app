@@ -83,7 +83,12 @@ This project is a port of the rules and the original 19 cards from the Discord b
   - John Deacon: **You're My Best Friend** (next attack +300 damage, heals 1000 HP) and
     **I Want to Break Free** (deals 4239 damage).
 
-  The other 100 cards are unchanged. The band cards never come from a rip, **Rip all**, a
+  The band cards are unchanged. Since 1.12.2 the other 100 cards have higher health and
+  attack, in clear rarity bands (attack + health): Common 22-24 (attack 4-6, health 16-20),
+  Rare 29-30 (7-8, 21-23), Epic 34-35 (9-11, 24-26), Legendary 40-42 (11-13, 28-30). Every
+  normal card has at least 16 health, which is more than the highest normal attack (13), so
+  a normal battle cannot end before move 3. Most normal battles last about 5 moves. The
+  band cards never come from a rip, **Rip all**, a
   reward or a computer pick, and they are not in the normal card list. Only the username
   `Freddie_Mercury` gets them: the online service gives all four to that account once, when the
   name is claimed (or the next time the Online tab opens with that saved name). Other players
@@ -94,6 +99,8 @@ This project is a port of the rules and the original 19 cards from the Discord b
 - **Collection** – all 100 normal cards, owned and locked, with a card detail screen. The
   Untouchable band cards are shown in the collection only when you own them.
 - **Battles** – Attack / Use ability (once per battle) / Pass. First card at 0 HP loses.
+  Normal cards have at least 16 health, so a normal battle lasts at least 3 turns (most last
+  about 5 turns).
   - **Vs Computer** – three difficulties. A win gives 25 coins and 1 extra rip. The result
     screen has **Battle again**, which starts a new battle right away with the same difficulty
     and the same card (no Battle again for online battles). Small buttons go back to the battle
@@ -334,7 +341,8 @@ recreate them from `app/` and `assets/icon-only.png`.
 - One free rip of 3 cards per day. The day changes at **00:00 UTC**.
 - Extra rips are used after the free rip, also on the same day. A new day uses the free
   rip first and keeps extra rips.
-- Battles: one card each at full health. **Attack** deals damage; **Use ability** works once
+- Battles: one card each at full health (normal cards have at least 16 health, so a normal
+  battle lasts at least 3 turns and most last about 5). **Attack** deals damage; **Use ability** works once
   per battle; **Pass** does nothing. Shield blocks damage first and is used up. Boost adds
   to the next attack only. Stun makes the other card skip its next turn and the user moves
   again. Drain deals damage and heals. Heal never goes over max HP. The first card at
@@ -429,10 +437,11 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-163 tests with Node's built-in test runner:
+165 tests with Node's built-in test runner:
 
 - `test/cards.test.js` – 100 normal cards plus the 4 special band cards (104 total), unique ids
-  and names, rarity counts (36/30/22/12), fair stat and ability bands, the four special cards
+  and names, rarity counts (36/30/22/12), higher health on every normal card, fair stat and
+  ability bands (rarity order), the four special cards
   are 3939/3939 with the Untouchable ability and real 256×256 JPEG photos, every card has a
   small JPEG picture that exists, pictures are in the offline cache, odds, third card never
   Common, pack sorted by rarity.
@@ -464,11 +473,12 @@ npm test
   and stale saves, offline pending spends stay spent, and Reset all progress clears the
   counters.
 - `test/game.test.js` – battle rules: turn order, attack, shield, boost, heal cap, stun,
-  drain, pass, ability used once, 0 HP win, no moves after the end, log cap.
+  drain, pass, ability used once, 0 HP win, no moves after the end, log cap, and every normal
+  card vs normal card battle (all 10,000 pairs) lasts at least 3 turns even in the fastest case.
 - `test/profile.test.js` – daily rip on a saved profile, 00:00 UTC reset, extra rips,
   duplicates, new-card flags, saving and loading, repairing broken saves, 25 coins + 1
   extra rip reward, loss resets streak, pass-and-play gives no reward.
-- `test/ai.test.js` – difficulty card pools, smart moves for Hard, legal moves only,
+- `test/ai.test.js` – difficulty card pools (Easy gets Commons, Hard gets Epics and Legendaries), smart moves for Hard, legal moves only,
   Normal is not perfect, Easy can pass.
 - `test/rematch.test.js` – Battle again keeps the same difficulty and card, starts a new
   battle (full HP, new id, CPU card from the right pool), reward 25 coins + 1 extra rip on a

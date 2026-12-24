@@ -111,7 +111,7 @@ test('the four band cards exist with 3939 attack, 3939 health, a real 256x256 ph
   assert.equal(RARITY_INFO.untouchable.label, 'Untouchable');
 
   const sw = readFileSync(path.join(root, 'app', 'sw.js'), 'utf8');
-  assert.ok(sw.includes('daily-rip-web-v13'), 'new offline cache version');
+  assert.ok(sw.includes('daily-rip-web-v14'), 'new offline cache version');
   assert.ok(sw.includes('images/cards/freddie-mercury.jpg'), 'Freddie photo is cached');
 
   for (const member of BAND) {
@@ -423,7 +423,7 @@ function battleWithBand(memberId, foeId, bandFirst = false) {
 test('Untouchable works for each band card: no damage from an attack, a boost, a stun or a drain', () => {
   for (const member of BAND) {
     // Boosted attack does nothing.
-    const hitBattle = battleWithBand(member.id, 'solar-lion'); // attack 8, boost +5
+    const hitBattle = battleWithBand(member.id, 'solar-lion'); // attack 13, boost +5
     assert.equal(applyAction(hitBattle, 'foe', 'ability').ok, true);
     assert.equal(hitBattle.players.foe.boost, 5);
     assert.equal(applyAction(hitBattle, 'band', 'pass').ok, true);
@@ -528,7 +528,7 @@ test('unknown moves and moves on normal cards are refused without changing the b
     const bad = applyAction(battle, 'band', 'move:no-such-move');
     assert.equal(bad.ok, false);
     assert.equal(battle.turn, 'band');
-    assert.equal(battle.players.foe.hp, 14);
+    assert.equal(battle.players.foe.hp, 30);
     assert.equal(battle.turns, 0, 'a refused move does not count');
     // A move from another band card is not on this card.
     const other = BAND.find((entry) => entry.id !== member.id);

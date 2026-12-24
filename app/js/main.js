@@ -2394,6 +2394,7 @@ function renderProfile() {
         <h3>⚔️ Battles</h3>
         <ul>
           <li>Each player fights with one card at full health. You move first.</li>
+          <li>Normal cards have more health now. Most battles last 3 to 9 moves, and no normal battle ends before move 3.</li>
           <li><b>Attack</b> deals your card's attack. <b>Pass</b> skips your move.</li>
           <li><b>Use ability</b> works once per battle: heal, boost, shield, stun or drain.</li>
           <li>Shield blocks damage first. A stunned card skips its next turn.</li>

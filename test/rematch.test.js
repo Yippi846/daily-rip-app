@@ -93,7 +93,7 @@ test('Battle again starts a brand new battle with the same card and difficulty',
 
   assert.equal(cpu.name, 'CPU · Hard');
   const cpuCard = getCard(cpu.card_id);
-  assert.ok(cpuCard.attack + cpuCard.health >= 16, `hard CPU picked a weak card: ${cpu.card_id}`);
+  assert.ok(cpuCard.attack + cpuCard.health >= 34, `hard CPU picked a weak card: ${cpu.card_id}`);
   assert.equal(cpu.hp, cpuCard.health);
 });
 

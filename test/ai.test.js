@@ -29,8 +29,8 @@ test('the three difficulties exist and pick cards from the right pools', () => {
   for (let i = 0; i < 100; i += 1) {
     const easy = pickAiCard('easy', rng);
     const hard = pickAiCard('hard', rng);
-    assert.ok(easy.attack + easy.health <= 10, `easy picked a strong card: ${easy.id}`);
-    assert.ok(hard.attack + hard.health >= 16, `hard picked a weak card: ${hard.id}`);
+    assert.ok(easy.attack + easy.health <= 24, `easy picked a strong card: ${easy.id}`);
+    assert.ok(hard.attack + hard.health >= 34, `hard picked a weak card: ${hard.id}`);
   }
   const seen = new Set();
   const rng2 = seededRng(102);
@@ -39,9 +39,10 @@ test('the three difficulties exist and pick cards from the right pools', () => {
 });
 
 test('hard AI attacks to finish a weak foe instead of using its ability', () => {
-  const battle = battleWith('nibbles-sock-goblin', 'star-whale'); // whale 7 atk vs 6 hp
+  const battle = battleWith('nibbles-sock-goblin', 'star-whale'); // whale 12 atk vs 18 hp
   giveAiTurn(battle);
-  assert.equal(battle.players[PLAYER_ID].hp, 6);
+  assert.equal(battle.players[PLAYER_ID].hp, 18);
+  battle.players[PLAYER_ID].hp = 12; // one whale hit can finish the foe now
   assert.equal(chooseAiAction(battle, AI_ID, 'hard', seededRng(1)), 'attack');
 });
 
@@ -61,8 +62,8 @@ test('hard AI does not waste a stun on a foe that is already stunned', () => {
 });
 
 test('hard AI heals when it is hurt and attacks when healthy', () => {
-  const battle = battleWith('sir-waffles', 'sleepy-snail'); // snail 2 atk, 8 hp, heal 3
-  applyAction(battle, PLAYER_ID, 'attack'); // AI snail 8 -> 4
+  const battle = battleWith('sir-waffles', 'sleepy-snail'); // snail 4 atk, 20 hp, heal 3
+  applyAction(battle, PLAYER_ID, 'attack'); // AI snail 20 -> 13
   assert.equal(battle.turn, AI_ID);
   assert.equal(chooseAiAction(battle, AI_ID, 'hard', seededRng(1)), 'ability');
 
@@ -84,9 +85,9 @@ test('hard AI uses drain as free damage when nothing better is needed', () => {
 });
 
 test('hard AI uses drain to heal when it is hurt', () => {
-  const battle = battleWith('pebble-penguin', 'gremlin-toaster'); // penguin 3 atk, 6 hp
-  applyAction(battle, PLAYER_ID, 'attack'); // toaster 7 -> 4
-  assert.equal(battle.players[AI_ID].hp, 4);
+  const battle = battleWith('pebble-penguin', 'gremlin-toaster'); // penguin 5 atk, 18 hp
+  applyAction(battle, PLAYER_ID, 'attack'); // toaster 21 -> 16
+  assert.equal(battle.players[AI_ID].hp, 16);
   assert.equal(battle.turn, AI_ID);
   assert.equal(chooseAiAction(battle, AI_ID, 'hard', seededRng(1)), 'ability');
 });
@@ -162,8 +163,8 @@ test('catalog check: all 100 normal cards are present and AI pools are filled', 
   assert.equal(CARDS.length, 104);
   const normal = CARDS.filter((card) => card.rarity !== 'untouchable');
   assert.equal(normal.length, 100);
-  assert.ok(normal.filter((card) => card.attack + card.health <= 10).length >= 20, 'easy pool');
-  assert.ok(normal.filter((card) => card.attack + card.health >= 16).length >= 15, 'hard pool');
+  assert.ok(normal.filter((card) => card.attack + card.health <= 24).length >= 20, 'easy pool');
+  assert.ok(normal.filter((card) => card.attack + card.health >= 34).length >= 15, 'hard pool');
   // The four Untouchable band cards are never picked by the computer.
   const specialIds = ['freddie-mercury', 'brian-may', 'roger-taylor', 'john-deacon'];
   for (const difficulty of ['easy', 'normal', 'hard']) {
