@@ -65,12 +65,30 @@ token), so Ani knows what to fix.
    into `wrangler.jsonc` for the deploy.
 4. Applies `scripts/schema.sql` to that database (`wrangler d1 execute --remote`).
    The tables are `CREATE TABLE IF NOT EXISTS`, so running again is safe.
-5. Deploys the Worker (`wrangler deploy`).
-6. Reads the `https://daily-rip.<name>.workers.dev` address from the deploy log,
-   checks the home page, `/api/health`, a card picture and `/version.json`, and
-   writes the address and results into the run summary.
+5. Makes sure the account has a workers.dev subdomain. A new account has none yet.
+   The workflow creates `daily-rip-<first letters of the Account ID>` with the
+   Cloudflare API. If the token is not allowed to do that, the run stops and asks
+   Ani to open **Workers & Pages** once in the Cloudflare dashboard, then run again.
+6. Deploys the Worker (`wrangler deploy`).
+7. Reads the `https://daily-rip.<subdomain>.workers.dev` address from the deploy
+   log, checks the home page, `/api/health`, a card picture and `/version.json`,
+   and writes the address and results into the run summary.
 
 The `Publish release` workflow (`.github/workflows/release.yml`) is not changed.
+
+## How we know it worked
+
+The token itself is a secret, so it cannot be checked from outside. We confirm the
+deploy in three ways:
+
+1. The **Deploy Cloudflare Worker** run in the GitHub **Actions** tab turns green.
+2. The run summary shows the new address and HTTP 200 for the home page, the
+   online service health check and a card picture, plus version 1.14.0.
+3. Opening the address on the phone loads the game, and the online tab works
+   (create account, sign in, saved progress).
+
+The work build from the Cloudflare deploy is empty (no players yet). The old
+accounts and saves arrive with the data move below.
 
 ## What remains after the Cloudflare deploy works
 
