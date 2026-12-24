@@ -160,6 +160,7 @@ let progressSyncBusy = false;
 let progressSyncTimer = null;
 let progressRetryTimer = null;
 let syncState = 'idle';
+let syncOfflineNotified = false;
 
 function syncStatusText() {
   if (syncState === 'saving') return 'Saving progress…';
@@ -234,6 +235,7 @@ async function syncProgress({ quiet = false } = {}) {
     }
     const again = progressDirty || profileRev !== revAtStart;
     progressDirty = false;
+    syncOfflineNotified = false;
     setSyncState('saved');
     if (again) scheduleProgressSync(300);
     return true;
@@ -244,6 +246,10 @@ async function syncProgress({ quiet = false } = {}) {
   }
   // Offline or a server problem. The local save is safe; try again later.
   setSyncState('offline');
+  if (!syncOfflineNotified) {
+    syncOfflineNotified = true;
+    toast('Saved on this device. It will sync when you are online.');
+  }
   progressDirty = true;
   progressRetryTimer = setTimeout(() => {
     progressRetryTimer = null;
@@ -354,6 +360,21 @@ function upgradeErrorText(result) {
     return 'This card cannot be upgraded or evolved.';
   }
   return 'That did not work. Try again.';
+}
+
+// One place for the Upgrade and Evolve buttons, in the card detail overlay.
+function runUpgradeAction(action, cardId) {
+  const result = action === 'upgrade' ? upgradeCard(profile, cardId) : evolveCard(profile, cardId);
+  if (!result.ok) {
+    toast(upgradeErrorText(result));
+    return;
+  }
+  profile = result.profile;
+  saveProfile();
+  if (action === 'upgrade') toast(`⬆️ Upgraded to level ${result.level}!`);
+  else toast(`★ Evolved into ${result.name}!`);
+  render();
+  openCardDetail(cardId);
 }
 
 // ---------------------------------------------------------------------------
@@ -2793,32 +2814,10 @@ function handleViewClick(event) {
     case 'detail':
       openCardDetail(el.dataset.card);
       break;
-    case 'upgrade': {
-      const result = upgradeCard(profile, el.dataset.card);
-      if (!result.ok) {
-        toast(upgradeErrorText(result));
-        break;
-      }
-      profile = result.profile;
-      saveProfile();
-      toast(`⬆️ Upgraded to level ${result.level}!`);
-      render();
-      openCardDetail(el.dataset.card);
+    case 'upgrade':
+    case 'evolve':
+      runUpgradeAction(action, el.dataset.card);
       break;
-    }
-    case 'evolve': {
-      const result = evolveCard(profile, el.dataset.card);
-      if (!result.ok) {
-        toast(upgradeErrorText(result));
-        break;
-      }
-      profile = result.profile;
-      saveProfile();
-      toast(`★ Evolved into ${result.name}!`);
-      render();
-      openCardDetail(el.dataset.card);
-      break;
-    }
     case 'mode':
       battleSetup.mode = el.dataset.mode;
       renderBattleSetup();
@@ -2981,6 +2980,10 @@ async function handleOverlayClick(event) {
       break;
     case 'close':
       hideOverlay();
+      break;
+    case 'upgrade':
+    case 'evolve':
+      runUpgradeAction(action, el.dataset.card);
       break;
     case 'update-install':
       startUpdateInstall();
