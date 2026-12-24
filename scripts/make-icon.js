@@ -18,7 +18,7 @@ const webIcons = path.join(root, 'app', 'icons');
 const force = process.argv.includes('--force');
 const svg = readFileSync(path.join(assets, 'icon.svg'), 'utf8');
 
-const BACKGROUND = '#5b3df5';
+const BACKGROUND = '#000000';
 // The first rect of the SVG is the rounded background. Native icons are full
 // squares (the launcher or the OS adds the corners), so remove the rounding.
 const iconOnly = svg.replace(/<rect width="1024" height="1024"[^>]*\/>/, `<rect width="1024" height="1024" fill="${BACKGROUND}"/>`);
