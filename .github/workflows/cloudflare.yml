@@ -191,4 +191,6 @@ jobs:
             exit 0
           fi
           git commit -m 'Update DEPLOYED.md with the new address [skip ci]'
+          # main may have moved while this run was busy; put our commit on top.
+          git pull --rebase origin main || true
           git push
