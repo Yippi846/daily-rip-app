@@ -26,31 +26,64 @@ credit card and no R2 file storage are needed.
 - The Freebuff Sites production deploy stays as a backup. It will be retried after
   the daily limit resets (about 11:00 Melbourne time on 25 December).
 
-## What Ani must do
+## What Ani must do (phone, with GitHub)
 
-1. **Make a free Cloudflare account** at <https://dash.cloudflare.com/sign-up>
-   (email and password, then click the link in the email). No card is needed.
-2. **Tell me in chat when the account is ready.** I then need the Cloudflare sign-in
-   to use the account from here.
-   - If the sign-in card in the thread offers Cloudflare, use it.
-   - If it does not, make an API token in the Cloudflare dashboard (My Profile → API
-     Tokens → Create Token → "Edit Cloudflare Workers" template, then add Account →
-     D1 → Edit) and save it in Freebuff under Settings → Project settings → Secrets
-     as `CLOUDFLARE_API_TOKEN`. Also save the Account ID (on the dashboard home or
-     Workers page) as `CLOUDFLARE_ACCOUNT_ID`. Do not paste the token in chat.
-3. **Optional:** if Ani has a domain name in Cloudflare, say which one. Otherwise the
-   new address is `https://daily-rip.<account-name>.workers.dev`.
-4. **Keep the Freebuff site** until the move is checked. Do not delete it.
+Ani needs a free Cloudflare account (signed in with Google as
+theebookstore22@gmail.com) and the GitHub repo `Yippi846/daily-rip-app`.
+The deploy runs on GitHub Actions. Nothing is pasted in chat.
 
-## What I do after the account is connected
+1. **Make a Cloudflare API token** on the phone:
+   - Open <https://dash.cloudflare.com> and sign in.
+   - Tap the account/profile icon → **API Tokens** → **Create Token**.
+   - Pick the **Edit Cloudflare Workers** template.
+   - Add one more permission: **Account** → **D1** → **Edit**.
+   - Continue, create the token, and copy it. Keep it private.
+2. **Find the Account ID:** open the Cloudflare dashboard home, or the
+   **Workers & Pages** page. The Account ID is on the right side (a long list of
+   letters and numbers). Copy it.
+3. **Save two GitHub repository secrets** (not Freebuff secrets):
+   - Open <https://github.com/Yippi846/daily-rip-app> and sign in.
+   - Tap **Settings** → **Secrets and variables** → **Actions**.
+   - Tap **New repository secret**. Name: `CLOUDFLARE_API_TOKEN`. Value: the token from step 1. Save.
+   - Tap **New repository secret** again. Name: `CLOUDFLARE_ACCOUNT_ID`. Value: the Account ID from step 2. Save.
+4. **Run the deploy:** open the **Actions** tab, tap **Deploy Cloudflare Worker**,
+   then **Run workflow** (main branch). A push to `main` also starts it.
+5. **Keep the Freebuff site** until the move is checked. Do not delete it.
 
-1. Create the D1 database `daily-rip-online` and save its id in `wrangler.jsonc`.
-2. Deploy the Worker and set the `EXPORT_TOKEN` secret.
-3. Retry the Freebuff Sites production deploy (this adds `/api/export` to the live
-   site), download the live player data, load it into the new D1 database, and compare
-   row counts.
-4. Check on the new address: the game opens, sign-in, saved progress, rips, upgrades,
+If a secret is missing or wrong, the run stops and writes a plain note at the top of
+that run's summary page (which secret is missing, or that Cloudflare refused the
+token), so Ani knows what to fix.
+
+## What the workflow does (`.github/workflows/cloudflare.yml`)
+
+1. Fails with a clear message when `CLOUDFLARE_API_TOKEN` or
+   `CLOUDFLARE_ACCOUNT_ID` is not set.
+2. Checks the token with `wrangler whoami`. A bad token stops the run with a
+   plain note.
+3. Runs `scripts/cf-create-db.mjs`: finds the D1 database `daily-rip-online` with
+   `wrangler d1 list`, or creates it with `wrangler d1 create`, then writes its id
+   into `wrangler.jsonc` for the deploy.
+4. Applies `scripts/schema.sql` to that database (`wrangler d1 execute --remote`).
+   The tables are `CREATE TABLE IF NOT EXISTS`, so running again is safe.
+5. Deploys the Worker (`wrangler deploy`).
+6. Reads the `https://daily-rip.<name>.workers.dev` address from the deploy log,
+   checks the home page, `/api/health`, a card picture and `/version.json`, and
+   writes the address and results into the run summary.
+
+The `Publish release` workflow (`.github/workflows/release.yml`) is not changed.
+
+## What remains after the Cloudflare deploy works
+
+1. Retry the Freebuff Sites production deploy after the daily limit resets (about
+   11:00 Melbourne time on 25 December). This adds `/api/export` and version 1.14.0
+   to the live site.
+2. Set `EXPORT_TOKEN` on the Freebuff site, download the live player data with
+   `scripts/d1-export.mjs`, and load it into the new Cloudflare D1 database with
+   `scripts/d1-import.mjs --run`. Compare row counts.
+3. Check on the new address: sign-in, saved progress, rips, upgrades, 3-copy
    evolve, friends, lobbies, two-player room and battle, and the Sushi/Freddie cards.
+4. Update `ONLINE_SERVER` in `app/js/online.js` to the new address and publish a new
+   release so Windows and Android use it. Keep the Freebuff site as backup.
 5. Report the new address and what was checked.
 
 ## Limits and costs
