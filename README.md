@@ -96,6 +96,21 @@ This project is a port of the rules and the original 19 cards from the Discord b
   friend online, the friend sees the photo cards in the battle. If two Untouchable cards fight
   each other, nobody takes damage; a battle that reaches the 60-move limit ends as a draw (no
   reward, and it does not count as a loss).
+- **Upgrades and evolution (3 stages)** – every normal card can be levelled up to Lv 5 with
+  coins (Lv 1→2 costs 15/20/30/40 coins by rarity Common/Rare/Epic/Legendary, ×10 to level 5;
+  each level adds +1 attack and +1 health). Since 1.14.0 every normal card also has a
+  **3-stage evolution chain**: stage 1 is the base card, stage 2 and stage 3 are evolved forms.
+  Each step needs **3 copies plus coins**: stage 1→2 costs **80 / 120 / 200 / 300 coins** and
+  stage 2→3 costs **160 / 240 / 400 / 600 coins** (Common/Rare/Epic/Legendary). 3 copies
+  become 1 evolved card; the card keeps its level, ability and moves. Each stage adds **+4
+  attack and +4 health**, so stage 2 is +4/+4 over the base card and stage 3 is +8/+8. Every
+  evolved stage has a **fresh creature name** (not the base name with a suffix) and its own
+  picture: 500 stage 2 pictures in `app/images/evolved/` and 500 stage 3 pictures in
+  `app/images/evolved3/` (1,000 evolved pictures in total). Evolved cards show **★ Evolved**
+  and their stage number (Stage 2 or Stage 3) in the collection, card detail and battles.
+  Stage 3 is the final stage. Old saves with evolved cards load as stage 2. The Untouchable
+  band cards and the Sushi card cannot be upgraded or evolved. Stage 3 battles still last
+  3 to 9 turns.
 - **Collection** – all 500 normal cards, owned and locked, with a card detail screen. The
   Untouchable band cards are shown in the collection only when you own them.
 - **Battles** – Attack / Use ability (once per battle) / Pass. First card at 0 HP loses.
@@ -308,6 +323,7 @@ app/                  The game (shared by all platforms)
   styles.css
   js/
     cards.js          Card catalog (500 normal cards + 4 special band cards), rarity odds, pack rolling
+    upgrade.js        Levels, 3-stage evolution rules, costs, stage stats and 1,000 evolved names
     game.js           Pure rules: daily rip limit, battle turns, win condition
     ai.js             Computer opponent for Easy / Normal / Hard
     profile.js        Player profile: rip, collection, rewards, record
@@ -317,7 +333,9 @@ app/                  The game (shared by all platforms)
     updater.js        Version compare, version file parsing, checksum check
     version.js        App version and public update links
   images/cards/       One 256x256 JPEG picture per card (<id>.jpg)
-  sw.js               Offline cache for the web app (caches all pictures)
+  images/evolved/     Stage 2 pictures for the 500 normal cards (<id>.jpg)
+  images/evolved3/    Stage 3 pictures for the 500 normal cards (<id>.jpg)
+  sw.js               Offline cache for the web app (caches all base and evolved pictures)
   manifest.webmanifest  Web app manifest (name, icons, full-screen mode)
   version.json        App version (checked against version.js by a test)
 electron/             Windows desktop shell (main, preload, updater)
@@ -446,7 +464,7 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-190 tests with Node's built-in test runner:
+195 tests with Node's built-in test runner:
 
 - `test/cards.test.js` – 500 normal cards plus the 4 special band cards and 1 joke card
   (505 total), all 500 normal cards valid, unique and inside their rarity attack, health and
@@ -501,10 +519,16 @@ npm test
 - `test/openall.test.js` – available rip count, Rip all with 0, 1 and several rips, rips
   used up, free rip used first, daily limit and 00:00 UTC reset, collection and coins
   update, new vs duplicate counts, battle extra rips, single rip flow unchanged.
-- `test/upgrade.test.js` – all 500 normal cards upgrade and evolve, the 3-copy evolve rule
-  (3 copies plus coins become 1 evolved card, +4 attack and +4 health, keeps its level), short
-  copies and short coins, the 400 new cards level up and evolve with 3 copies, account save
-  and online battle cards use the real evolved form.
+- `test/upgrade.test.js` – all 500 normal cards have 3 stages with 1,000 unique, fresh
+  evolved names (no base name with a suffix) and 1,000 unique pictures (stage 2 and stage 3
+  differ from the base art and from each other), band cards and the Sushi card cannot evolve,
+  stage numbers in saves are cleaned and old `true` saves load as stage 2, costs (stage 1→2
+  80/120/200/300, stage 2→3 160/240/400/600), gains (+4/+4 per stage, +1/+1 per level), the
+  3-copy rule at both steps (3 copies become 1 card, level kept), short copies and short coins
+  at both steps, max stage and max level, stage 3 stats stay in rarity order and stage 3
+  battles last 3 to 9 turns, upgrade/evolve spend, merge across devices and stages, account
+  save and online battle cards use the real stage 2 or stage 3 form, and the 400 newer cards
+  evolve through both stages.
 - `test/updater.test.js` – version parsing and comparison (numbers, not strings), broken
   versions never count as an update, SHA-256 checksum match and mismatch, checksum of a real
   file and of a changed file, version file parsing and unsafe links, current / available /
@@ -534,7 +558,11 @@ picture is painted card-style art (ink lines, soft watercolour shading, a small 
 scene behind the creature). They were generated in 4x4 grids (16 cards per picture) with
 that style prompt and cut into 256x256 JPEG tiles. Each new card's evolved picture keeps
 the same art with a golden frame, warm glow and sparkles. `test/cards.test.js` checks that
-no two normal cards share the same picture bytes.
+no two normal cards share the same picture bytes. Since 1.14.0 each normal card also has a
+stage 2 picture (`app/images/evolved/<id>.jpg`) and a stage 3 picture
+(`app/images/evolved3/<id>.jpg`, same card art with a stronger glow, a golden crown frame,
+corner gems and sparkles): 256×256 JPEG, under 50 KB. `test/upgrade.test.js` checks that all
+1,000 evolved pictures exist and are unique.
 
 ## Photo credits – the four Untouchable band cards
 

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { memoryStorage, STORAGE_KEY } from '../app/js/storage.js';
 import { AUTH_STORAGE_KEY } from '../app/js/auth.js';
 import { defaultProfile, normalizeProfile } from '../app/js/profile.js';
+import { evolvedName } from '../app/js/upgrade.js';
 
 // A small fake DOM so the real main.js click handlers can be tested without a
 // browser. It gives each element the few methods main.js uses.
@@ -103,6 +104,7 @@ test('the Upgrade button in the card detail overlay upgrades the card and takes 
   assert.ok(detail.includes('data-action="upgrade"'), 'upgrade button is shown');
   assert.ok(detail.includes('data-card="nibbles-sock-goblin"'));
   assert.ok(detail.includes('Upgrade to Lv 2 · 15'));
+  assert.ok(detail.includes('Stage 1 of 3'), 'stage number is shown');
 
   // Tap the Upgrade button. The card detail lives in the overlay, so the
   // overlay click handler must handle the action.
@@ -132,51 +134,113 @@ test('the Upgrade button in the card detail overlay upgrades the card and takes 
   assert.equal(elements.get('toast').textContent, 'Not enough coins. Need 50 more.');
 });
 
-test('the Evolve button in the card detail overlay evolves with 3 copies at level 1 and takes the copies and coins', async (t) => {
+test('the Evolve button evolves stage 1 to stage 2 with 3 copies and coins, then shows the stage 3 path', async (t) => {
+  const card = 'nibbles-sock-goblin';
+  const stage2Name = evolvedName(card, 2);
+  const stage3Name = evolvedName(card, 3);
   const profile = normalizeProfile({
     ...defaultProfile(),
     name: 'Tester',
     coins: 200,
     coinsEarned: 200,
-    collection: { 'nibbles-sock-goblin': 3 },
+    collection: { [card]: 3 },
   });
   const { elements, store, app, restore } = await bootApp('evolve', profile);
   t.after(restore);
 
-  elements.get('view').dispatch('click', clickEvent('detail', 'nibbles-sock-goblin'));
+  elements.get('view').dispatch('click', clickEvent('detail', card));
   const detail = elements.get('overlay').innerHTML;
   assert.ok(detail.includes('data-action="evolve"'), 'evolve button is shown');
   assert.ok(detail.includes('3 copies needed (you have 3)'), 'the copy rule is shown');
   assert.ok(detail.includes('copies ready'), 'the detail says the copies are ready');
   assert.ok(detail.includes('×3'), 'the collection stack is shown');
+  assert.ok(detail.includes(`Evolve into <b>${stage2Name}</b> (Stage 2)`), 'stage 2 name is shown');
+  assert.ok(detail.includes('Evolve to Stage 2 · 80 🪙'), 'stage 2 button shows the cost');
+  assert.ok(detail.includes('Stage 1 of 3'), 'stage 1 is shown');
 
-  elements.get('overlay').dispatch('click', clickEvent('evolve', 'nibbles-sock-goblin'));
+  elements.get('overlay').dispatch('click', clickEvent('evolve', card));
 
   const after = app.getProfile();
-  assert.equal(after.coins, 120, 'coins drop by the evolve cost');
+  assert.equal(after.coins, 120, 'coins drop by the stage 2 cost');
   assert.equal(after.coinsSpent, 80);
-  assert.equal(after.collection['nibbles-sock-goblin'], 1, '3 copies become 1 evolved card');
-  assert.equal(after.evolved['nibbles-sock-goblin'], true);
-  assert.equal(after.levels['nibbles-sock-goblin'] ?? 1, 1, 'the card keeps its level');
-  assert.equal(elements.get('toast').textContent, '★ Evolved into Nibbles, Sock Overlord!');
-  assert.ok(elements.get('overlay').innerHTML.includes('★ Evolved'));
-  assert.ok(elements.get('overlay').innerHTML.includes('Nibbles, Sock Overlord'));
-  assert.ok(elements.get('overlay').innerHTML.includes('images/evolved/nibbles-sock-goblin.jpg'));
+  assert.equal(after.collection[card], 1, '3 copies become 1 stage 2 card');
+  assert.equal(after.evolved[card], 2, 'stage 2 is saved');
+  assert.equal(after.levels[card] ?? 1, 1, 'the card keeps its level');
+  assert.equal(elements.get('toast').textContent, `★ Evolved into ${stage2Name} (Stage 2)!`);
+  const evolvedDetail = elements.get('overlay').innerHTML;
+  assert.ok(evolvedDetail.includes('★ Evolved · Stage 2'), 'the stage 2 marker is shown');
+  assert.ok(evolvedDetail.includes(stage2Name), 'the stage 2 name is shown');
+  assert.ok(evolvedDetail.includes('images/evolved/nibbles-sock-goblin.jpg'));
+  assert.ok(evolvedDetail.includes('Stage 2 of 3'), 'the stage number is shown');
+  assert.ok(evolvedDetail.includes(`Evolve into <b>${stage3Name}</b> (Stage 3)`), 'stage 3 name is shown');
+  assert.ok(evolvedDetail.includes('Evolve to Stage 3 · 160 🪙'), 'stage 3 cost is shown');
 
   // The local save is written straight away (offline safe).
   const saved = JSON.parse(store.getItem(STORAGE_KEY));
   assert.equal(saved.coins, 120);
-  assert.equal(saved.collection['nibbles-sock-goblin'], 1);
-  assert.equal(saved.evolved['nibbles-sock-goblin'], true);
+  assert.equal(saved.collection[card], 1);
+  assert.equal(saved.evolved[card], 2);
 
-  // Tapping Evolve again does nothing and gives feedback.
-  elements.get('overlay').dispatch('click', clickEvent('evolve', 'nibbles-sock-goblin'));
+  // Tapping Evolve with only 1 copy at stage 2 asks for 2 more copies and takes nothing.
+  elements.get('overlay').dispatch('click', clickEvent('evolve', card));
   assert.equal(app.getProfile().coins, 120);
-  assert.equal(app.getProfile().collection['nibbles-sock-goblin'], 1);
-  assert.equal(elements.get('toast').textContent, 'This card is already evolved.');
+  assert.equal(app.getProfile().collection[card], 1);
+  assert.equal(app.getProfile().evolved[card], 2);
+  assert.equal(
+    elements.get('toast').textContent,
+    'Need 2 more copies of this card to evolve. You have 1 of 3.',
+  );
 });
 
-test('the Evolve button shows a clear message when copies are short and takes nothing', async (t) => {
+test('the Evolve button takes a card to stage 3 with 3 copies and more coins, then stops at the final stage', async (t) => {
+  const card = 'nibbles-sock-goblin';
+  const stage2Name = evolvedName(card, 2);
+  const stage3Name = evolvedName(card, 3);
+  const profile = normalizeProfile({
+    ...defaultProfile(),
+    name: 'Tester',
+    coins: 500,
+    coinsEarned: 500,
+    collection: { [card]: 6 },
+  });
+  const { elements, store, app, restore } = await bootApp('evolve-stage3', profile);
+  t.after(restore);
+
+  elements.get('view').dispatch('click', clickEvent('detail', card));
+  elements.get('overlay').dispatch('click', clickEvent('evolve', card));
+  assert.equal(app.getProfile().evolved[card], 2);
+  assert.equal(app.getProfile().coins, 420);
+  assert.equal(app.getProfile().collection[card], 4);
+  assert.ok(elements.get('overlay').innerHTML.includes(stage2Name));
+
+  // Second tap: stage 2 -> stage 3 (160 coins).
+  elements.get('overlay').dispatch('click', clickEvent('evolve', card));
+  const p3 = app.getProfile();
+  assert.equal(p3.evolved[card], 3, 'stage 3 is saved');
+  assert.equal(p3.coins, 260, 'stage 3 cost is taken');
+  assert.equal(p3.coinsSpent, 240);
+  assert.equal(p3.collection[card], 2);
+  assert.equal(elements.get('toast').textContent, `★ Evolved into ${stage3Name} (Stage 3)!`);
+  const stage3Detail = elements.get('overlay').innerHTML;
+  assert.ok(stage3Detail.includes('★ Evolved · Stage 3'), 'the stage 3 marker is shown');
+  assert.ok(stage3Detail.includes(stage3Name), 'the stage 3 name is shown');
+  assert.ok(stage3Detail.includes('images/evolved3/nibbles-sock-goblin.jpg'));
+  assert.ok(stage3Detail.includes('Stage 3 of 3'), 'stage 3 of 3 is shown');
+  assert.ok(stage3Detail.includes('final stage'), 'the final stage is explained');
+  assert.ok(!stage3Detail.includes('data-action="evolve"'), 'no evolve button at stage 3');
+
+  const saved = JSON.parse(store.getItem(STORAGE_KEY));
+  assert.equal(saved.evolved[card], 3);
+  assert.equal(saved.coins, 260);
+
+  // Tapping Evolve again does nothing and gives feedback.
+  elements.get('overlay').dispatch('click', clickEvent('evolve', card));
+  assert.equal(app.getProfile().coins, 260);
+  assert.equal(app.getProfile().collection[card], 2);
+  assert.equal(elements.get('toast').textContent, 'This card is already at its final stage (Stage 3).');
+});
+
+test('the Evolve button shows a clear message when copies are short at stage 1 and takes nothing', async (t) => {
   const profile = normalizeProfile({
     ...defaultProfile(),
     name: 'Tester',
@@ -203,7 +267,7 @@ test('the Evolve button shows a clear message when copies are short and takes no
   );
 });
 
-test('the Evolve button shows a clear message when coins are short and takes no copies', async (t) => {
+test('the Evolve button shows a clear message when coins are short at stage 1 and takes no copies', async (t) => {
   const profile = normalizeProfile({
     ...defaultProfile(),
     name: 'Tester',
@@ -225,4 +289,57 @@ test('the Evolve button shows a clear message when coins are short and takes no 
   assert.equal(app.getProfile().collection['nibbles-sock-goblin'], 3, 'copies stay when coins are short');
   assert.equal(app.getProfile().evolved['nibbles-sock-goblin'], undefined);
   assert.equal(elements.get('toast').textContent, 'Not enough coins. Need 75 more.');
+});
+
+test('the Evolve button shows clear messages for short copies and short coins at stage 2 to 3', async (t) => {
+  const card = 'nibbles-sock-goblin';
+  const shortCopies = normalizeProfile({
+    ...defaultProfile(),
+    name: 'Tester',
+    coins: 580,
+    coinsEarned: 580,
+    collection: { [card]: 2 },
+    evolved: { [card]: 2 },
+  });
+  assert.equal(shortCopies.coins, 500, 'the stage 2 evolve cost counts as spent');
+  const first = await bootApp('evolve-stage2-copies', shortCopies);
+  t.after(first.restore);
+  first.elements.get('view').dispatch('click', clickEvent('detail', card));
+  const detail = first.elements.get('overlay').innerHTML;
+  assert.ok(detail.includes('Stage 2 of 3'));
+  assert.ok(detail.includes('3 copies needed (you have 2)'));
+  assert.ok(detail.includes('need 1 more copy to evolve'));
+  assert.ok(detail.includes('Evolve to Stage 3 · 160 🪙 (need 1 more copy)'));
+  first.elements.get('overlay').dispatch('click', clickEvent('evolve', card));
+  assert.equal(first.app.getProfile().coins, 500);
+  assert.equal(first.app.getProfile().collection[card], 2);
+  assert.equal(first.app.getProfile().evolved[card], 2);
+  assert.equal(
+    first.elements.get('toast').textContent,
+    'Need 1 more copy of this card to evolve. You have 2 of 3.',
+  );
+  first.restore();
+
+  const shortCoins = normalizeProfile({
+    ...defaultProfile(),
+    name: 'Tester',
+    coins: 180,
+    coinsEarned: 180,
+    collection: { [card]: 3 },
+    evolved: { [card]: 2 },
+  });
+  assert.equal(shortCoins.coins, 100, 'the stage 2 evolve cost counts as spent');
+  const second = await bootApp('evolve-stage2-coins', shortCoins);
+  t.after(second.restore);
+  second.elements.get('view').dispatch('click', clickEvent('detail', card));
+  const detail2 = second.elements.get('overlay').innerHTML;
+  assert.ok(detail2.includes('3 copies needed (you have 3)'));
+  assert.ok(detail2.includes('(not enough coins)'));
+  assert.ok(detail2.includes('Need 60 more coins to evolve.'));
+  second.elements.get('overlay').dispatch('click', clickEvent('evolve', card));
+  assert.equal(second.app.getProfile().coins, 100);
+  assert.equal(second.app.getProfile().collection[card], 3);
+  assert.equal(second.app.getProfile().evolved[card], 2);
+  assert.equal(second.elements.get('toast').textContent, 'Not enough coins. Need 60 more.');
+  second.restore();
 });

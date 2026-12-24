@@ -36,9 +36,11 @@ import {
   MAX_LEVEL,
   UPGRADE_COST,
   EVOLVE_COST,
+  EVOLVE_STAGE3_COST,
   EVOLVE_COPIES,
-  EVOLVE_BONUS,
-  EVOLVED_NAMES,
+  EVOLVE_STAGE_GAIN,
+  EVOLVE_STAGES,
+  MAX_STAGE,
   cardProgress,
   effectiveCard,
   evolveCard,
@@ -341,9 +343,12 @@ const isLoserCard = (card) => Boolean(card) && card.rarity === SUSHI_RARITY;
 const shownAttack = (card) => (isLoserCard(card) ? 9999 : card.attack);
 const shownHealth = (card) => (isLoserCard(card) ? 9999 : card.health);
 const shownName = (card) => (isLoserCard(card) ? 'Sushi the Loser 🤡 LOSER LOSER' : card.name);
-const formLabel = (level = 1, evolved = false) =>
-  `Lv ${Number(level) || 1}${evolved ? ' ★ Evolved' : ''}`;
-const hasForm = (card) => Boolean(card) && ((Number(card.level) || 1) > 1 || card.evolved === true);
+const formLabel = (level = 1, stage = 1) => {
+  const s = Number(stage) || 1;
+  return `Lv ${Number(level) || 1}${s > 1 ? ` ★ Evolved · Stage ${s}` : ''}`;
+};
+const hasForm = (card) =>
+  Boolean(card) && ((Number(card.level) || 1) > 1 || Number(card.stage) > 1 || card.evolved === true);
 function displayCard(cardId) {
   const base = getCard(cardId);
   if (!base) return undefined;
@@ -360,7 +365,9 @@ function upgradeErrorText(result) {
     return `Need ${need} more ${need === 1 ? 'copy' : 'copies'} of this card to evolve. You have ${result.copies || 0} of ${EVOLVE_COPIES}.`;
   }
   if (result.error === 'max_level') return `This card is already at level ${MAX_LEVEL}.`;
-  if (result.error === 'already_evolved') return 'This card is already evolved.';
+  if (result.error === 'max_stage' || result.error === 'already_evolved') {
+    return `This card is already at its final stage (Stage ${MAX_STAGE}).`;
+  }
   if (result.error === 'cannot_upgrade' || result.error === 'cannot_evolve') {
     return 'This card cannot be upgraded or evolved.';
   }
@@ -377,7 +384,7 @@ function runUpgradeAction(action, cardId) {
   profile = result.profile;
   saveProfile();
   if (action === 'upgrade') toast(`⬆️ Upgraded to level ${result.level}!`);
-  else toast(`★ Evolved into ${result.name}!`);
+  else toast(`★ Evolved into ${result.name} (Stage ${result.stage})!`);
   render();
   openCardDetail(cardId);
 }
@@ -389,7 +396,7 @@ function runUpgradeAction(action, cardId) {
 function cardFaceHtml(card, { isNew = false } = {}) {
   const ability = card.ability;
   const loser = isLoserCard(card);
-  const marker = hasForm(card) ? `<span class="badge lvl cf-lvl">${formLabel(card.level, card.evolved)}</span>` : '';
+  const marker = hasForm(card) ? `<span class="badge lvl cf-lvl">${formLabel(card.level, card.stage)}</span>` : '';
   const loserTag = loser ? '<span class="badge new cf-new">🤡 LOSER</span>' : '';
   return `
     <div class="card-face r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${loser ? 'loser-card' : ''}">
@@ -410,7 +417,7 @@ function pickCardHtml(card, attrs = '') {
           <button type="button" class="pick-card r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${loser ? 'loser-card' : ''} ${attrs.includes('selected') ? 'selected' : ''}" ${attrs}>
             <img class="pc-art" src="${esc(card.image)}" alt="" loading="lazy" decoding="async">
             <span class="pc-name">${esc(loser ? shownName(card) : card.name)}</span>
-            ${hasForm(card) ? `<span class="pc-level">${formLabel(card.level, card.evolved)}</span>` : ''}
+            ${hasForm(card) ? `<span class="pc-level">${formLabel(card.level, card.stage)}</span>` : ''}
             <span class="pc-stats ${bigNum(shownAttack(card), shownHealth(card)) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">⚔️ ${shownAttack(card)} · ❤️ ${shownHealth(card)}</span>
           </button>`;
 }
@@ -917,7 +924,7 @@ function renderCollection() {
   for (const { card } of owned) counts[card.rarity] += 1;
   const hasSpecial = counts.untouchable > 0;
   const hasJoke = counts.joke > 0;
-  const evolvedCount = owned.filter(({ card }) => profile.evolved[card.id] === true).length;
+  const evolvedCount = owned.filter(({ card }) => Number(profile.evolved[card.id]) > 1).length;
 
   const filtered = rows
     .filter(({ card }) => collectionFilter === 'all' || card.rarity === collectionFilter)
@@ -966,7 +973,7 @@ function renderCollection() {
             data-action="detail" data-card="${card.id}">
             <span class="ct-art"><img src="${esc(disp.image)}" alt="" loading="lazy" decoding="async"></span>
             <span class="ct-name">${esc(loser ? shownName(disp) : disp.name)}</span>
-            ${hasForm(disp) ? `<span class="ct-level">${formLabel(disp.level, disp.evolved)}</span>` : ''}
+            ${hasForm(disp) ? `<span class="ct-level">${formLabel(disp.level, disp.stage)}</span>` : ''}
             <span class="ct-meta ${bigNum(shownAttack(disp), shownHealth(disp)) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}"><span>⚔️ ${shownAttack(disp)}</span><span>❤️ ${shownHealth(disp)}</span></span>
             <span class="ct-qty">${isOwned ? `×${quantity}` : 'Locked'}</span>
           </button>`;
@@ -988,11 +995,13 @@ function openCardDetail(cardId) {
   let upgradeHtml = '';
   if (owned && info && info.upgradable) {
     const canUpgradeNow = info.level < MAX_LEVEL && profile.coins >= info.upgradeCost;
+    const nextStage = info.nextStage;
     const copiesOk = info.copies >= EVOLVE_COPIES;
-    const coinsOk = profile.coins >= info.evolveCost;
-    const canEvolveNow = !info.evolved && copiesOk && coinsOk;
+    const coinsOk = nextStage ? profile.coins >= info.evolveCost : false;
+    const canEvolveNow = Boolean(nextStage) && copiesOk && coinsOk;
     const missingCopies = Math.max(0, EVOLVE_COPIES - info.copies);
-    const missingCoins = Math.max(0, info.evolveCost - profile.coins);
+    const missingCoins = nextStage ? Math.max(0, info.evolveCost - profile.coins) : 0;
+    const stageBonus = (info.stage - 1) * EVOLVE_STAGE_GAIN;
     const evolveShort = [
       missingCopies > 0 ? `need ${missingCopies} more ${missingCopies === 1 ? 'copy' : 'copies'}` : '',
       missingCoins > 0 ? 'not enough coins' : '',
@@ -1001,19 +1010,19 @@ function openCardDetail(cardId) {
       .join(' · ');
     upgradeHtml = `
           <div class="detail-ability upgrade-box" style="margin-bottom:10px">
-            <h3>⬆️ ${formLabel(info.level, info.evolved)} <span class="muted" style="font-weight:600;font-size:12px">· max level ${MAX_LEVEL}</span></h3>
-            ${info.evolved ? `<p>Evolved form: <b>${esc(info.name)}</b>. +${EVOLVE_BONUS} attack and +${EVOLVE_BONUS} health over its level.</p>` : ''}
+            <h3>⬆️ ${formLabel(info.level, info.stage)} <span class="muted" style="font-weight:600;font-size:12px">· Stage ${info.stage} of ${EVOLVE_STAGES} · max level ${MAX_LEVEL}</span></h3>
+            ${info.evolved ? `<p>Evolved form: <b>${esc(info.name)}</b> (Stage ${info.stage}). +${stageBonus} attack and +${stageBonus} health over its level.</p>` : ''}
             ${info.level < MAX_LEVEL ? `<p>Next level: ⚔️ +1 attack and ❤️ +1 health.</p>
               <button type="button" class="btn ${canUpgradeNow ? 'primary' : ''} big" data-action="upgrade" data-card="${card.id}">
                 Upgrade to Lv ${info.level + 1} · ${info.upgradeCost} 🪙 ${canUpgradeNow ? '' : '(not enough coins)'}
               </button>` : ''}
-            ${!info.evolved ? `<p style="margin-top:8px">Evolve into <b>${esc(EVOLVED_NAMES[card.id])}</b>: takes ${EVOLVE_COPIES} copies and turns them into 1 evolved card. New name, new art, +${EVOLVE_BONUS} attack and +${EVOLVE_BONUS} health. Keeps its moves and its level.</p>
+            ${nextStage ? `<p style="margin-top:8px">Evolve into <b>${esc(info.evolveName)}</b> (Stage ${nextStage}): takes ${EVOLVE_COPIES} copies and turns them into 1 Stage ${nextStage} card. New name, new art, +${EVOLVE_STAGE_GAIN} attack and +${EVOLVE_STAGE_GAIN} health. Keeps its moves and its level.</p>
               <p class="evolve-copies"><b>${EVOLVE_COPIES} copies needed (you have ${info.copies})</b>${
                 missingCopies > 0 ? ` — need ${missingCopies} more ${missingCopies === 1 ? 'copy' : 'copies'} to evolve.` : ' — copies ready.'
               }${missingCopies === 0 && missingCoins > 0 ? ` Need ${missingCoins} more coins to evolve.` : ''}</p>
               <button type="button" class="btn ${canEvolveNow ? 'primary' : ''} big" data-action="evolve" data-card="${card.id}">
-                ★ Evolve · ${info.evolveCost} 🪙 ${evolveShort ? `(${evolveShort})` : ''}
-              </button>` : ''}
+                ★ Evolve to Stage ${nextStage} · ${info.evolveCost} 🪙 ${evolveShort ? `(${evolveShort})` : ''}
+              </button>` : `<p class="evolve-copies"><b>Stage ${MAX_STAGE} of ${MAX_STAGE} · final stage</b> — this card is fully evolved.</p>`}
           </div>`;
   }
   overlay.className = 'overlay';
@@ -1026,6 +1035,7 @@ function openCardDetail(cardId) {
             <div class="stat-box"><div class="sb-label">Attack</div><div class="sb-value ${bigNum(attackText) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">⚔️ ${attackText}</div></div>
             <div class="stat-box"><div class="sb-label">Health</div><div class="sb-value ${bigNum(healthText) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">❤️ ${healthText}</div></div>
             <div class="stat-box"><div class="sb-label">Rarity</div><div class="sb-value rarity-text r-${card.rarity}" style="font-size:17px">${rarityLabel(card.rarity)}</div></div>
+            <div class="stat-box"><div class="sb-label">Stage</div><div class="sb-value">${info && info.upgradable ? `${info.stage} / ${EVOLVE_STAGES}` : '—'}</div></div>
             <div class="stat-box"><div class="sb-label">You own</div><div class="sb-value">${qty > 0 ? `×${qty}` : '—'}</div></div>
           </div>
           <div class="detail-ability" style="margin-bottom:10px">
@@ -1212,7 +1222,7 @@ function fighterHtml(side, { isFoe, isTurn, isWinner }) {
   const hpClass = pct <= 25 ? 'low' : pct <= 50 ? 'mid' : '';
   const badges = [];
   if (loser) badges.push('<span class="badge joke">🤡 LOSER</span>');
-  if (hasForm(card)) badges.push(`<span class="badge lvl">${formLabel(card.level, card.evolved)}</span>`);
+  if (hasForm(card)) badges.push(`<span class="badge lvl">${formLabel(card.level, card.stage)}</span>`);
   if (side.shield > 0) badges.push(`<span class="badge shield">🛡️ Shield ${side.shield}</span>`);
   if (side.boost > 0) badges.push(`<span class="badge boost">💥 Boost +${side.boost}</span>`);
   if (side.skip) badges.push(`<span class="badge stun">😵 Stunned</span>`);
@@ -2071,7 +2081,7 @@ function onlinePickingHtml() {
           <div class="pick-card selected r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${loser ? 'loser-card' : ''}">
             <img class="pc-art" src="${esc(card.image)}" alt="" decoding="async">
             <span class="pc-name">${esc(loser ? shownName(card) : card.name)}</span>
-            ${hasForm(card) ? `<span class="pc-level">${formLabel(card.level, card.evolved)}</span>` : ''}
+            ${hasForm(card) ? `<span class="pc-level">${formLabel(card.level, card.stage)}</span>` : ''}
             <span class="pc-stats ${bigNum(shownAttack(card), shownHealth(card)) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">⚔️ ${shownAttack(card)} · ❤️ ${shownHealth(card)}</span>
           </div>
         </div>
@@ -2764,10 +2774,10 @@ function renderProfile() {
         <li>Use coins to level up any normal card from <b>level 1 to level ${MAX_LEVEL}</b>. Each level adds <b>+1 attack</b> and <b>+1 health</b>.</li>
         <li>The card keeps its level, its new stats and its new name in your collection and in battle. Online friend battles show your real level.</li>
         <li>Upgrade cost: base cost × the card's current level. Base cost: Common ${UPGRADE_COST.common}, Rare ${UPGRADE_COST.rare}, Epic ${UPGRADE_COST.epic}, Legendary ${UPGRADE_COST.legendary} coins. Total to level ${MAX_LEVEL}: Common ${UPGRADE_COST.common * 10}, Rare ${UPGRADE_COST.rare * 10}, Epic ${UPGRADE_COST.epic * 10}, Legendary ${UPGRADE_COST.legendary * 10} coins.</li>
-        <li>To evolve a card you need <b>${EVOLVE_COPIES} copies</b> of it and coins. Copies stack in your collection, and any mix of levels works. The card can evolve at any level, not only level ${MAX_LEVEL}.</li>
-        <li>Evolve cost: <b>Common ${EVOLVE_COST.common}, Rare ${EVOLVE_COST.rare}, Epic ${EVOLVE_COST.epic}, Legendary ${EVOLVE_COST.legendary} coins</b>. Evolving takes the ${EVOLVE_COPIES} copies and the coins and turns them into <b>1 evolved card</b>. It keeps its highest level and its moves.</li>
-        <li>The evolved card gets a new name, new art, the ★ Evolved marker, and <b>+${EVOLVE_BONUS} attack</b> and <b>+${EVOLVE_BONUS} health</b> (+2 base evolve gain and +2 extra evolve bonus). It keeps its ability and its moves.</li>
-        <li>Band cards (Freddie, Brian, Roger, John) are Untouchable 3939/3939. They cannot be upgraded or evolved.</li>
+        <li>Every normal card has <b>${EVOLVE_STAGES} stages</b>: stage 1 is the base card, then stage 2 and stage 3. To evolve a card to the next stage you need <b>${EVOLVE_COPIES} copies</b> of it and coins. Copies stack in your collection, and any mix of levels works. A card can evolve at any level, not only level ${MAX_LEVEL}.</li>
+        <li>Stage 1 → Stage 2 cost: <b>Common ${EVOLVE_COST.common}, Rare ${EVOLVE_COST.rare}, Epic ${EVOLVE_COST.epic}, Legendary ${EVOLVE_COST.legendary} coins</b>. Stage 2 → Stage 3 cost: <b>Common ${EVOLVE_STAGE3_COST.common}, Rare ${EVOLVE_STAGE3_COST.rare}, Epic ${EVOLVE_STAGE3_COST.epic}, Legendary ${EVOLVE_STAGE3_COST.legendary} coins</b>. Each step takes the ${EVOLVE_COPIES} copies and the coins and turns them into <b>1 card of the next stage</b>. It keeps its highest level and its moves.</li>
+        <li>Each evolution stage adds <b>+${EVOLVE_STAGE_GAIN} attack</b> and <b>+${EVOLVE_STAGE_GAIN} health</b>. Stage 2 is +${EVOLVE_STAGE_GAIN}/+${EVOLVE_STAGE_GAIN} over the base card; stage 3 is +${EVOLVE_STAGE_GAIN * 2}/+${EVOLVE_STAGE_GAIN * 2} over the base card. Each stage has a new creature name, new art, the ★ Evolved marker and its stage number (Stage 2 or Stage 3). It keeps its ability and its moves.</li>
+        <li>Band cards (Freddie, Brian, Roger, John) and the Sushi card are special. They cannot be upgraded or evolved.</li>
       </ul>
     </section>
 

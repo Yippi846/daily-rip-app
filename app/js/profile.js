@@ -316,9 +316,9 @@ export function hasProgress(profile) {
  * side. Used when an offline save syncs to the account and when two devices
  * have each played since the last sync.
  * - Collection: every card kept, the higher quantity per card wins. For an
- *   evolved card the copy count comes from the evolved side, so an older save
- *   with 3 copies never gives back the copies that evolving took.
- * - Card levels and evolution: the higher level and the evolved form win.
+ *   evolved card the copy count comes from the side with the higher stage, so
+ *   an older save with 3 copies never gives back the copies that evolving took.
+ * - Card levels and evolution: the higher level and the higher stage win.
  * - Coins and extra rips: earned and spent are tracked separately. The higher
  *   earned total is kept. For coins the spent total also covers every upgrade
  *   and evolution in the merged save, so upgrading on two devices is paid for
@@ -337,11 +337,12 @@ export function mergeProfiles(a, b) {
     const leftCount = left.collection[card.id] ?? 0;
     const rightCount = right.collection[card.id] ?? 0;
     let qty = Math.max(leftCount, rightCount);
-    if (evolved[card.id] === true) {
-      const leftEvolved = left.evolved[card.id] === true;
-      const rightEvolved = right.evolved[card.id] === true;
-      if (leftEvolved && rightEvolved) qty = Math.max(leftCount, rightCount);
-      else if (leftEvolved) qty = leftCount;
+    const mergedStage = evolved[card.id] ?? 1;
+    if (mergedStage > 1) {
+      const leftStage = left.evolved[card.id] ?? 1;
+      const rightStage = right.evolved[card.id] ?? 1;
+      if (leftStage === rightStage) qty = Math.max(leftCount, rightCount);
+      else if (leftStage === mergedStage) qty = leftCount;
       else qty = rightCount;
     }
     if (qty > 0) collection[card.id] = qty;
