@@ -23,10 +23,12 @@ on:
       - 'scripts/schema.sql'
       - 'wrangler.jsonc'
       - '.github/workflows/cloudflare.yml'
+    paths-ignore:
+      - 'DEPLOYED.md'
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: cloudflare-deploy
@@ -161,3 +163,32 @@ jobs:
             exit 1
           fi
           echo "Home page, online service and card picture all answer on $URL"
+
+      - name: Save the address in DEPLOYED.md
+        run: |
+          URL=$(grep -Eo 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -n 1)
+          version=$(curl -s "$URL/version.json" | tr -d '\n ' || true)
+          DB_ID=$(node -e "const t=require('fs').readFileSync('wrangler.jsonc','utf8');const m=t.match(/\"database_id\"\s*:\s*\"([0-9a-f-]{36})\"/i);process.stdout.write(m&&!/^0{8}-/.test(m[1])?m[1]:'')")
+          echo "Address: $URL"
+          echo "Database id: $DB_ID"
+          {
+            echo "# Daily Rip on Cloudflare"
+            echo ""
+            echo "This file is written by the Deploy Cloudflare Worker workflow after a good deploy."
+            echo "Do not edit it by hand."
+            echo ""
+            echo "- Address: $URL"
+            echo "- Online service health: $URL/api/health"
+            echo "- D1 database name: daily-rip-online"
+            echo "- D1 database id: $DB_ID"
+            echo "- Game version: $version"
+          } > DEPLOYED.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add DEPLOYED.md
+          if git diff --cached --quiet; then
+            echo 'DEPLOYED.md is already up to date. Nothing to commit.'
+            exit 0
+          fi
+          git commit -m 'Update DEPLOYED.md with the new address [skip ci]'
+          git push
