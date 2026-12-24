@@ -92,6 +92,34 @@ jobs:
       - name: Apply the database schema
         run: npx --yes wrangler@4 d1 execute daily-rip-online --remote --file=scripts/schema.sql --yes
 
+      - name: Make sure the account has a workers.dev subdomain
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
+          current=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api")
+          if echo "$current" | grep -Eq '"subdomain"[[:space:]]*:[[:space:]]*"'; then
+            echo "Account subdomain is ready."
+            exit 0
+          fi
+          name="daily-rip-$(echo "$CLOUDFLARE_ACCOUNT_ID" | tr 'A-Z' 'a-z' | cut -c1-6)"
+          echo "No workers.dev subdomain yet. Creating one: $name"
+          made=$(curl -s -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' --data "{\"subdomain\":\"$name\"}" "$api")
+          if echo "$made" | grep -Eq '"success"[[:space:]]*:[[:space:]]*true'; then
+            echo "Created the workers.dev subdomain: $name"
+            exit 0
+          fi
+          echo "::error title=workers.dev subdomain missing::The Cloudflare account has no workers.dev subdomain and the token could not make one. Open the Cloudflare dashboard, Workers & Pages page once, then run this workflow again."
+          {
+            echo "## Deploy stopped: the Cloudflare account has no workers.dev subdomain yet"
+            echo ""
+            echo "A new Cloudflare account needs one workers.dev subdomain before the Worker can get a public address."
+            echo ""
+            echo "On the phone: open <https://dash.cloudflare.com>, tap **Workers & Pages** and wait for the page to load. That makes the subdomain."
+            echo "Then open **Actions** -> **Deploy Cloudflare Worker** -> **Run workflow**."
+            echo ""
+            echo "The new address is then: `https://daily-rip.<your subdomain>.workers.dev`."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
       - name: Deploy the Worker
         run: |
           set -o pipefail
