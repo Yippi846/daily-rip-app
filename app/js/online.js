@@ -3,6 +3,8 @@
 // (see README.md, "Online service"). If it cannot be reached, every call
 // returns { ok: false, error: 'offline', message: 'Online play needs internet.' }.
 
+// Native apps (Windows, Android, iPhone) use this full address. The web app on the
+// Cloudflare Worker or the Freebuff site talks to its own origin, see onlineBase().
 export const ONLINE_SERVER = 'https://daily-rip-ivlhbq.freebuff.site';
 export const SPECIAL_USERNAME = 'Freddie_Mercury';
 export const SUSHI_USERNAME = 'Sushi';
@@ -39,11 +41,12 @@ export const ONLINE_MESSAGES = {
   no_service: 'Online play needs internet.',
 };
 
-/** The web app on the Freebuff sites talks to its own origin. Other builds use the full address. */
+/** The web app served by a site worker (Freebuff or Cloudflare) talks to its own origin.
+ *  The installed apps (Capacitor localhost, Electron file URL) use the full address. */
 export function onlineBase(hostname) {
-  return hostname === 'daily-rip-ivlhbq.freebuff.site' || hostname === 'daily-rip-ivlhbq-preview.freebuff.site'
-    ? ''
-    : ONLINE_SERVER;
+  const host = String(hostname ?? '').toLowerCase();
+  if (!host || host === 'localhost' || host === '127.0.0.1') return ONLINE_SERVER;
+  return '';
 }
 
 export function validateUsername(raw) {

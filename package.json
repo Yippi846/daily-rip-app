@@ -8,6 +8,11 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "serve": "node scripts/serve.js",
+    "cf:dev": "npx --yes wrangler@4 dev",
+    "cf:deploy": "npx --yes wrangler@4 deploy",
+    "cf:create-db": "node scripts/cf-create-db.mjs",
+    "cf:export": "node scripts/d1-export.mjs",
+    "cf:import": "node scripts/d1-import.mjs",
     "electron": "electron .",
     "build:windows": "bash scripts/build-windows.sh",
     "build:android": "bash scripts/build-android.sh",

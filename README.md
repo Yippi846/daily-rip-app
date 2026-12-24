@@ -163,6 +163,9 @@ The built files are also in the `dist/` folder of the project (`DailyRip-Windows
 
 The same `app/` game is hosted as a static site at <https://daily-rip-ivlhbq.freebuff.site>
 (Freebuff Sites, files from `app/` served by `site/worker.js`, manifest in `deploy.json`).
+It also runs on Ani's own Cloudflare account as a Worker with static assets and D1
+(`wrangler.jsonc`, `site/cloudflare-worker.js`); see "Cloudflare Worker" below and
+`CLOUDFLARE.md` for the move and the checklist.
 
 - **Add to Home Screen:** open the link in Safari on iPhone, tap **Share → Add to Home Screen**.
   The icon, name and full-screen mode come from `app/manifest.webmanifest` and the iOS meta tags
@@ -178,12 +181,20 @@ The same `app/` game is hosted as a static site at <https://daily-rip-ivlhbq.fre
 
 ## Online service
 
-- **Where it runs:** inside the same Freebuff Site worker as the web app, at
-  <https://daily-rip-ivlhbq.freebuff.site/api/*>. The code is `site/worker.js` (routing) and
-  `app/js/online-core.js` (usernames, rooms, battle result, rewards). It uses the site's D1
-  database `DB` (preview and production each have their own database). The request handlers in
-  `app/js/online-core.js` also run under Node with the in-memory store, which is how the tests
-  check them.
+- **Where it runs:** in two places with the same code and the same D1 tables:
+  - **Cloudflare Worker (own account, main):** `wrangler.jsonc` + `site/cloudflare-worker.js`
+    with static assets from `app/` (binding `ASSETS`) and D1 database `daily-rip-online`
+    (binding `DB`). Address: `https://daily-rip.<account>.workers.dev` (added here when live).
+    Cloudflare serves the static files without running the Worker, so pictures and pages are
+    free of the daily Worker request limit. The free plan gives 100,000 Worker requests a day
+    and 100,000 D1 row writes a day. No R2 storage is needed: all 1,526 files in `app/`
+    (505 base cards, 500 stage 2 and 500 stage 3 pictures, 21 app files) fit under the
+    20,000-file static asset limit.
+  - **Freebuff Site (backup):** <https://daily-rip-ivlhbq.freebuff.site/api/*>, code in
+    `site/worker.js` (routing) and `app/js/online-core.js` (usernames, rooms, battle result,
+    rewards), D1 database `DB` (preview and production each have their own database).
+  The request handlers in `app/js/online-core.js` also run under Node with the in-memory store,
+  which is how the tests check them.
 - **What it stores:** `usernames` is the permanent list of every claimed username. Names are
   compared without capital letters and without spaces at the ends, so a taken name is refused
   every time. `rooms` holds short-lived battle rooms (code, player tokens, picks, battle result,
@@ -220,18 +231,41 @@ The same `app/` game is hosted as a static site at <https://daily-rip-ivlhbq.fre
   `POST /api/rooms/pick` refuses any of the four cards for any other username (`bad_card`).
   Usernames are unique and permanent, so only one account can ever have the cards.
 - **Address in the apps:** `ONLINE_SERVER` in `app/js/online.js`
-  (`https://daily-rip-ivlhbq.freebuff.site`). The web app on the main site calls its own origin;
-  the preview site, Windows, Android and iPhone use that full address (CORS is open on /api/*).
+  (`https://daily-rip-ivlhbq.freebuff.site`). The web app calls its own origin on any site
+  host (Cloudflare Worker, Freebuff site or a custom domain, see `onlineBase()`); the
+  installed Windows, Android and iPhone apps use the full `ONLINE_SERVER` address (CORS is
+  open on /api/*). 1.14.0 builds use the Freebuff address, which stays up as the backup.
 - **If it is down or the device has no internet:** the game still opens and single-player play,
   **Rip all**, collection, battles and offline play keep working. The Online tab shows
   "Online play needs internet." and a **Try again** button.
-- **Restart / redeploy:** deploy this project's site again with `deploy.json` (Freebuff site ID
+- **Restart / redeploy (Freebuff backup):** deploy this project's site again with `deploy.json` (Freebuff site ID
   `6ed08dbc-7105-403d-922f-4cabb9b35a66`). `deploy.json` lists the worker modules:
   `site/worker.js`, `app/js/online-core.js`, `app/js/game.js`, `app/js/cards.js`, `app/js/ai.js`,
   plus the static assets in `app/`. Keep the D1 binding `DB` attached (Freebuff Sites storage
   "d1", name `DB`; it was added on 2026-12-23). Deploy the preview first, then production. No
   separate server process or install step is needed. Usernames live in D1, so a redeploy does
   not lose them. Run `npm test` to check the online logic without a server.
+- **Move to the Cloudflare account:** see "Cloudflare Worker" below and `CLOUDFLARE.md`.
+
+## Cloudflare Worker (Ani's own Cloudflare account)
+
+- **Config:** `wrangler.jsonc` at the repo root. Worker `daily-rip`, entry
+  `site/cloudflare-worker.js`, static assets folder `app/` (binding `ASSETS`), D1 database
+  `daily-rip-online` (binding `DB`), `compatibility_date` 2026-12-22.
+- **Commands:** `npm run cf:dev` (local Wrangler dev with a local D1, port 8787),
+  `npm run cf:create-db` (creates the D1 database and writes its id in `wrangler.jsonc`),
+  `npm run cf:deploy` (`wrangler deploy`), `npm run cf:export -- <url> d1-export.json`,
+  `npm run cf:import -- d1-export.json d1-import.sql --run`.
+- **Secrets:** set `EXPORT_TOKEN` on the Worker (`npx --yes wrangler@4 secret put EXPORT_TOKEN`)
+  to turn on the export route. Without it `/api/export` answers 404. With a wrong or missing
+  `Authorization: Bearer <token>` header it answers 401. The route returns every player table
+  as JSON (`usernames`, `credentials`, `sessions`, `progress`, `rooms`, `friends`, `presence`,
+  `invites`) and skips `_cf_KV` (D1 cannot read that table).
+- **Move the data:** deploy the worker with `EXPORT_TOKEN` on the old Freebuff site, run
+  `EXPORT_TOKEN=<secret> node scripts/d1-export.mjs https://daily-rip-ivlhbq.freebuff.site d1-export.json`,
+  then `node scripts/d1-import.mjs d1-export.json d1-import.sql --run` into the new D1 database.
+  `d1-export.json` holds player data and password hashes; it is in `.gitignore`, so keep it
+  out of git and delete it after the move.
 
 ## Auto updater
 
@@ -464,7 +498,7 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-195 tests with Node's built-in test runner:
+200 tests with Node's built-in test runner:
 
 - `test/cards.test.js` – 500 normal cards plus the 4 special band cards and 1 joke card
   (505 total), all 500 normal cards valid, unique and inside their rarity attack, health and
@@ -529,6 +563,12 @@ npm test
   battles last 3 to 9 turns, upgrade/evolve spend, merge across devices and stages, account
   save and online battle cards use the real stage 2 or stage 3 form, and the 400 newer cards
   evolve through both stages.
+- `test/export.test.js` – the `/api/export` route (no secret = 404, missing or wrong token
+  = 401, only GET, no CORS header, private `_cf_*`/`sqlite_*` tables skipped, rows read in
+  pages, empty tables kept), the Cloudflare Worker entry (static asset fallback, online route,
+  export route, no database = 503), the web app calls its own origin on any site host while
+  installed apps use the full address, and the SQL import builder keeps quotes and empty
+  values safe.
 - `test/updater.test.js` – version parsing and comparison (numbers, not strings), broken
   versions never count as an update, SHA-256 checksum match and mismatch, checksum of a real
   file and of a changed file, version file parsing and unsafe links, current / available /

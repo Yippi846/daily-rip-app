@@ -1352,3 +1352,82 @@ export async function handleOnline(request, db, options = {}) {
   if (!db) return jsonResponse(fail('no_service'), 503);
   return handleOnlineRequest(request, d1Store(db), options);
 }
+
+// ---------------------------------------------------------------------------
+// Database export (moves the online data to another Cloudflare account)
+// ---------------------------------------------------------------------------
+// GET /api/export with header "Authorization: Bearer <EXPORT_TOKEN>" returns every
+// player table as JSON: { ok, exportedAt, tables: [{ name, sql, columns, rows }] }.
+// The private Sites table _cf_KV is skipped because D1 cannot read it.
+
+export const EXPORT_PAGE_SIZE = 500;
+
+export function isExportableTable(name) {
+  const text = String(name ?? '');
+  if (!text) return false;
+  if (text === '_cf_KV' || text === 'd1_migrations') return false;
+  if (text.startsWith('sqlite_') || text.startsWith('_cf_')) return false;
+  return true;
+}
+
+function secretMatches(expected, provided) {
+  const a = String(expected ?? '');
+  const b = String(provided ?? '');
+  if (!a || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function privateJson(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
+}
+
+function quoteName(name) {
+  return `"${String(name).replace(/"/g, '""')}"`;
+}
+
+/** Read every exportable table from a D1 database, in pages, as plain rows. */
+export async function exportDatabase(db, { now = Date.now() } = {}) {
+  const listed = await db
+    .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table' ORDER BY name")
+    .all();
+  const tables = [];
+  for (const info of (listed && listed.results) || []) {
+    if (!isExportableTable(info.name)) continue;
+    const table = quoteName(info.name);
+    const infoRows = await db.prepare(`PRAGMA table_info(${table})`).all();
+    const columns = ((infoRows && infoRows.results) || []).map((col) => col.name);
+    const rows = [];
+    for (let offset = 0; ; ) {
+      const page = await db.prepare(`SELECT * FROM ${table} LIMIT ? OFFSET ?`).bind(EXPORT_PAGE_SIZE, offset).all();
+      const chunk = (page && page.results) || [];
+      for (const row of chunk) rows.push(row);
+      if (chunk.length < EXPORT_PAGE_SIZE) break;
+      offset += chunk.length;
+    }
+    tables.push({ name: info.name, sql: info.sql || '', columns, rows });
+  }
+  return { ok: true, exportedAt: now, tables };
+}
+
+/** HTTP route for the export. It needs the worker secret EXPORT_TOKEN. */
+export async function handleExportRequest(request, db, secret, { now = Date.now() } = {}) {
+  if (!secret) return privateJson({ ok: false, error: 'not_found', message: 'Not found.' }, 404);
+  if (request.method !== 'GET') return privateJson({ ok: false, error: 'not_found', message: 'Not found.' }, 404);
+  const header = request.headers.get('Authorization') || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  if (!secretMatches(secret, token)) {
+    return privateJson({ ok: false, error: 'unauthorized', message: 'Not allowed.' }, 401);
+  }
+  if (!db) return privateJson({ ok: false, error: 'no_service', message: 'No database.' }, 503);
+  try {
+    const result = await exportDatabase(db, { now });
+    return privateJson(result, 200);
+  } catch {
+    return privateJson({ ok: false, error: 'server_error', message: 'Export failed.' }, 500);
+  }
+}

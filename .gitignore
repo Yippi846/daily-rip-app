@@ -3,7 +3,7 @@ node_modules/
 .DS_Store
 Thumbs.db
 
-# Build output and downloads (beild them again with the scripts)
+# Build output and downloads (build them again with the scripts)
 dist/
 android/.gradle/
 android/build/
@@ -19,3 +19,10 @@ ios/App/capacitor.config.json
 # Android release signing key (the GitHub Actions copy is in signing/)
 android/keystore/
 android/keystore.properties
+
+# Cloudflare / Wrangler local files
+.wrangler/
+.dev.vars
+# Data export from the online database (holds player data and password hashes)
+d1-export*.json
+d1-import*.sql
