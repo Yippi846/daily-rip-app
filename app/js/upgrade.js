@@ -3,9 +3,11 @@
 //
 // - Every normal card starts at level 1. Coins raise it up to level 5.
 //   Each level above 1 adds +1 attack and +1 health.
-// - At level 5 the card can be evolved with coins. The evolved form has a new
-//   name and new artwork, and +2 attack and +2 health over the normal base
-//   stats. It keeps its level, its rarity and its ability.
+// - A card can be evolved at any level when the player has 3 copies of it and
+//   enough coins. Evolving takes the 3 copies and turns them into 1 evolved
+//   card. The evolved form has a new name and new artwork, and +4 attack and
+//   +4 health (+2 base evolve gain and +2 extra evolve bonus). It keeps its
+//   level, its rarity, its ability and its moves.
 // - The four Untouchable band cards never change: no levels, no evolution.
 // - Upgrades are kept per card (all copies of a card share the same form).
 
@@ -13,12 +15,16 @@ import { NORMAL_CARDS, RARITIES, getCard } from './cards.js';
 
 export const MAX_LEVEL = 5;
 export const LEVEL_GAIN = 1; // attack and health per level above 1
-export const EVOLVE_GAIN = 2; // attack and health for the evolved form
+export const EVOLVE_COPIES = 3; // copies needed to evolve a card
+// Attack and health for the evolved form: +2 base gain plus +2 extra bonus = +4.
+export const EVOLVE_GAIN = 2;
+export const EVOLVE_EXTRA_GAIN = 2;
+export const EVOLVE_BONUS = EVOLVE_GAIN + EVOLVE_EXTRA_GAIN;
 export const EVOLVED_DIR = 'images/evolved';
 
 // Coins to go from level L to level L + 1: cost = base * L.
 export const UPGRADE_COST = { common: 15, rare: 20, epic: 30, legendary: 40 };
-// Coins to evolve a level 5 card.
+// Coins to evolve a card (3 copies are also needed).
 export const EVOLVE_COST = { common: 80, rare: 120, epic: 200, legendary: 300 };
 
 // Evolved names for the 100 normal cards. The four band cards are not here.
@@ -154,7 +160,7 @@ export function clampLevel(raw) {
 
 /**
  * Clean the upgrade maps of a save. Only the 100 normal cards are kept.
- * An evolved card is always at max level. Band cards never have upgrades.
+ * An evolved card keeps its level. Band cards never have upgrades.
  */
 export function normalizeUpgrades(rawLevels, rawEvolved) {
   const levels = {};
@@ -163,7 +169,7 @@ export function normalizeUpgrades(rawLevels, rawEvolved) {
   const evolvedIn = rawEvolved && typeof rawEvolved === 'object' ? rawEvolved : {};
   for (const card of NORMAL_CARDS) {
     const isEvolved = evolvedIn[card.id] === true;
-    const level = isEvolved ? MAX_LEVEL : clampLevel(levelsIn[card.id]);
+    const level = clampLevel(levelsIn[card.id]);
     if (level > 1 || isEvolved) levels[card.id] = level;
     if (isEvolved) evolved[card.id] = true;
   }
@@ -175,15 +181,13 @@ export function upgradesFor(profile, cardId) {
   const card = getCard(cardId);
   if (!canUpgrade(card)) return { level: 1, evolved: false };
   const level = clampLevel(profile && profile.levels ? profile.levels[cardId] : 1);
-  const evolved = Boolean(
-    profile && profile.evolved && profile.evolved[cardId] === true && level >= MAX_LEVEL,
-  );
+  const evolved = Boolean(profile && profile.evolved && profile.evolved[cardId] === true);
   return { level, evolved };
 }
 
 /** Attack and health of a card at a level, normal or evolved. */
 export function statsAt(card, level = 1, evolved = false) {
-  const gain = (clampLevel(level) - 1) * LEVEL_GAIN + (evolved ? EVOLVE_GAIN : 0);
+  const gain = (clampLevel(level) - 1) * LEVEL_GAIN + (evolved ? EVOLVE_BONUS : 0);
   return { attack: card.attack + gain, health: card.health + gain };
 }
 
@@ -213,14 +217,19 @@ export function cardProgress(profile, cardId) {
   const stats = statsAt(card, level, evolved);
   const next = upgradable && level < MAX_LEVEL ? statsAt(card, level + 1, evolved) : null;
   const upgradeCost = upgradable && level < MAX_LEVEL ? upgradeCostFor(card, level) : null;
-  const canEvolve = upgradable && level >= MAX_LEVEL && !evolved;
-  const evolveCost = canEvolve ? evolveCostFor(card) : null;
+  const copies = Math.max(0, Math.floor(Number(profile && profile.collection ? profile.collection[cardId] : 0) || 0));
+  const copiesNeeded = Math.max(0, EVOLVE_COPIES - copies);
+  const canEvolve = upgradable && !evolved && copies >= EVOLVE_COPIES;
+  const evolveCost = upgradable && !evolved ? evolveCostFor(card) : null;
   return {
     card,
     level,
     evolved,
     upgradable,
     maxLevel: MAX_LEVEL,
+    copies,
+    copiesNeeded,
+    evolveCopies: EVOLVE_COPIES,
     attack: stats.attack,
     health: stats.health,
     baseAttack: card.attack,
@@ -280,22 +289,43 @@ export function upgradeCard(profile, cardId) {
   };
 }
 
-/** Spend coins to evolve a level 5 card. Returns { ok, profile, cost, name } or { ok: false, error }. */
+/**
+ * Spend 3 copies and coins to evolve a card at any level. The 3 copies become
+ * 1 evolved card, so the collection count goes down by 2. The card keeps its
+ * level. Returns { ok, profile, cost, name, level, copies } or { ok: false, error }.
+ */
 export function evolveCard(profile, cardId) {
   const info = cardProgress(profile, cardId);
   if (!info) return { ok: false, error: 'unknown_card' };
   if (!info.upgradable) return { ok: false, error: 'cannot_evolve' };
   if (info.evolved) return { ok: false, error: 'already_evolved' };
-  if (info.level < MAX_LEVEL) return { ok: false, error: 'not_max_level' };
+  if (info.copies < EVOLVE_COPIES) {
+    return {
+      ok: false,
+      error: 'not_enough_copies',
+      copies: info.copies,
+      needed: EVOLVE_COPIES - info.copies,
+      cost: info.evolveCost,
+    };
+  }
   const cost = info.evolveCost;
   if ((profile.coins || 0) < cost) return { ok: false, error: 'not_enough_coins', cost };
+  const copiesLeft = info.copies - EVOLVE_COPIES + 1;
   const next = {
     ...profile,
     coins: profile.coins - cost,
     coinsSpent: (profile.coinsSpent || 0) + cost,
+    collection: { ...(profile.collection || {}), [cardId]: copiesLeft },
     evolved: { ...(profile.evolved || {}), [cardId]: true },
   };
-  return { ok: true, profile: next, cost, name: EVOLVED_NAMES[cardId] };
+  return {
+    ok: true,
+    profile: next,
+    cost,
+    name: EVOLVED_NAMES[cardId],
+    level: info.level,
+    copies: copiesLeft,
+  };
 }
 
 /** Total coins a save has spent on upgrades and evolutions. */
@@ -321,10 +351,8 @@ export function mergeUpgrades(left, right) {
   const evolved = {};
   for (const card of NORMAL_CARDS) {
     const isEvolved = a.evolved[card.id] === true || b.evolved[card.id] === true;
-    const level = isEvolved
-      ? MAX_LEVEL
-      : Math.max(a.levels[card.id] ?? 1, b.levels[card.id] ?? 1);
-    if (level > 1) levels[card.id] = level;
+    const level = Math.max(a.levels[card.id] ?? 1, b.levels[card.id] ?? 1);
+    if (level > 1 || isEvolved) levels[card.id] = level;
     if (isEvolved) evolved[card.id] = true;
   }
   return { levels, evolved };

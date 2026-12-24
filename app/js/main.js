@@ -36,6 +36,8 @@ import {
   MAX_LEVEL,
   UPGRADE_COST,
   EVOLVE_COST,
+  EVOLVE_COPIES,
+  EVOLVE_BONUS,
   EVOLVED_NAMES,
   cardProgress,
   effectiveCard,
@@ -353,8 +355,11 @@ function upgradeErrorText(result) {
   if (result.error === 'not_enough_coins') {
     return `Not enough coins. Need ${Math.max(0, (result.cost || 0) - profile.coins)} more.`;
   }
+  if (result.error === 'not_enough_copies') {
+    const need = Math.max(1, result.needed || EVOLVE_COPIES - (result.copies || 0));
+    return `Need ${need} more ${need === 1 ? 'copy' : 'copies'} of this card to evolve. You have ${result.copies || 0} of ${EVOLVE_COPIES}.`;
+  }
   if (result.error === 'max_level') return `This card is already at level ${MAX_LEVEL}.`;
-  if (result.error === 'not_max_level') return `Upgrade this card to level ${MAX_LEVEL} first.`;
   if (result.error === 'already_evolved') return 'This card is already evolved.';
   if (result.error === 'cannot_upgrade' || result.error === 'cannot_evolve') {
     return 'This card cannot be upgraded or evolved.';
@@ -983,18 +988,31 @@ function openCardDetail(cardId) {
   let upgradeHtml = '';
   if (owned && info && info.upgradable) {
     const canUpgradeNow = info.level < MAX_LEVEL && profile.coins >= info.upgradeCost;
-    const canEvolveNow = info.canEvolve && profile.coins >= info.evolveCost;
+    const copiesOk = info.copies >= EVOLVE_COPIES;
+    const coinsOk = profile.coins >= info.evolveCost;
+    const canEvolveNow = !info.evolved && copiesOk && coinsOk;
+    const missingCopies = Math.max(0, EVOLVE_COPIES - info.copies);
+    const missingCoins = Math.max(0, info.evolveCost - profile.coins);
+    const evolveShort = [
+      missingCopies > 0 ? `need ${missingCopies} more ${missingCopies === 1 ? 'copy' : 'copies'}` : '',
+      missingCoins > 0 ? 'not enough coins' : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
     upgradeHtml = `
           <div class="detail-ability upgrade-box" style="margin-bottom:10px">
             <h3>⬆️ ${formLabel(info.level, info.evolved)} <span class="muted" style="font-weight:600;font-size:12px">· max level ${MAX_LEVEL}</span></h3>
-            ${info.evolved ? `<p>Evolved form: <b>${esc(info.name)}</b>. +2 attack and +2 health over level ${MAX_LEVEL}.</p>` : ''}
+            ${info.evolved ? `<p>Evolved form: <b>${esc(info.name)}</b>. +${EVOLVE_BONUS} attack and +${EVOLVE_BONUS} health over its level.</p>` : ''}
             ${info.level < MAX_LEVEL ? `<p>Next level: ⚔️ +1 attack and ❤️ +1 health.</p>
               <button type="button" class="btn ${canUpgradeNow ? 'primary' : ''} big" data-action="upgrade" data-card="${card.id}">
                 Upgrade to Lv ${info.level + 1} · ${info.upgradeCost} 🪙 ${canUpgradeNow ? '' : '(not enough coins)'}
               </button>` : ''}
-            ${info.canEvolve ? `<p style="margin-top:8px">Evolve into <b>${esc(EVOLVED_NAMES[card.id])}</b>: new name, new art, +2 attack and +2 health. Keeps the ability.</p>
+            ${!info.evolved ? `<p style="margin-top:8px">Evolve into <b>${esc(EVOLVED_NAMES[card.id])}</b>: takes ${EVOLVE_COPIES} copies and turns them into 1 evolved card. New name, new art, +${EVOLVE_BONUS} attack and +${EVOLVE_BONUS} health. Keeps its moves and its level.</p>
+              <p class="evolve-copies"><b>${EVOLVE_COPIES} copies needed (you have ${info.copies})</b>${
+                missingCopies > 0 ? ` — need ${missingCopies} more ${missingCopies === 1 ? 'copy' : 'copies'} to evolve.` : ' — copies ready.'
+              }${missingCopies === 0 && missingCoins > 0 ? ` Need ${missingCoins} more coins to evolve.` : ''}</p>
               <button type="button" class="btn ${canEvolveNow ? 'primary' : ''} big" data-action="evolve" data-card="${card.id}">
-                ★ Evolve · ${info.evolveCost} 🪙 ${canEvolveNow ? '' : '(not enough coins)'}
+                ★ Evolve · ${info.evolveCost} 🪙 ${evolveShort ? `(${evolveShort})` : ''}
               </button>` : ''}
           </div>`;
   }
@@ -2745,7 +2763,9 @@ function renderProfile() {
         <li>Use coins to level up any normal card from <b>level 1 to level ${MAX_LEVEL}</b>. Each level adds <b>+1 attack</b> and <b>+1 health</b>.</li>
         <li>The card keeps its level, its new stats and its new name in your collection and in battle. Online friend battles show your real level.</li>
         <li>Upgrade cost: base cost × the card's current level. Base cost: Common ${UPGRADE_COST.common}, Rare ${UPGRADE_COST.rare}, Epic ${UPGRADE_COST.epic}, Legendary ${UPGRADE_COST.legendary} coins. Total to level ${MAX_LEVEL}: Common ${UPGRADE_COST.common * 10}, Rare ${UPGRADE_COST.rare * 10}, Epic ${UPGRADE_COST.epic * 10}, Legendary ${UPGRADE_COST.legendary * 10} coins.</li>
-        <li>At level ${MAX_LEVEL} you can evolve the card for <b>Common ${EVOLVE_COST.common}, Rare ${EVOLVE_COST.rare}, Epic ${EVOLVE_COST.epic}, Legendary ${EVOLVE_COST.legendary} coins</b>. The evolved card gets a new name, new art, <b>+2 attack</b> and <b>+2 health</b>, and keeps its ability.</li>
+        <li>To evolve a card you need <b>${EVOLVE_COPIES} copies</b> of it and coins. Copies stack in your collection, and any mix of levels works. The card can evolve at any level, not only level ${MAX_LEVEL}.</li>
+        <li>Evolve cost: <b>Common ${EVOLVE_COST.common}, Rare ${EVOLVE_COST.rare}, Epic ${EVOLVE_COST.epic}, Legendary ${EVOLVE_COST.legendary} coins</b>. Evolving takes the ${EVOLVE_COPIES} copies and the coins and turns them into <b>1 evolved card</b>. It keeps its highest level and its moves.</li>
+        <li>The evolved card gets a new name, new art, the ★ Evolved marker, and <b>+${EVOLVE_BONUS} attack</b> and <b>+${EVOLVE_BONUS} health</b> (+2 base evolve gain and +2 extra evolve bonus). It keeps its ability and its moves.</li>
         <li>Band cards (Freddie, Brian, Roger, John) are Untouchable 3939/3939. They cannot be upgraded or evolved.</li>
       </ul>
     </section>

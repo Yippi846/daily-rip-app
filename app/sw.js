@@ -2,7 +2,7 @@
 // Network first: a reload or reopen gets the newest files when online.
 // The cache is only a fallback so the game still opens with no internet.
 
-const CACHE = 'daily-rip-web-v17';
+const CACHE = 'daily-rip-web-v18';
 const CORE = [
   'index.html',
   'styles.css',

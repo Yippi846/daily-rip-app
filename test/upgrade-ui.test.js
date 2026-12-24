@@ -132,31 +132,97 @@ test('the Upgrade button in the card detail overlay upgrades the card and takes 
   assert.equal(elements.get('toast').textContent, 'Not enough coins. Need 50 more.');
 });
 
-test('the Evolve button in the card detail overlay evolves a level 5 card and takes coins', async (t) => {
+test('the Evolve button in the card detail overlay evolves with 3 copies at level 1 and takes the copies and coins', async (t) => {
   const profile = normalizeProfile({
     ...defaultProfile(),
     name: 'Tester',
     coins: 200,
-    coinsEarned: 1000,
-    coinsSpent: 800,
-    collection: { 'nibbles-sock-goblin': 1 },
-    levels: { 'nibbles-sock-goblin': 5 },
+    coinsEarned: 200,
+    collection: { 'nibbles-sock-goblin': 3 },
   });
-  const { elements, app, restore } = await bootApp('evolve', profile);
+  const { elements, store, app, restore } = await bootApp('evolve', profile);
   t.after(restore);
 
   elements.get('view').dispatch('click', clickEvent('detail', 'nibbles-sock-goblin'));
-  assert.ok(elements.get('overlay').innerHTML.includes('data-action="evolve"'), 'evolve button is shown');
+  const detail = elements.get('overlay').innerHTML;
+  assert.ok(detail.includes('data-action="evolve"'), 'evolve button is shown');
+  assert.ok(detail.includes('3 copies needed (you have 3)'), 'the copy rule is shown');
+  assert.ok(detail.includes('copies ready'), 'the detail says the copies are ready');
+  assert.ok(detail.includes('×3'), 'the collection stack is shown');
+
   elements.get('overlay').dispatch('click', clickEvent('evolve', 'nibbles-sock-goblin'));
 
   const after = app.getProfile();
   assert.equal(after.coins, 120, 'coins drop by the evolve cost');
+  assert.equal(after.coinsSpent, 80);
+  assert.equal(after.collection['nibbles-sock-goblin'], 1, '3 copies become 1 evolved card');
   assert.equal(after.evolved['nibbles-sock-goblin'], true);
+  assert.equal(after.levels['nibbles-sock-goblin'] ?? 1, 1, 'the card keeps its level');
   assert.equal(elements.get('toast').textContent, '★ Evolved into Nibbles, Sock Overlord!');
   assert.ok(elements.get('overlay').innerHTML.includes('★ Evolved'));
+  assert.ok(elements.get('overlay').innerHTML.includes('Nibbles, Sock Overlord'));
+  assert.ok(elements.get('overlay').innerHTML.includes('images/evolved/nibbles-sock-goblin.jpg'));
+
+  // The local save is written straight away (offline safe).
+  const saved = JSON.parse(store.getItem(STORAGE_KEY));
+  assert.equal(saved.coins, 120);
+  assert.equal(saved.collection['nibbles-sock-goblin'], 1);
+  assert.equal(saved.evolved['nibbles-sock-goblin'], true);
 
   // Tapping Evolve again does nothing and gives feedback.
   elements.get('overlay').dispatch('click', clickEvent('evolve', 'nibbles-sock-goblin'));
   assert.equal(app.getProfile().coins, 120);
+  assert.equal(app.getProfile().collection['nibbles-sock-goblin'], 1);
   assert.equal(elements.get('toast').textContent, 'This card is already evolved.');
+});
+
+test('the Evolve button shows a clear message when copies are short and takes nothing', async (t) => {
+  const profile = normalizeProfile({
+    ...defaultProfile(),
+    name: 'Tester',
+    coins: 500,
+    coinsEarned: 500,
+    collection: { 'nibbles-sock-goblin': 1 },
+  });
+  const { elements, app, restore } = await bootApp('evolve-short-copies', profile);
+  t.after(restore);
+
+  elements.get('view').dispatch('click', clickEvent('detail', 'nibbles-sock-goblin'));
+  const detail = elements.get('overlay').innerHTML;
+  assert.ok(detail.includes('3 copies needed (you have 1)'), 'the detail shows the owned copies');
+  assert.ok(detail.includes('need 2 more copies to evolve'), 'the detail says how many copies are missing');
+  assert.ok(detail.includes('(need 2 more copies)'), 'the button says copies are missing');
+
+  elements.get('overlay').dispatch('click', clickEvent('evolve', 'nibbles-sock-goblin'));
+  assert.equal(app.getProfile().coins, 500, 'coins do not change');
+  assert.equal(app.getProfile().collection['nibbles-sock-goblin'], 1, 'copies do not change');
+  assert.equal(app.getProfile().evolved['nibbles-sock-goblin'], undefined);
+  assert.equal(
+    elements.get('toast').textContent,
+    'Need 2 more copies of this card to evolve. You have 1 of 3.',
+  );
+});
+
+test('the Evolve button shows a clear message when coins are short and takes no copies', async (t) => {
+  const profile = normalizeProfile({
+    ...defaultProfile(),
+    name: 'Tester',
+    coins: 5,
+    coinsEarned: 5,
+    collection: { 'nibbles-sock-goblin': 3 },
+  });
+  const { elements, app, restore } = await bootApp('evolve-short-coins', profile);
+  t.after(restore);
+
+  elements.get('view').dispatch('click', clickEvent('detail', 'nibbles-sock-goblin'));
+  const detail = elements.get('overlay').innerHTML;
+  assert.ok(detail.includes('3 copies needed (you have 3)'));
+  assert.ok(detail.includes('(not enough coins)'));
+  assert.ok(detail.includes('Need 75 more coins to evolve.'), 'the detail says how many coins are missing');
+
+  elements.get('overlay').dispatch('click', clickEvent('evolve', 'nibbles-sock-goblin'));
+  assert.equal(app.getProfile().coins, 5, 'coins do not change');
+  assert.equal(app.getProfile().collection['nibbles-sock-goblin'], 3, 'copies stay when coins are short');
+  assert.equal(app.getProfile().evolved['nibbles-sock-goblin'], undefined);
+  assert.equal(elements.get('toast').textContent, 'Not enough coins. Need 75 more.');
 });
