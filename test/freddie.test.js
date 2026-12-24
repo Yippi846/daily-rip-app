@@ -103,6 +103,16 @@ function squareDims(bytes) {
 
 // ---------- The cards themselves ----------
 
+test('the sign in example username is neutral and ani_2026 is gone from the app and docs', () => {
+  const main = readFileSync(path.join(root, 'app', 'js', 'main.js'), 'utf8');
+  const index = readFileSync(path.join(root, 'app', 'index.html'), 'utf8');
+  const readme = readFileSync(path.join(root, 'README.md'), 'utf8');
+  assert.ok(main.includes('placeholder="e.g. RipFan_42"'), 'sign in example is RipFan_42');
+  assert.ok(!/ani_2026/i.test(main), 'main.js must not show ani_2026');
+  assert.ok(!/ani_2026/i.test(index), 'index.html must not show ani_2026');
+  assert.ok(!/ani_2026/i.test(readme), 'README must not show ani_2026');
+});
+
 test('the four band cards exist with 3939 attack, 3939 health, a real 256x256 photo and exact move names', () => {
   assert.deepEqual(SPECIAL_CARD_IDS, ['freddie-mercury', 'brian-may', 'roger-taylor', 'john-deacon']);
   assert.deepEqual(SPECIAL_CARDS.map((card) => card.id), SPECIAL_CARD_IDS);
@@ -111,7 +121,7 @@ test('the four band cards exist with 3939 attack, 3939 health, a real 256x256 ph
   assert.equal(RARITY_INFO.untouchable.label, 'Untouchable');
 
   const sw = readFileSync(path.join(root, 'app', 'sw.js'), 'utf8');
-  assert.ok(sw.includes('daily-rip-web-v14'), 'new offline cache version');
+  assert.ok(sw.includes('daily-rip-web-v15'), 'new offline cache version');
   assert.ok(sw.includes('images/cards/freddie-mercury.jpg'), 'Freddie photo is cached');
 
   for (const member of BAND) {

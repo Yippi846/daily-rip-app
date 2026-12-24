@@ -25,6 +25,7 @@ function createWindow() {
     minHeight: 620,
     backgroundColor: '#0b0c0f',
     title: 'Daily Rip',
+    icon: path.join(__dirname, '..', 'app', 'icons', 'icon-512.png'),
     show: false,
     autoHideMenuBar: true,
     webPreferences: {

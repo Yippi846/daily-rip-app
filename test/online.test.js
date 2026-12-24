@@ -48,7 +48,7 @@ async function setupRoom(names = ['Ani', 'Bob']) {
 
 test('username rules: 3 to 16 letters, numbers and underscore only, no spaces', () => {
   assert.equal(validateUsername('Ani').ok, true);
-  assert.equal(validateUsername('Ani_2026').ok, true);
+  assert.equal(validateUsername('RipFan_42').ok, true);
   assert.equal(validateUsername('abc').ok, true);
   assert.equal(validateUsername('abcdefghijklmnop').ok, true);
   assert.equal(validateUsername('ab').ok, false);
@@ -87,12 +87,12 @@ test('username saved once on the device', () => {
   // A bad name is never saved.
   assert.equal(saveOnlineIdentity(storage, 'a b'), null);
   assert.equal(loadOnlineIdentity(storage), null);
-  const saved = saveOnlineIdentity(storage, 'Ani_2026');
-  assert.deepEqual(saved, { username: 'Ani_2026' });
+  const saved = saveOnlineIdentity(storage, 'RipFan_42');
+  assert.deepEqual(saved, { username: 'RipFan_42' });
   const raw = storage.getItem(ONLINE_STORAGE_KEY);
-  assert.equal(JSON.parse(raw).username, 'Ani_2026');
+  assert.equal(JSON.parse(raw).username, 'RipFan_42');
   // The saved name is used again without asking (no second claim needed).
-  assert.deepEqual(loadOnlineIdentity(storage), { username: 'Ani_2026' });
+  assert.deepEqual(loadOnlineIdentity(storage), { username: 'RipFan_42' });
   // If the saved value is broken, the player is asked again.
   storage.setItem(ONLINE_STORAGE_KEY, '{oops');
   assert.equal(loadOnlineIdentity(storage), null);

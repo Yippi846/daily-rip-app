@@ -323,7 +323,8 @@ app/                  The game (shared by all platforms)
 electron/             Windows desktop shell (main, preload, updater)
 android/              Capacitor Android project (ready to build)
 ios/                  Capacitor Xcode project (ready to build on a Mac)
-assets/               App icon source images (icon.svg builds the PNGs)
+assets/               App icon: icon.svg and the PNG/ICO files it builds (icon-only,
+                      icon-foreground, icon-background, icon.ico)
 signing/              Release key copy for the GitHub Actions build
 release-notes/        Notes per version, shown in the update prompt
 .github/workflows/    Publish release workflow
@@ -335,6 +336,13 @@ dist/                 Built Windows zip, Android APK and version.json
 The `android/` and `ios/` folders hold the generated native projects (including the app icon).
 In a fresh clone where those folders are missing, run `bash scripts/setup-platforms.sh` to
 recreate them from `app/` and `assets/icon-only.png`.
+
+The app icon (since 1.12.3) is a flat violet tile with a tilted cream card, a dark-outlined
+violet rip through the card and a yellow star. `node scripts/make-icon.js --force` rebuilds
+`assets/icon-only.png`, `icon-foreground.png`, `icon-background.png`, `icon.ico` and
+`app/icons/*.png` from `assets/icon.svg`. `npx capacitor-assets generate --android --ios`
+copies them into the Android and iOS projects. The Windows build uses `assets/icon.ico`
+(exe and window icon).
 
 ## Rules kept from the bot
 
@@ -429,7 +437,8 @@ code, but the final build needs one of these:
    build and sign the `ios/App/App.xcworkspace` project. You still need an Apple ID team and
    the phone's UDID for a direct install.
 
-Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already included.
+Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already included
+(the new flat card-with-rip icon since 1.12.3).
 
 ## Tests
 
@@ -437,7 +446,7 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-165 tests with Node's built-in test runner:
+166 tests with Node's built-in test runner:
 
 - `test/cards.test.js` – 100 normal cards plus the 4 special band cards (104 total), unique ids
   and names, rarity counts (36/30/22/12), higher health on every normal card, fair stat and

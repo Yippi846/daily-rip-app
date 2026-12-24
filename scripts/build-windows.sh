@@ -16,6 +16,7 @@ npx electron-packager . "DailyRip" \
   --app-copyright="Daily Rip" \
   --ignore='^/(android|ios|dist|test|scripts|assets|tools|_ref|serve\.log|win-build\.log|node_modules/\.cache)' \
   --ignore='\.log$' \
+  --icon=assets/icon.ico \
   --win32metadata.CompanyName="Daily Rip" \
   --win32metadata.FileDescription="Daily Rip card game" \
   --win32metadata.ProductName="Daily Rip"

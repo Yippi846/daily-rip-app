@@ -416,7 +416,7 @@ function renderAuth() {
         </div>
         <label class="auth-field">
           <span class="section-title">Username</span>
-          <input id="authNameInput" class="online-input" type="text" value="${esc(authForm.name)}" maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="e.g. Ani_2026">
+          <input id="authNameInput" class="online-input" type="text" value="${esc(authForm.name)}" maxlength="16" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="e.g. RipFan_42">
         </label>
         <label class="auth-field">
           <span class="section-title">Password</span>
