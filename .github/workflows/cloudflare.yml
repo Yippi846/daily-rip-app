@@ -1,0 +1,135 @@
+name: Deploy Cloudflare Worker
+
+# Deploys the Daily Rip Worker (game files + the online service on D1) to
+# Ani's Cloudflare account.
+#
+# It needs two repository secrets in GitHub
+# (Settings -> Secrets and variables -> Actions -> New repository secret):
+#   CLOUDFLARE_API_TOKEN   Cloudflare API token: "Edit Cloudflare Workers"
+#                          plus Account -> D1 -> Edit
+#   CLOUDFLARE_ACCOUNT_ID  Cloudflare Account ID (dashboard home or Workers & Pages)
+#
+# It runs on every push to main that changes the Worker, the game files or the
+# deploy scripts, and by hand from the Actions tab ("Run workflow").
+# It is separate from the "Publish release" workflow and never blocks it.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'site/**'
+      - 'scripts/cf-create-db.mjs'
+      - 'scripts/schema.sql'
+      - 'wrangler.jsonc'
+      - '.github/workflows/cloudflare.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - name: Check the repository secrets
+        run: |
+          missing=""
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then missing="$missing CLOUDFLARE_API_TOKEN"; fi
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then missing="$missing CLOUDFLARE_ACCOUNT_ID"; fi
+          if [ -n "$missing" ]; then
+            echo "::error title=Missing repository secret::Missing secret(s):$missing. Add them in GitHub: Settings -> Secrets and variables -> Actions -> New repository secret."
+            {
+              echo "## Deploy stopped: a secret is missing"
+              echo ""
+              echo "Missing secret(s): **$missing**"
+              echo ""
+              echo "Fix it on GitHub: open Yippi846/daily-rip-app, then **Settings** -> **Secrets and variables** -> **Actions** -> **New repository secret**."
+              echo ""
+              echo "- `CLOUDFLARE_API_TOKEN`: Cloudflare API token with **Edit Cloudflare Workers** and **Account -> D1 -> Edit**."
+              echo "- `CLOUDFLARE_ACCOUNT_ID`: Cloudflare Account ID from the dashboard home or the **Workers & Pages** page."
+              echo ""
+              echo "After both secrets are saved, open the **Actions** tab, pick **Deploy Cloudflare Worker** and tap **Run workflow**."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "Both repository secrets are present."
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check the Cloudflare token
+        run: |
+          if ! npx --yes wrangler@4 whoami; then
+            echo "::error title=Cloudflare sign-in failed::Cloudflare did not accept the secrets. Make a new token with Edit Cloudflare Workers + Account -> D1 -> Edit, check the Account ID, and save both again."
+            {
+              echo "## Deploy stopped: Cloudflare did not accept the token or Account ID"
+              echo ""
+              echo "The two secrets are saved, but Cloudflare refused them."
+              echo ""
+              echo "1. Make a new token in Cloudflare: profile icon -> **API Tokens** -> **Create Token** -> **Edit Cloudflare Workers** template, then add **Account -> D1 -> Edit**."
+              echo "2. Copy the Account ID from the Cloudflare dashboard home page, or the **Workers & Pages** page."
+              echo "3. Save both again under **Settings -> Secrets and variables -> Actions**."
+              echo "4. Open **Actions** -> **Deploy Cloudflare Worker** -> **Run workflow**."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Create the D1 database if it does not exist
+        run: node scripts/cf-create-db.mjs
+
+      - name: Apply the database schema
+        run: npx --yes wrangler@4 d1 execute daily-rip-online --remote --file=scripts/schema.sql --yes
+
+      - name: Deploy the Worker
+        run: |
+          set -o pipefail
+          npx --yes wrangler@4 deploy 2>&1 | tee deploy.log
+
+      - name: Check the new address
+        run: |
+          URL=$(grep -Eo 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.log | head -n 1)
+          if [ -z "$URL" ]; then
+            echo "::error title=No workers.dev address::Wrangler finished but did not print a workers.dev address. Read the deploy log above."
+            echo "## Deployed, but no workers.dev address was found in the log" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "New address: $URL"
+          ok=0
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/" || true)
+            if [ "$code" = "200" ]; then ok=1; break; fi
+            echo "Waiting for the new address (HTTP $code)..."
+            sleep 10
+          done
+          health=$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/health" || true)
+          card=$(curl -s -o /dev/null -w '%{http_code}' "$URL/images/cards/abyss-dragon.jpg" || true)
+          version=$(curl -s "$URL/version.json" | tr -d '\n ' || true)
+          {
+            echo "## Daily Rip is on Cloudflare"
+            echo ""
+            echo "New address: $URL"
+            echo ""
+            echo "| Check | Result |"
+            echo "| --- | --- |"
+            echo "| Home page | HTTP $code |"
+            echo "| Online service health | HTTP $health |"
+            echo "| Card picture | HTTP $card |"
+            echo "| Version file | `$version` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$ok" != "1" ] || [ "$health" != "200" ] || [ "$card" != "200" ]; then
+            echo "::error title=New address is not ready::Deployed to $URL but the checks failed (home $code, health $health, card $card). Read the Actions log for details."
+            exit 1
+          fi
+          echo "Home page, online service and card picture all answer on $URL"
