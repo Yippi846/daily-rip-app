@@ -160,8 +160,8 @@ test('easy AI can pass and can use its ability', () => {
 });
 
 test('catalog check: all 100 normal cards are present and AI pools are filled', () => {
-  assert.equal(CARDS.length, 104);
-  const normal = CARDS.filter((card) => card.rarity !== 'untouchable');
+  assert.equal(CARDS.length, 105);
+  const normal = CARDS.filter((card) => ['common', 'rare', 'epic', 'legendary'].includes(card.rarity));
   assert.equal(normal.length, 100);
   assert.ok(normal.filter((card) => card.attack + card.health <= 24).length >= 20, 'easy pool');
   assert.ok(normal.filter((card) => card.attack + card.health >= 34).length >= 15, 'hard pool');

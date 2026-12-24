@@ -12,6 +12,13 @@ export const SPECIAL_RARITY = 'untouchable';
 export const UNTOUCHABLE_ID = 'freddie-mercury';
 export const SPECIAL_CARD_IDS = ['freddie-mercury', 'brian-may', 'roger-taylor', 'john-deacon'];
 
+// The Sushi joke card. Only the username Sushi gets it (from the online service).
+// It is never in packs, rewards or computer picks.
+export const SUSHI_USERNAME = 'Sushi';
+export const SUSHI_RARITY = 'joke';
+export const SUSHI_CARD_ID = 'sushi-loser';
+export const ALL_SPECIAL_CARD_IDS = [...SPECIAL_CARD_IDS, SUSHI_CARD_ID];
+
 // `weight` is used for the first two cards in a pack.
 // `lateWeight` is used for the last card, which never comes out common.
 export const RARITY_INFO = {
@@ -20,6 +27,7 @@ export const RARITY_INFO = {
   epic: { label: 'Epic', color: 0x9b59b6, weight: 10, lateWeight: 35 },
   legendary: { label: 'Legendary', color: 0xf1c40f, weight: 3, lateWeight: 10 },
   untouchable: { label: 'Untouchable', color: 0xffd700, weight: 0, lateWeight: 0 },
+  joke: { label: 'Loser', color: 0xff4d6d, weight: 0, lateWeight: 0 },
 };
 
 export const PACK_SIZE = 3;
@@ -1038,6 +1046,32 @@ const RAW_CARDS = [
       },
     ],
   },
+  // ---------- Sushi joke card (only for the username Sushi) ----------
+  {
+    id: SUSHI_CARD_ID,
+    name: 'Sushi the Loser',
+    emoji: '🤡',
+    rarity: SUSHI_RARITY,
+    attack: -99,
+    health: 0.1,
+    loser: true,
+    ability: {
+      name: 'registered no d',
+      type: 'heal_foe',
+      value: 99,
+      text: 'Heals the opponent by 99 HP.',
+    },
+    moves: [
+      {
+        id: 'registered-no-d',
+        name: 'registered no d',
+        type: 'heal-foe',
+        icon: '🤡',
+        heal: 99,
+        text: 'Heals the opponent by 99 HP.',
+      },
+    ],
+  },
   {
     id: 'john-deacon',
     name: 'John Deacon',
@@ -1090,9 +1124,12 @@ export const NORMAL_CARDS = CARDS.filter((card) => RARITIES.includes(card.rarity
 /** The four Untouchable band cards. */
 export const SPECIAL_CARDS = CARDS.filter((card) => card.rarity === SPECIAL_RARITY);
 
-/** True for the special cards that are not in the packs. */
+/** The Sushi joke card. */
+export const JOKE_CARDS = CARDS.filter((card) => card.rarity === SUSHI_RARITY);
+
+/** True for the special cards that are not in the packs (band cards and the Sushi card). */
 export function isSpecialCard(card) {
-  return Boolean(card) && card.rarity === SPECIAL_RARITY;
+  return Boolean(card) && (card.rarity === SPECIAL_RARITY || card.rarity === SUSHI_RARITY);
 }
 
 export const CARD_IDS = CARDS.map((card) => card.id);

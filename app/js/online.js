@@ -5,6 +5,7 @@
 
 export const ONLINE_SERVER = 'https://daily-rip-ivlhbq.freebuff.site';
 export const SPECIAL_USERNAME = 'Freddie_Mercury';
+export const SUSHI_USERNAME = 'Sushi';
 export const ONLINE_STORAGE_KEY = 'daily-rip-app-online-v1';
 export const ONLINE_TIMEOUT_MS = 8000;
 
@@ -30,6 +31,10 @@ export const ONLINE_MESSAGES = {
   bad_card: 'Pick one of your own cards.',
   not_finished: 'The battle is not over yet.',
   room_closed: 'Your friend left the room.',
+  friend_self: 'You cannot add yourself as a friend.',
+  friend_not_found: 'No account with that name.',
+  friend_limit: 'Your friends list is full (50 friends).',
+  not_friends: 'Add this player as a friend first.',
   server_error: 'The online service had a problem. Try again.',
   no_service: 'Online play needs internet.',
 };
@@ -87,7 +92,8 @@ export function clearOnlineIdentity(storage) {
 
 /** True only for the Freddie_Mercury username. That account owns the special card. */
 export function isSpecialUsername(name) {
-  return String(name ?? '').trim().toLowerCase() === SPECIAL_USERNAME.toLowerCase();
+  const key = String(name ?? '').trim().toLowerCase();
+  return key === SPECIAL_USERNAME.toLowerCase() || key === SUSHI_USERNAME.toLowerCase();
 }
 
 function offlineResult() {
@@ -149,11 +155,16 @@ export function createOnlineClient({
       call('POST', '/api/progress', reset ? { token, progress, reset: true } : { token, progress }),
     claimUsername: (name) => call('POST', '/api/username', { name }),
     getGrant: (name) => call('GET', `/api/grant?name=${encodeURIComponent(name)}`),
-    createRoom: (name) => call('POST', '/api/rooms', { name }),
+    createRoom: (name, isPublic = false) => call('POST', '/api/rooms', isPublic ? { name, public: true } : { name }),
     joinRoom: (code, name) => call('POST', '/api/rooms/join', { code, name }),
     getState: (code, token) => call('GET', `/api/rooms?code=${encodeURIComponent(code)}&token=${encodeURIComponent(token)}`),
     pickCard: (code, token, cardId) => call('POST', '/api/rooms/pick', { code, token, cardId }),
     leaveRoom: (code, token) => call('POST', '/api/rooms/leave', { code, token }),
     claimReward: (code, token) => call('POST', '/api/rooms/reward', { code, token }),
+    getFriends: (token) => call('GET', `/api/friends?token=${encodeURIComponent(token)}`),
+    addFriend: (token, name) => call('POST', '/api/friends/add', { token, name }),
+    removeFriend: (token, name) => call('POST', '/api/friends/remove', { token, name }),
+    inviteFriend: (token, name) => call('POST', '/api/friends/invite', { token, name }),
+    listLobbies: () => call('GET', '/api/lobbies'),
   };
 }

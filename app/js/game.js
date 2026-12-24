@@ -47,6 +47,8 @@ function makeSide({ userId, name, card }) {
     user_id: String(userId),
     name,
     card_id: card.id,
+    // Snapshot of the card used in this battle (level, evolved form, real stats).
+    card: { ...card },
     hp: card.health,
     max_hp: card.health,
     boost: 0,
@@ -84,10 +86,26 @@ export function createBattle({
   };
 }
 
+/**
+ * The card of a battle side: the upgraded / evolved snapshot from the battle
+ * setup, or the catalog card for older saves that have no snapshot.
+ */
+export function sideCard(side) {
+  if (side && side.card && side.card.id === side.card_id) return side.card;
+  return side ? getCard(side.card_id) : undefined;
+}
+
 /** The Untouchable card takes no damage and cannot be stunned or stopped. */
 function isUntouchable(side) {
-  const card = getCard(side.card_id);
+  const card = sideCard(side);
   return Boolean(card) && card.rarity === 'untouchable';
+}
+
+/** Heal a side without going over its max HP. Returns the HP healed. */
+function healSide(side, amount) {
+  const before = side.hp;
+  side.hp = Math.min(side.max_hp, side.hp + Math.max(0, amount));
+  return side.hp - before;
 }
 
 function opponentOf(battle, userId) {
@@ -152,7 +170,7 @@ export function applyAction(battle, userId, action) {
   }
 
   const foe = opponentOf(battle, uid);
-  const card = getCard(me.card_id);
+  const card = sideCard(me);
   // Stun keeps the turn with the attacker, so the stunned player misses their next turn.
   let keepsTurn = false;
 
@@ -160,7 +178,13 @@ export function applyAction(battle, userId, action) {
     const raw = card.attack + me.boost;
     const hadBoost = me.boost;
     me.boost = 0;
-    if (isUntouchable(foe)) {
+    if (raw < 0) {
+      // Negative attack (the Sushi loser card, attack -99): heals the opponent instead.
+      const healed = healSide(foe, -raw);
+      events.push(
+        `${card.emoji} ${me.name} attacks with ${card.name} for ${raw} damage. It heals ${foe.name} for ${healed} HP instead! ${foe.name} has ${foe.hp} HP left.`,
+      );
+    } else if (isUntouchable(foe)) {
       events.push(
         `${card.emoji} ${me.name} attacks with ${card.name} for ${raw} damage. ${foe.name} is Untouchable and takes no damage. ${foe.name} has ${foe.hp} HP left.`,
       );
@@ -217,6 +241,14 @@ export function applyAction(battle, userId, action) {
         }
         break;
       }
+      case 'heal_foe': {
+        // Joke ability: heals the opponent by the value (99 HP).
+        const healed = healSide(foe, ability.value);
+        events.push(
+          `${card.emoji} ${me.name} uses ${ability.name}. It heals ${foe.name} for ${healed} HP! ${foe.name} has ${foe.hp} HP left.`,
+        );
+        break;
+      }
       case 'drain': {
         const before = me.hp;
         me.hp = Math.min(me.max_hp, me.hp + ability.value);
@@ -250,7 +282,13 @@ export function applyAction(battle, userId, action) {
     if (!move) {
       return { ok: false, error: `${card.name} has no move "${moveId}".`, events, battle };
     }
-    if (move.type === 'strike') {
+    if (move.type === 'heal-foe') {
+      const heal = Number.isFinite(move.heal) ? move.heal : 0;
+      const healed = healSide(foe, heal);
+      events.push(
+        `${card.emoji} ${me.name} uses ${move.name}. It heals ${foe.name} for ${healed} HP! ${foe.name} has ${foe.hp} HP left.`,
+      );
+    } else if (move.type === 'strike') {
       const bonus = Number.isFinite(move.bonus) ? move.bonus : 0;
       const raw = card.attack + bonus + (Number.isFinite(me.boost) ? me.boost : 0);
       const hadBoost = me.boost;

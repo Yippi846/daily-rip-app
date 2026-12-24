@@ -8,10 +8,13 @@ import {
   RARITY_INFO,
   SPECIAL_RARITY,
   SPECIAL_CARD_IDS,
+  SUSHI_RARITY,
+  SUSHI_CARD_ID,
+  SUSHI_USERNAME,
   PACK_SIZE,
   getCard,
 } from './cards.js';
-import { BATTLE_REWARD, applyAction, canAct, createBattle } from './game.js';
+import { BATTLE_REWARD, applyAction, canAct, createBattle, sideCard } from './game.js';
 import { AI_ID, DIFFICULTIES, PLAYER_ID, chooseAiAction, createRematchBattle } from './ai.js';
 import {
   availableRips,
@@ -29,6 +32,16 @@ import {
   recordBattle,
   totalCards,
 } from './profile.js';
+import {
+  MAX_LEVEL,
+  UPGRADE_COST,
+  EVOLVE_COST,
+  EVOLVED_NAMES,
+  cardProgress,
+  effectiveCard,
+  evolveCard,
+  upgradeCard,
+} from './upgrade.js';
 import { STORAGE_KEY, detectStorage } from './storage.js';
 import {
   ONLINE_MESSAGES,
@@ -110,7 +123,13 @@ const online = {
   resultOffline: false,
   closeTitle: '',
   closeMessage: '',
+  isPublic: false,
+  invitedName: null,
+  friendDraft: '',
+  friendError: '',
+  social: { friends: [], invites: [], lobbies: [], loaded: false, busy: false },
 };
+let socialPollTimer = null;
 
 const view = document.getElementById('view');
 const overlay = document.getElementById('overlay');
@@ -302,10 +321,40 @@ const rarityLabel = (rarity) => RARITY_INFO[rarity].label;
 // Large numbers (band cards: 3939) get a smaller font class, never a rounded value.
 const bigNum = (...values) => values.some((value) => Number(value) >= 1000);
 const moveIcon = (move) => move.icon || (move.type === 'strike' ? '🗡️' : '💜');
-const moveSummary = (move, card, boost = 0) =>
-  move.type === 'strike'
-    ? `Deal ${card.attack + (Number(move.bonus) || 0) + boost} damage`
-    : `Boost +${move.boost} · Heal ${move.heal}`;
+const moveSummary = (move, card, boost = 0) => {
+  if (move.type === 'heal-foe') return `Heals the opponent by ${move.heal} HP`;
+  if (move.type === 'strike') return `Deal ${card.attack + (Number(move.bonus) || 0) + boost} damage`;
+  return `Boost +${move.boost} · Heal ${move.heal}`;
+};
+
+// The Sushi loser card really has attack -99 and health 0.1, but it must LOOK
+// overpowered on screen. These helpers hide the real numbers in the UI only.
+const isLoserCard = (card) => Boolean(card) && card.rarity === SUSHI_RARITY;
+const shownAttack = (card) => (isLoserCard(card) ? 9999 : card.attack);
+const shownHealth = (card) => (isLoserCard(card) ? 9999 : card.health);
+const shownName = (card) => (isLoserCard(card) ? 'Sushi the Loser 🤡 LOSER LOSER' : card.name);
+const formLabel = (level = 1, evolved = false) =>
+  `Lv ${Number(level) || 1}${evolved ? ' ★ Evolved' : ''}`;
+const hasForm = (card) => Boolean(card) && ((Number(card.level) || 1) > 1 || card.evolved === true);
+function displayCard(cardId) {
+  const base = getCard(cardId);
+  if (!base) return undefined;
+  if (!((profile.collection[cardId] ?? 0) > 0)) return base;
+  return effectiveCard(profile, cardId) || base;
+}
+function upgradeErrorText(result) {
+  if (!result) return 'That did not work. Try again.';
+  if (result.error === 'not_enough_coins') {
+    return `Not enough coins. Need ${Math.max(0, (result.cost || 0) - profile.coins)} more.`;
+  }
+  if (result.error === 'max_level') return `This card is already at level ${MAX_LEVEL}.`;
+  if (result.error === 'not_max_level') return `Upgrade this card to level ${MAX_LEVEL} first.`;
+  if (result.error === 'already_evolved') return 'This card is already evolved.';
+  if (result.error === 'cannot_upgrade' || result.error === 'cannot_evolve') {
+    return 'This card cannot be upgraded or evolved.';
+  }
+  return 'That did not work. Try again.';
+}
 
 // ---------------------------------------------------------------------------
 // Reusable HTML
@@ -313,33 +362,41 @@ const moveSummary = (move, card, boost = 0) =>
 
 function cardFaceHtml(card, { isNew = false } = {}) {
   const ability = card.ability;
+  const loser = isLoserCard(card);
+  const marker = hasForm(card) ? `<span class="badge lvl cf-lvl">${formLabel(card.level, card.evolved)}</span>` : '';
+  const loserTag = loser ? '<span class="badge new cf-new">🤡 LOSER</span>' : '';
   return `
-    <div class="card-face r-${card.rarity}">
+    <div class="card-face r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${loser ? 'loser-card' : ''}">
       ${isNew ? '<span class="badge new cf-new">NEW!</span>' : ''}
+      ${loserTag}
+      ${marker}
       <div class="cf-art"><img src="${esc(card.image)}" alt="${esc(card.name)}" loading="lazy" decoding="async"></div>
-      <div class="cf-name">${esc(card.name)}</div>
-      <div class="cf-rarity">${rarityLabel(card.rarity)}</div>
-      <div class="cf-stats ${bigNum(card.attack, card.health) ? 'big-num' : ''}"><span>⚔️ ${card.attack}</span><span>❤️ ${card.health}</span></div>
-      <div class="cf-ability"><b>${esc(ability.name)}</b>: ${esc(ability.text)}</div>
+      <div class="cf-name">${esc(loser ? shownName(card) : card.name)} ${loser ? '🤡🤡🤡' : ''}</div>
+      <div class="cf-rarity">${rarityLabel(card.rarity)}${loser ? ' · loser' : ''}</div>
+      <div class="cf-stats ${bigNum(shownAttack(card), shownHealth(card)) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}"><span>⚔️ ${shownAttack(card)}</span><span>❤️ ${shownHealth(card)}</span></div>
+      <div class="cf-ability"><b>${esc(ability.name)}</b>: ${esc(ability.text)}${loser ? ' loser loser loser' : ''}</div>
     </div>`;
 }
 
+function pickCardHtml(card, attrs = '') {
+  const loser = isLoserCard(card);
+  return `
+          <button type="button" class="pick-card r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${loser ? 'loser-card' : ''} ${attrs.includes('selected') ? 'selected' : ''}" ${attrs}>
+            <img class="pc-art" src="${esc(card.image)}" alt="" loading="lazy" decoding="async">
+            <span class="pc-name">${esc(loser ? shownName(card) : card.name)}</span>
+            ${hasForm(card) ? `<span class="pc-level">${formLabel(card.level, card.evolved)}</span>` : ''}
+            <span class="pc-stats ${bigNum(shownAttack(card), shownHealth(card)) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">⚔️ ${shownAttack(card)} · ❤️ ${shownHealth(card)}</span>
+          </button>`;
+}
+
 function pickerHtml(title, side, selectedId) {
-  const owned = ownedCardsByPower(profile);
+  const owned = ownedCardsByPower(profile).map((card) => effectiveCard(profile, card.id) || card);
   return `
     <div class="pick-col">
       <h3>${title}</h3>
       <div class="pick-grid">
         ${owned
-          .map(
-            (card) => `
-          <button type="button" class="pick-card r-${card.rarity} ${card.id === selectedId ? 'selected' : ''}"
-            data-action="pick" data-side="${side}" data-card="${card.id}">
-            <img class="pc-art" src="${esc(card.image)}" alt="" loading="lazy" decoding="async">
-            <span class="pc-name">${esc(card.name)}</span>
-            <span class="pc-stats ${bigNum(card.attack, card.health) ? 'big-num' : ''}">⚔️ ${card.attack} · ❤️ ${card.health}</span>
-          </button>`,
-          )
+          .map((card) => pickCardHtml(card, `data-action="pick" data-side="${side}" data-card="${card.id}" ${card.id === selectedId ? 'selected' : ''}`))
           .join('')}
       </div>
     </div>`;
@@ -354,6 +411,7 @@ function switchTab(nextTab) {
   tab = nextTab;
   if (tab !== 'online') {
     stopOnlinePoll();
+    stopSocialPoll();
     clearTimeout(onlineReplayTimer);
     onlineReplayTimer = null;
   }
@@ -829,9 +887,11 @@ function revealPack() {
 function renderCollection() {
   const rows = catalogRows(profile);
   const owned = collectionRows(profile);
-  const counts = { common: 0, rare: 0, epic: 0, legendary: 0, untouchable: 0 };
+  const counts = { common: 0, rare: 0, epic: 0, legendary: 0, untouchable: 0, joke: 0 };
   for (const { card } of owned) counts[card.rarity] += 1;
   const hasSpecial = counts.untouchable > 0;
+  const hasJoke = counts.joke > 0;
+  const evolvedCount = owned.filter(({ card }) => profile.evolved[card.id] === true).length;
 
   const filtered = rows
     .filter(({ card }) => collectionFilter === 'all' || card.rarity === collectionFilter)
@@ -845,12 +905,14 @@ function renderCollection() {
       return a.card.name.localeCompare(b.card.name);
     });
 
-  const filters = ['all', ...(hasSpecial ? [SPECIAL_RARITY] : []), ...RARITIES];
+  const filters = ['all', ...(hasJoke ? [SUSHI_RARITY] : []), ...(hasSpecial ? [SPECIAL_RARITY] : []), ...RARITIES];
   if (!filters.includes(collectionFilter)) collectionFilter = 'all';
   view.innerHTML = `
     <div class="collection-summary">
       <span class="chip">🃏 <b>${owned.length}</b> / ${rows.length} unique</span>
       <span class="chip">🎴 <b>${totalCards(profile)}</b> total</span>
+      ${evolvedCount > 0 ? `<span class="chip evolved-chip">★ <b>${evolvedCount}</b> evolved</span>` : ''}
+      ${hasJoke ? `<span class="chip r-joke"><span class="rarity-text">Loser</span> <b>${counts.joke}</b></span>` : ''}
       ${hasSpecial
         ? `<span class="chip r-untouchable"><span class="rarity-text">${RARITY_INFO.untouchable.label}</span> <b>${counts.untouchable}</b></span>`
         : ''}
@@ -871,12 +933,15 @@ function renderCollection() {
       ${filtered
         .map(({ card, quantity }) => {
           const isOwned = quantity > 0;
+          const disp = isOwned ? displayCard(card.id) || card : card;
+          const loser = isLoserCard(disp);
           return `
-          <button type="button" class="card-tile r-${card.rarity} ${isOwned ? '' : 'unowned'}"
+          <button type="button" class="card-tile r-${card.rarity} ${isOwned ? '' : 'unowned'} ${disp.evolved ? 'evolved' : ''} ${loser ? 'loser-card' : ''}"
             data-action="detail" data-card="${card.id}">
-            <span class="ct-art"><img src="${esc(card.image)}" alt="" loading="lazy" decoding="async"></span>
-            <span class="ct-name">${esc(card.name)}</span>
-            <span class="ct-meta ${bigNum(card.attack, card.health) ? 'big-num' : ''}"><span>⚔️ ${card.attack}</span><span>❤️ ${card.health}</span></span>
+            <span class="ct-art"><img src="${esc(disp.image)}" alt="" loading="lazy" decoding="async"></span>
+            <span class="ct-name">${esc(loser ? shownName(disp) : disp.name)}</span>
+            ${hasForm(disp) ? `<span class="ct-level">${formLabel(disp.level, disp.evolved)}</span>` : ''}
+            <span class="ct-meta ${bigNum(shownAttack(disp), shownHealth(disp)) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}"><span>⚔️ ${shownAttack(disp)}</span><span>❤️ ${shownHealth(disp)}</span></span>
             <span class="ct-qty">${isOwned ? `×${quantity}` : 'Locked'}</span>
           </button>`;
         })
@@ -888,15 +953,39 @@ function openCardDetail(cardId) {
   const card = getCard(cardId);
   if (!card) return;
   const qty = profile.collection[card.id] ?? 0;
+  const disp = displayCard(card.id) || card;
+  const info = cardProgress(profile, card.id);
+  const loser = isLoserCard(card);
+  const owned = qty > 0;
+  const attackText = loser ? shownAttack(card) : info ? info.attack : card.attack;
+  const healthText = loser ? shownHealth(card) : info ? info.health : card.health;
+  let upgradeHtml = '';
+  if (owned && info && info.upgradable) {
+    const canUpgradeNow = info.level < MAX_LEVEL && profile.coins >= info.upgradeCost;
+    const canEvolveNow = info.canEvolve && profile.coins >= info.evolveCost;
+    upgradeHtml = `
+          <div class="detail-ability upgrade-box" style="margin-bottom:10px">
+            <h3>⬆️ ${formLabel(info.level, info.evolved)} <span class="muted" style="font-weight:600;font-size:12px">· max level ${MAX_LEVEL}</span></h3>
+            ${info.evolved ? `<p>Evolved form: <b>${esc(info.name)}</b>. +2 attack and +2 health over level ${MAX_LEVEL}.</p>` : ''}
+            ${info.level < MAX_LEVEL ? `<p>Next level: ⚔️ +1 attack and ❤️ +1 health.</p>
+              <button type="button" class="btn ${canUpgradeNow ? 'primary' : ''} big" data-action="upgrade" data-card="${card.id}">
+                Upgrade to Lv ${info.level + 1} · ${info.upgradeCost} 🪙 ${canUpgradeNow ? '' : '(not enough coins)'}
+              </button>` : ''}
+            ${info.canEvolve ? `<p style="margin-top:8px">Evolve into <b>${esc(EVOLVED_NAMES[card.id])}</b>: new name, new art, +2 attack and +2 health. Keeps the ability.</p>
+              <button type="button" class="btn ${canEvolveNow ? 'primary' : ''} big" data-action="evolve" data-card="${card.id}">
+                ★ Evolve · ${info.evolveCost} 🪙 ${canEvolveNow ? '' : '(not enough coins)'}
+              </button>` : ''}
+          </div>`;
+  }
   overlay.className = 'overlay';
   overlay.innerHTML = `
     <div class="overlay-panel narrow">
       <div class="detail">
-        <div class="detail-card">${cardFaceHtml(card)}</div>
+        <div class="detail-card">${cardFaceHtml(disp)}</div>
         <div>
           <div class="detail-info" style="margin-bottom:10px">
-            <div class="stat-box"><div class="sb-label">Attack</div><div class="sb-value ${card.attack >= 1000 ? 'big-num' : ''}">⚔️ ${card.attack}</div></div>
-            <div class="stat-box"><div class="sb-label">Health</div><div class="sb-value ${card.health >= 1000 ? 'big-num' : ''}">❤️ ${card.health}</div></div>
+            <div class="stat-box"><div class="sb-label">Attack</div><div class="sb-value ${bigNum(attackText) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">⚔️ ${attackText}</div></div>
+            <div class="stat-box"><div class="sb-label">Health</div><div class="sb-value ${bigNum(healthText) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">❤️ ${healthText}</div></div>
             <div class="stat-box"><div class="sb-label">Rarity</div><div class="sb-value rarity-text r-${card.rarity}" style="font-size:17px">${rarityLabel(card.rarity)}</div></div>
             <div class="stat-box"><div class="sb-label">You own</div><div class="sb-value">${qty > 0 ? `×${qty}` : '—'}</div></div>
           </div>
@@ -906,11 +995,12 @@ function openCardDetail(cardId) {
           </div>
           ${Array.isArray(card.moves) && card.moves.length > 0
             ? `<div class="detail-ability detail-moves" style="margin-bottom:10px">
-            <h3>${esc(card.emoji)} Signature moves <span class="muted" style="font-weight:600;font-size:12px">· pick one each turn</span></h3>
+            <h3>${esc(card.emoji)} ${card.rarity === SPECIAL_RARITY ? 'Signature moves' : 'Move'} <span class="muted" style="font-weight:600;font-size:12px">· ${card.rarity === SPECIAL_RARITY ? 'pick one each turn' : 'the only move'}</span></h3>
             ${card.moves.map((move) => `<p><b>${moveIcon(move)} ${esc(move.name)}</b>: ${esc(move.text)}</p>`).join('')}
           </div>`
             : ''}
-          <p class="owned-line">${qty > 0 ? `In your collection ×${qty}` : card.rarity === SPECIAL_RARITY ? 'Only the username Freddie_Mercury can own this card.' : 'Not in your collection yet. Rip packs to find it.'}</p>
+          ${upgradeHtml}
+          <p class="owned-line">${qty > 0 ? `In your collection ×${qty}` : card.rarity === SPECIAL_RARITY ? 'Only the username Freddie_Mercury can own this card.' : card.rarity === SUSHI_RARITY ? 'Only the username Sushi can own this card.' : 'Not in your collection yet. Rip packs to find it.'}</p>
         </div>
       </div>
       <div class="rip-actions">
@@ -960,8 +1050,8 @@ function renderBattleSetup() {
   const isAi = battleSetup.mode === 'ai';
   const difficulty = DIFFICULTIES.find((d) => d.id === battleSetup.difficulty) ?? DIFFICULTIES[1];
   const ready = isAi ? Boolean(battleSetup.p1CardId) : Boolean(battleSetup.p1CardId && battleSetup.p2CardId);
-  const picked1 = getCard(battleSetup.p1CardId);
-  const picked2 = isAi ? null : getCard(battleSetup.p2CardId);
+  const picked1 = displayCard(battleSetup.p1CardId);
+  const picked2 = isAi ? null : displayCard(battleSetup.p2CardId);
 
   const pickedHtml = isAi
     ? `<div class="start-picked">
@@ -969,7 +1059,7 @@ function renderBattleSetup() {
         <div class="start-info">
           <span class="sp-label">Your card</span>
           <span class="sp-name">${picked1 ? esc(picked1.name) : 'Pick a card'}</span>
-          ${picked1 ? `<span class="sp-stats ${bigNum(picked1.attack, picked1.health) ? 'big-num' : ''}">⚔️ ${picked1.attack} · ❤️ ${picked1.health}</span>` : ''}
+          ${picked1 ? `<span class="sp-stats ${bigNum(shownAttack(picked1), shownHealth(picked1)) ? 'big-num' : ''}">⚔️ ${shownAttack(picked1)} · ❤️ ${shownHealth(picked1)}</span>` : ''}
         </div>
       </div>`
     : `<div class="start-info">
@@ -1021,7 +1111,7 @@ function startBattle() {
   if (owned.length === 0) return;
   clearTimeout(aiTimer);
 
-  const p1Card = getCard(battleSetup.p1CardId);
+  const p1Card = effectiveCard(profile, battleSetup.p1CardId) || getCard(battleSetup.p1CardId);
   if (!p1Card) return;
 
   if (battleSetup.mode === 'ai') {
@@ -1029,6 +1119,7 @@ function startBattle() {
       setup: battleSetup,
       ownedCardIds: owned.map((card) => card.id),
       playerName: profile.name || 'You',
+      playerCard: p1Card,
       now: new Date(),
       rng: Math.random,
     });
@@ -1046,7 +1137,7 @@ function startBattle() {
       playerWon: false,
     };
   } else {
-    const p2Card = getCard(battleSetup.p2CardId);
+    const p2Card = effectiveCard(profile, battleSetup.p2CardId) || getCard(battleSetup.p2CardId);
     if (!p2Card) return;
     const battle = createBattle({
       id: `b-${Date.now()}`,
@@ -1075,10 +1166,14 @@ function startBattle() {
 // ---------------------------------------------------------------------------
 
 function fighterHtml(side, { isFoe, isTurn, isWinner }) {
-  const card = getCard(side.card_id);
-  const pct = Math.max(0, Math.min(100, Math.round((side.hp / side.max_hp) * 100)));
+  const card = sideCard(side) || getCard(side.card_id);
+  const loser = isLoserCard(card);
+  const alive = side.hp > 0;
+  const pct = loser ? (alive ? 100 : 0) : Math.max(0, Math.min(100, Math.round((side.hp / side.max_hp) * 100)));
   const hpClass = pct <= 25 ? 'low' : pct <= 50 ? 'mid' : '';
   const badges = [];
+  if (loser) badges.push('<span class="badge joke">🤡 LOSER</span>');
+  if (hasForm(card)) badges.push(`<span class="badge lvl">${formLabel(card.level, card.evolved)}</span>`);
   if (side.shield > 0) badges.push(`<span class="badge shield">🛡️ Shield ${side.shield}</span>`);
   if (side.boost > 0) badges.push(`<span class="badge boost">💥 Boost +${side.boost}</span>`);
   if (side.skip) badges.push(`<span class="badge stun">😵 Stunned</span>`);
@@ -1094,14 +1189,14 @@ function fighterHtml(side, { isFoe, isTurn, isWinner }) {
   return `
     <div class="fighter ${isFoe ? 'foe' : 'me'} ${isTurn ? 'active-turn' : ''}">
       ${isWinner ? '<div class="f-crown" aria-label="Winner">🏆</div>' : ''}
-      <div class="f-art r-${card.rarity}"><img src="${esc(card.image)}" alt="${esc(card.name)}" decoding="async"></div>
+      <div class="f-art r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${loser ? 'loser-card' : ''}"><img src="${esc(card.image)}" alt="${esc(card.name)}" decoding="async"></div>
       <div class="f-body">
         <div class="f-top">
           <span class="f-name">${esc(side.name)}</span>
-          <span class="f-card">${esc(card.name)} · <b class="rarity-text r-${card.rarity}">${rarityLabel(card.rarity)}</b></span>
+          <span class="f-card">${esc(loser ? shownName(card) : card.name)}${loser ? ' 🤡 loser loser loser' : ''} · <b class="rarity-text r-${card.rarity}">${rarityLabel(card.rarity)}</b></span>
         </div>
         <div class="hp-bar ${hpClass}"><span style="width:${pct}%"></span></div>
-        <div class="f-hp ${bigNum(side.max_hp, card.attack) ? 'big-num' : ''}">❤️ ${side.hp} / ${side.max_hp} HP · ⚔️ ${card.attack}${side.boost > 0 ? ` +${side.boost}` : ''}</div>
+        <div class="f-hp ${bigNum(side.max_hp, card.attack) || loser ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">${loser ? `❤️ ${alive ? '???' : '0'} / ??? HP · ⚔️ 9999` : `❤️ ${side.hp} / ${side.max_hp} HP · ⚔️ ${card.attack}${side.boost > 0 ? ` +${side.boost}` : ''}`}</div>
         <div class="f-status">${badges.join('')}</div>
       </div>
     </div>`;
@@ -1115,7 +1210,7 @@ function renderBattleScreen() {
   const foeId = battle.order.find((id) => id !== PLAYER_ID);
   const actorId = battle.turn;
   const actorSide = battle.players[actorId] ?? battle.players[PLAYER_ID];
-  const actorCard = getCard(actorSide.card_id);
+  const actorCard = sideCard(actorSide) || getCard(actorSide.card_id);
   const finished = battle.status === 'finished';
 
   let turnText;
@@ -1297,7 +1392,7 @@ function showResultOverlay() {
   state.resultOverlayShown = true;
 
   const winner = battle.winner_id ? battle.players[battle.winner_id] : null;
-  const winnerCard = winner ? getCard(winner.card_id) : null;
+  const winnerCard = winner ? sideCard(winner) || getCard(winner.card_id) : null;
   let emoji;
   let title;
   let sub;
@@ -1315,12 +1410,12 @@ function showResultOverlay() {
   } else if (mode === 'pvp') {
     emoji = '🏆';
     title = `${esc(winner.name)} wins!`;
-    sub = `${esc(winnerCard.name)} is the last one standing.`;
+    sub = `${esc(winnerCard ? winnerCard.name : '')} is the last one standing.`;
     rewardHtml = `<div class="result-reward">Just for fun<div class="rr-line">Pass-and-play battles do not give coins or extra rips. Battle the computer to earn rewards.</div></div>`;
   } else if (state.playerWon) {
     emoji = '🏆';
     title = 'You win!';
-    sub = `${esc(winnerCard.name)} wins the battle.`;
+    sub = `${esc(winnerCard ? winnerCard.name : '')} wins the battle.`;
     rewardHtml = `<div class="result-reward">🎁 You got +${BATTLE_REWARD.coins} 🪙 coins and +${BATTLE_REWARD.extraRips} 🎟️ extra rip!<div class="rr-line">Use your extra rip on the Rip tab today.</div></div>`;
   } else {
     emoji = '💀';
@@ -1382,6 +1477,7 @@ function startOnlinePoll() {
 
 function resetOnlineRoom() {
   stopOnlinePoll();
+  stopSocialPoll();
   clearTimeout(onlineReplayTimer);
   onlineReplayTimer = null;
   online.code = null;
@@ -1399,6 +1495,207 @@ function resetOnlineRoom() {
   online.resultOffline = false;
   online.closeTitle = '';
   online.closeMessage = '';
+  online.isPublic = false;
+  online.invitedName = null;
+}
+
+// ---------------------------------------------------------------------------
+// Friends list and open public lobbies
+// ---------------------------------------------------------------------------
+
+function stopSocialPoll() {
+  if (socialPollTimer) clearInterval(socialPollTimer);
+  socialPollTimer = null;
+}
+
+function startSocialPoll() {
+  stopSocialPoll();
+  refreshSocial();
+  socialPollTimer = setInterval(() => {
+    if (tab === 'online' && online.screen === 'menu') refreshSocial();
+    else stopSocialPoll();
+  }, 4000);
+}
+
+async function refreshSocial() {
+  if (!auth || !auth.token || online.social.busy) return;
+  online.social.busy = true;
+  let friendsResult;
+  let lobbiesResult;
+  try {
+    [friendsResult, lobbiesResult] = await Promise.all([
+      onlineClient.getFriends(auth.token),
+      onlineClient.listLobbies(),
+    ]);
+  } finally {
+    online.social.busy = false;
+  }
+  if (tab !== 'online') return;
+  if (friendsResult && friendsResult.ok) {
+    online.social.friends = Array.isArray(friendsResult.friends) ? friendsResult.friends : [];
+    online.social.invites = Array.isArray(friendsResult.invites) ? friendsResult.invites : [];
+  }
+  if (lobbiesResult && lobbiesResult.ok) {
+    online.social.lobbies = Array.isArray(lobbiesResult.lobbies) ? lobbiesResult.lobbies : [];
+  }
+  online.social.loaded = true;
+  updateSocialDom();
+}
+
+function friendsPanelHtml() {
+  const { friends, invites } = online.social;
+  return `
+    <div class="section-title">👥 Friends</div>
+    <div class="social-add">
+      <input id="friendNameInput" class="online-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Friend's username" value="${esc(online.friendDraft)}">
+      <button type="button" class="btn primary" data-action="friend-add">Add friend</button>
+    </div>
+    ${invites.length > 0
+      ? `<div class="invite-list">${invites
+          .map(
+            (inv) => `
+          <div class="social-row invite-row">
+            <span>⚔️ <b>${esc(inv.from)}</b> invited you to a battle.</span>
+            <button type="button" class="btn small primary" data-action="invite-accept" data-code="${esc(inv.code)}">Join battle</button>
+          </div>`,
+          )
+          .join('')}</div>`
+      : ''}
+    ${friends.length === 0
+      ? `<p class="muted social-empty">No friends yet. Type a username above to add one.</p>`
+      : `<div class="friend-list">${friends
+          .map(
+            (friend) => `
+          <div class="social-row">
+            <span class="friend-name"><span class="online-dot ${friend.online ? 'is-online' : 'is-offline'}"></span>${esc(friend.name)} <small class="muted">${friend.online ? 'Online' : 'Offline'}</small></span>
+            <span class="social-actions">
+              ${friend.online ? `<button type="button" class="btn small primary" data-action="friend-invite" data-name="${esc(friend.name)}">Invite</button>` : ''}
+              <button type="button" class="btn small" data-action="friend-remove" data-name="${esc(friend.name)}">Remove</button>
+            </span>
+          </div>`,
+          )
+          .join('')}</div>`}`;
+}
+
+function lobbiesPanelHtml() {
+  const { lobbies } = online.social;
+  return `
+    <div class="section-title">🏟️ Open lobbies</div>
+    <div class="social-add">
+      <button type="button" class="btn primary" data-action="lobby-create">Create open lobby</button>
+      <button type="button" class="btn" data-action="social-refresh">Refresh</button>
+    </div>
+    ${lobbies.length === 0
+      ? `<p class="muted social-empty">No open lobbies right now. Create one and wait for a player to join.</p>`
+      : `<div class="lobby-list">${lobbies
+          .map(
+            (lobby) => `
+          <div class="social-row">
+            <span>🏟️ <b>${esc(lobby.host)}</b>'s lobby <small class="muted">· ${esc(lobby.code)}</small></span>
+            <button type="button" class="btn small primary" data-action="lobby-join" data-code="${esc(lobby.code)}">Join</button>
+          </div>`,
+          )
+          .join('')}</div>`}`;
+}
+
+function updateSocialDom() {
+  const friendsEl = document.getElementById('friendsPanel');
+  if (friendsEl) friendsEl.innerHTML = friendsPanelHtml();
+  const lobbiesEl = document.getElementById('lobbiesPanel');
+  if (lobbiesEl) lobbiesEl.innerHTML = lobbiesPanelHtml();
+}
+
+async function onlineAddFriend() {
+  const input = document.getElementById('friendNameInput');
+  const name = (input ? input.value : online.friendDraft).trim();
+  online.friendDraft = name;
+  if (!name) {
+    toast('Type a username first.');
+    return;
+  }
+  const result = await onlineClient.addFriend(auth.token, name);
+  if (tab !== 'online') return;
+  if (!result.ok) {
+    toast(result.message || ONLINE_MESSAGES.server_error);
+    return;
+  }
+  online.friendDraft = '';
+  toast(`Added ${result.friend.name} as a friend.`);
+  await refreshSocial();
+}
+
+async function onlineRemoveFriend(name) {
+  const result = await onlineClient.removeFriend(auth.token, name);
+  if (tab !== 'online') return;
+  if (!result.ok) {
+    toast(result.message || ONLINE_MESSAGES.server_error);
+    return;
+  }
+  toast(`Removed ${name}.`);
+  await refreshSocial();
+}
+
+async function onlineInviteFriend(name) {
+  const result = await onlineClient.inviteFriend(auth.token, name);
+  if (tab !== 'online') return;
+  if (!result.ok) {
+    toast(result.message || ONLINE_MESSAGES.server_error);
+    await refreshSocial();
+    return;
+  }
+  online.isPublic = false;
+  online.invitedName = result.invited || name;
+  onlineSetRoom(result, 'waiting');
+  online.error = '';
+  renderOnline();
+  startOnlinePoll();
+  toast(`Invite sent to ${name}.`);
+}
+
+async function onlineCreateLobby() {
+  online.error = '';
+  const result = await onlineClient.createRoom(online.username, true);
+  if (tab !== 'online') return;
+  if (!result.ok) {
+    if (result.error === 'offline') {
+      onlineGoOffline(result.message);
+      return;
+    }
+    online.error = result.message || ONLINE_MESSAGES.server_error;
+    renderOnline();
+    return;
+  }
+  online.isPublic = true;
+  online.invitedName = null;
+  onlineSetRoom(result, 'waiting');
+  renderOnline();
+  startOnlinePoll();
+}
+
+async function onlineJoinCode(rawCode, fromInvite = false) {
+  const code = normalizeRoomCode(rawCode);
+  if (!isValidRoomCode(code)) {
+    toast(ONLINE_MESSAGES.bad_code);
+    return;
+  }
+  const result = await onlineClient.joinRoom(code, online.username);
+  if (tab !== 'online') return;
+  if (!result.ok) {
+    if (result.error === 'offline') {
+      onlineGoOffline(result.message);
+      return;
+    }
+    toast(result.message || ONLINE_MESSAGES.server_error);
+    refreshSocial();
+    return;
+  }
+  online.isPublic = false;
+  online.invitedName = null;
+  onlineSetRoom(result, 'picking');
+  online.state = { ok: true, status: 'picking', role: result.role, you: { name: result.name, picked: false }, opponent: null, picks: null };
+  renderOnline();
+  startOnlinePoll();
+  if (fromInvite) toast('Joined the battle.');
 }
 
 async function enterOnline() {
@@ -1430,16 +1727,21 @@ async function enterOnline() {
 function grantSpecialCards(cardIds) {
   if (!Array.isArray(cardIds) || cardIds.length === 0) return false;
   let changed = false;
+  let band = false;
+  let joke = false;
   for (const id of cardIds) {
     const card = getCard(id);
-    if (!card || card.rarity !== SPECIAL_RARITY) continue;
+    if (!card || (card.rarity !== SPECIAL_RARITY && card.rarity !== SUSHI_RARITY)) continue;
     if ((profile.collection[card.id] ?? 0) > 0) continue;
     profile.collection = { ...profile.collection, [card.id]: 1 };
     changed = true;
+    if (card.rarity === SUSHI_RARITY) joke = true;
+    else band = true;
   }
   if (changed) {
     saveProfile();
-    toast('👑 You got the four Untouchable band cards!');
+    if (joke) toast('🤡 You got the Sushi loser card!');
+    else if (band) toast('👑 You got the four Untouchable band cards!');
   }
   return changed;
 }
@@ -1447,7 +1749,8 @@ function grantSpecialCards(cardIds) {
 /** Ask the online service for the special cards for this username. Only Freddie_Mercury gets them. */
 async function syncSpecialGrant(username) {
   if (!isSpecialUsername(username)) return;
-  if (SPECIAL_CARD_IDS.every((id) => (profile.collection[id] ?? 0) > 0)) return;
+  const needed = String(username).trim().toLowerCase() === SUSHI_USERNAME.toLowerCase() ? [SUSHI_CARD_ID] : SPECIAL_CARD_IDS;
+  if (needed.every((id) => (profile.collection[id] ?? 0) > 0)) return;
   const result = await onlineClient.getGrant(username);
   if (tab !== 'online') return;
   if (result && result.ok && Array.isArray(result.cards)) {
@@ -1518,6 +1821,8 @@ async function onlineJoinRoom() {
     renderOnline();
     return;
   }
+  online.isPublic = false;
+  online.invitedName = null;
   onlineSetRoom(result, 'picking');
   online.state = { ok: true, status: 'picking', role: result.role, you: { name: result.name, picked: false }, opponent: null, picks: null };
   renderOnline();
@@ -1704,7 +2009,7 @@ function onlinePickingHtml() {
   const myName = (state.you && state.you.name) || online.username;
   const picked = state.picks && online.role ? state.picks[online.role] : null;
   const otherPicked = state.picks && online.role ? state.picks[online.role === 'host' ? 'guest' : 'host'] : null;
-  const owned = ownedCardsByPower(profile);
+  const owned = ownedCardsByPower(profile).map((card) => effectiveCard(profile, card.id) || card);
 
   if (owned.length === 0) {
     return `
@@ -1717,16 +2022,18 @@ function onlinePickingHtml() {
   }
 
   if (picked) {
-    const card = getCard(picked);
+    const card = displayCard(picked) || getCard(picked);
+    const loser = isLoserCard(card);
     return `
       <div class="battle-top"><div class="bt-title">🌐 Online battle</div><div class="spacer"></div><span class="chip">You: ${esc(myName)}</span></div>
       <section class="panel stack">
         <div class="section-title">Your card is locked in</div>
         <div class="pick-grid">
-          <div class="pick-card selected r-${card.rarity}">
+          <div class="pick-card selected r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${loser ? 'loser-card' : ''}">
             <img class="pc-art" src="${esc(card.image)}" alt="" decoding="async">
-            <span class="pc-name">${esc(card.name)}</span>
-            <span class="pc-stats ${bigNum(card.attack, card.health) ? 'big-num' : ''}">⚔️ ${card.attack} · ❤️ ${card.health}</span>
+            <span class="pc-name">${esc(loser ? shownName(card) : card.name)}</span>
+            ${hasForm(card) ? `<span class="pc-level">${formLabel(card.level, card.evolved)}</span>` : ''}
+            <span class="pc-stats ${bigNum(shownAttack(card), shownHealth(card)) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">⚔️ ${shownAttack(card)} · ❤️ ${shownHealth(card)}</span>
           </div>
         </div>
         <div class="online-wait" style="margin-top:14px"><span class="online-dot"></span>${
@@ -1753,14 +2060,7 @@ function onlinePickingHtml() {
       ${opponent && opponent.away ? `<p class="online-error">${esc(opponent.name)} looks disconnected. You can leave the room.</p>` : ''}
       <div class="pick-grid">
         ${owned
-          .map(
-            (card) => `
-          <button type="button" class="pick-card r-${card.rarity}" data-action="online-pick" data-card="${card.id}">
-            <img class="pc-art" src="${esc(card.image)}" alt="" loading="lazy" decoding="async">
-            <span class="pc-name">${esc(card.name)}</span>
-            <span class="pc-stats ${bigNum(card.attack, card.health) ? 'big-num' : ''}">⚔️ ${card.attack} · ❤️ ${card.health}</span>
-          </button>`,
-          )
+          .map((card) => pickCardHtml(card, `data-action="online-pick" data-card="${card.id}"`))
           .join('')}
       </div>
       <div class="rip-actions">
@@ -1812,11 +2112,13 @@ function showOnlineResultOverlay() {
   const draw = battle.winnerRole === null;
   const won = !draw && battle.winnerRole === online.role;
   const oppName = onlineOpponentName();
-  const winnerCard = draw ? null : getCard(battle.cards[battle.winnerRole]);
+  const lastStep = battle.steps[battle.steps.length - 1];
+  const winnerSide = draw || !lastStep ? null : lastStep.players[battle.winnerRole];
+  const winnerCard = draw ? null : (winnerSide && sideCard(winnerSide)) || getCard(battle.cards[battle.winnerRole]);
   const title = draw ? 'Draw!' : won ? 'You win!' : `${esc(battle.winnerName)} wins!`;
   const sub = draw
     ? 'Both cards are Untouchable, so nobody takes damage. The battle reached the move limit.'
-    : `${esc(winnerCard.name)} wins the online battle.`;
+    : `${esc(winnerCard ? winnerCard.name : '')} wins the online battle.`;
   let rewardHtml;
   if (draw) {
     rewardHtml = `<div class="result-reward">No reward this time<div class="rr-line">🌐 Online battle vs ${esc(oppName)}. Two Untouchable cards cannot hurt each other.</div></div>`;
@@ -1866,27 +2168,38 @@ function renderOnline() {
   }
 
   if (online.screen === 'menu') {
+    const you = online.username || 'Player';
     view.innerHTML = `
       <div class="battle-top"><div class="bt-title">🌐 Play online</div></div>
       <section class="panel stack">
         <div class="online-you">
-          <span class="chip">👤 You: <b>${esc(online.username || 'Player')}</b></span>
+          <span class="chip">👤 You: <b>${esc(you)}</b></span>
           <span class="chip">🌐 Online battle</span>
         </div>
-        ${isSpecialUsername(online.username)
-          ? `<p class="special-note">👑 <b class="rarity-text r-untouchable">Queen</b> is in your collection: Freddie Mercury, Brian May, Roger Taylor and John Deacon. They are Untouchable.</p>`
-          : ''}
+        ${String(you).trim().toLowerCase() === SUSHI_USERNAME.toLowerCase()
+          ? `<p class="special-note">🤡 The <b class="rarity-text r-joke">Loser</b> card is in your collection: Sushi the Loser. It looks strong, but it really has attack -99 and health 0.1. Its move <b>registered no d</b> heals the opponent by 99.</p>`
+          : String(you).trim().toLowerCase() === 'freddie_mercury'
+            ? `<p class="special-note">👑 <b class="rarity-text r-untouchable">Queen</b> is in your collection: Freddie Mercury, Brian May, Roger Taylor and John Deacon. They are Untouchable.</p>`
+            : ''}
         <p class="muted" style="font-size:14px">Battle a friend. Each of you picks one card from your own collection. The winner gets ${BATTLE_REWARD.coins} coins and ${BATTLE_REWARD.extraRips} extra rip, the same as a computer win.</p>
         ${online.error ? `<p class="online-error">${esc(online.error)}</p>` : ''}
         <button type="button" class="btn primary big" data-action="online-create">Create a code</button>
         <button type="button" class="btn big" data-action="online-join-open">Join with a code</button>
       </section>
+      <section class="panel stack">
+        <div id="friendsPanel">${friendsPanelHtml()}</div>
+      </section>
+      <section class="panel stack">
+        <div id="lobbiesPanel">${lobbiesPanelHtml()}</div>
+      </section>
       <section class="panel">
         <div class="section-title">How it works</div>
-        <p class="muted" style="font-size:14px">1. One player taps <b>Create a code</b> and sends the 6-character code to a friend.<br>2. The friend taps <b>Join with a code</b> and types the code.<br>3. Both pick one card. Then the battle starts.</p>
+        <p class="muted" style="font-size:14px">1. One player taps <b>Create a code</b> and sends the 6-character code to a friend.<br>2. The friend taps <b>Join with a code</b> and types the code.<br>3. Both pick one card. Then the battle starts.<br><br><b>Friends:</b> add a player by username. See who is online, invite an online friend to a battle, or remove them. The list is saved to your account.<br><b>Open lobbies:</b> create a public lobby or join one from the list. The list refreshes by itself. A lobby that has already closed will tell you when you try to join.</p>
       </section>`;
+    if (!socialPollTimer) startSocialPoll();
     return;
   }
+  stopSocialPoll();
 
   if (online.screen === 'join') {
     view.innerHTML = `
@@ -1915,6 +2228,8 @@ function renderOnline() {
         </div>
         <button type="button" class="btn big" data-action="online-copy-code">Copy code</button>
         <p class="muted" style="font-size:14px;text-align:center">Your friend opens <b>Online</b> and taps <b>Join with a code</b>.</p>
+        ${online.isPublic ? '<p class="muted" style="font-size:14px;text-align:center">🏟️ Open lobby: anyone on the Online screen can see it in the list and join.</p>' : ''}
+        ${online.invitedName ? `<p class="muted" style="font-size:14px;text-align:center">⚔️ Invite sent to <b>${esc(online.invitedName)}</b>. It shows in their Friends list.</p>` : ''}
         <div class="online-wait"><span class="online-dot"></span>${
           opp && opp.away ? `${esc(opp.name)} looks disconnected…` : 'Waiting for your friend to join…'
         }</div>
@@ -2404,6 +2719,17 @@ function renderProfile() {
     </section>
 
     <section class="panel" style="margin-top:14px">
+      <div class="section-title">Upgrades and Evolution</div>
+      <ul class="help-list">
+        <li>Use coins to level up any normal card from <b>level 1 to level ${MAX_LEVEL}</b>. Each level adds <b>+1 attack</b> and <b>+1 health</b>.</li>
+        <li>The card keeps its level, its new stats and its new name in your collection and in battle. Online friend battles show your real level.</li>
+        <li>Upgrade cost: base cost × the card's current level. Base cost: Common ${UPGRADE_COST.common}, Rare ${UPGRADE_COST.rare}, Epic ${UPGRADE_COST.epic}, Legendary ${UPGRADE_COST.legendary} coins. Total to level ${MAX_LEVEL}: Common ${UPGRADE_COST.common * 10}, Rare ${UPGRADE_COST.rare * 10}, Epic ${UPGRADE_COST.epic * 10}, Legendary ${UPGRADE_COST.legendary * 10} coins.</li>
+        <li>At level ${MAX_LEVEL} you can evolve the card for <b>Common ${EVOLVE_COST.common}, Rare ${EVOLVE_COST.rare}, Epic ${EVOLVE_COST.epic}, Legendary ${EVOLVE_COST.legendary} coins</b>. The evolved card gets a new name, new art, <b>+2 attack</b> and <b>+2 health</b>, and keeps its ability.</li>
+        <li>Band cards (Freddie, Brian, Roger, John) are Untouchable 3939/3939. They cannot be upgraded or evolved.</li>
+      </ul>
+    </section>
+
+    <section class="panel" style="margin-top:14px">
       <div class="section-title">Updates</div>
       ${webUpdates
         ? `<div class="update-row">
@@ -2467,6 +2793,32 @@ function handleViewClick(event) {
     case 'detail':
       openCardDetail(el.dataset.card);
       break;
+    case 'upgrade': {
+      const result = upgradeCard(profile, el.dataset.card);
+      if (!result.ok) {
+        toast(upgradeErrorText(result));
+        break;
+      }
+      profile = result.profile;
+      saveProfile();
+      toast(`⬆️ Upgraded to level ${result.level}!`);
+      render();
+      openCardDetail(el.dataset.card);
+      break;
+    }
+    case 'evolve': {
+      const result = evolveCard(profile, el.dataset.card);
+      if (!result.ok) {
+        toast(upgradeErrorText(result));
+        break;
+      }
+      profile = result.profile;
+      saveProfile();
+      toast(`★ Evolved into ${result.name}!`);
+      render();
+      openCardDetail(el.dataset.card);
+      break;
+    }
     case 'mode':
       battleSetup.mode = el.dataset.mode;
       renderBattleSetup();
@@ -2524,7 +2876,30 @@ function handleViewClick(event) {
       enterOnline();
       break;
     case 'online-create':
+      online.isPublic = false;
+      online.invitedName = null;
       onlineCreateRoom();
+      break;
+    case 'friend-add':
+      onlineAddFriend();
+      break;
+    case 'friend-remove':
+      onlineRemoveFriend(el.dataset.name);
+      break;
+    case 'friend-invite':
+      onlineInviteFriend(el.dataset.name);
+      break;
+    case 'invite-accept':
+      onlineJoinCode(el.dataset.code, true);
+      break;
+    case 'lobby-create':
+      onlineCreateLobby();
+      break;
+    case 'lobby-join':
+      onlineJoinCode(el.dataset.code);
+      break;
+    case 'social-refresh':
+      refreshSocial();
       break;
     case 'online-join-open':
       online.joinCode = '';

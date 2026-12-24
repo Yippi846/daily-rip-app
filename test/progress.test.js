@@ -294,7 +294,7 @@ test('pending progress helpers keep unsynced saves per username across sign out 
 });
 
 test('d1 store adapter keeps progress in the progress table', async () => {
-  const tables = { usernames: new Map(), credentials: new Map(), sessions: new Map(), progress: new Map() };
+  const tables = { usernames: new Map(), credentials: new Map(), sessions: new Map(), progress: new Map(), presence: new Map() };
   const db = {
     prepare(sql) {
       const stmt = {
@@ -305,6 +305,10 @@ test('d1 store adapter keeps progress in the progress table', async () => {
         },
         async run() {
           if (sql.startsWith('CREATE TABLE')) return { success: true };
+          if (sql.startsWith('INSERT INTO presence')) {
+            tables.presence.set(stmt.args[0], stmt.args[1]);
+            return { meta: { changes: 1 } };
+          }
           if (sql.startsWith('INSERT OR IGNORE INTO usernames')) {
             const [key, name, created] = stmt.args;
             if (tables.usernames.has(key)) return { meta: { changes: 0 } };
@@ -330,6 +334,9 @@ test('d1 store adapter keeps progress in the progress table', async () => {
           throw new Error(`Unexpected SQL: ${sql}`);
         },
         async first() {
+          if (sql.startsWith('SELECT last_seen FROM presence')) {
+            return tables.presence.has(stmt.args[0]) ? { last_seen: tables.presence.get(stmt.args[0]) } : null;
+          }
           if (sql.startsWith('SELECT name_key FROM usernames')) {
             return tables.usernames.has(stmt.args[0]) ? { name_key: stmt.args[0] } : null;
           }

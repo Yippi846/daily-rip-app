@@ -298,7 +298,7 @@ test('client helpers call the account routes and report offline in plain words',
 });
 
 test('d1 store adapter: accounts, password hashes and sessions in D1 tables', async () => {
-  const tables = { usernames: new Map(), credentials: new Map(), sessions: new Map() };
+  const tables = { usernames: new Map(), credentials: new Map(), sessions: new Map(), presence: new Map() };
   const db = {
     prepare(sql) {
       const stmt = {
@@ -309,6 +309,10 @@ test('d1 store adapter: accounts, password hashes and sessions in D1 tables', as
         },
         async run() {
           if (sql.startsWith('CREATE TABLE')) return { success: true };
+          if (sql.startsWith('INSERT INTO presence')) {
+            tables.presence.set(stmt.args[0], stmt.args[1]);
+            return { meta: { changes: 1 } };
+          }
           if (sql.startsWith('INSERT OR IGNORE INTO usernames')) {
             const [key, name, created] = stmt.args;
             if (tables.usernames.has(key)) return { meta: { changes: 0 } };
@@ -333,6 +337,9 @@ test('d1 store adapter: accounts, password hashes and sessions in D1 tables', as
           throw new Error(`Unexpected SQL: ${sql}`);
         },
         async first() {
+          if (sql.startsWith('SELECT last_seen FROM presence')) {
+            return tables.presence.has(stmt.args[0]) ? { last_seen: tables.presence.get(stmt.args[0]) } : null;
+          }
           if (sql.startsWith('SELECT name_key FROM usernames')) {
             return tables.usernames.has(stmt.args[0]) ? { name_key: stmt.args[0] } : null;
           }

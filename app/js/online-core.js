@@ -18,11 +18,25 @@
 //   POST /api/rooms/pick                { code, token, cardId }
 //   POST /api/rooms/leave               { code, token }
 //   POST /api/rooms/reward              { code, token }          -> reward, once, winner only
+//   GET  /api/friends?token=..          -> { ok, friends, invites }
+//   POST /api/friends/add               { token, name }          -> { ok, friend }
+//   POST /api/friends/remove            { token, name }          -> { ok }
+//   POST /api/friends/invite            { token, name }          -> room { code, token, role } for the host
+//   GET  /api/lobbies                   -> { ok, lobbies }        (open public rooms)
+//   POST /api/rooms { name, public: true } makes an open public lobby
 
-import { SPECIAL_CARD_IDS, getCard, isSpecialCard } from './cards.js';
+import {
+  ALL_SPECIAL_CARD_IDS,
+  SPECIAL_CARD_IDS,
+  SUSHI_CARD_ID,
+  SUSHI_USERNAME,
+  getCard,
+  isSpecialCard,
+} from './cards.js';
 import { BATTLE_REWARD, applyAction, createBattle } from './game.js';
 import { chooseAiAction } from './ai.js';
 import { mergeProfiles, normalizeProfile } from './profile.js';
+import { battleCard } from './upgrade.js';
 
 // The four special band cards belong to this username only.
 export const SPECIAL_USERNAME = 'Freddie_Mercury';
@@ -37,6 +51,9 @@ export const AWAY_MS = 20 * 1000;
 export const ONLINE_DIFFICULTY = 'normal';
 export const MAX_BATTLE_STEPS = 160;
 export const ROOM_OLD_MS = 24 * 60 * 60 * 1000;
+export const ONLINE_WINDOW_MS = 30 * 1000;
+export const MAX_FRIENDS = 50;
+export const MAX_LOBBIES = 50;
 export const PASSWORD_MIN = 6;
 export const PASSWORD_MAX = 128;
 export const PASSWORD_ITERATIONS = 100000;
@@ -64,6 +81,10 @@ export const ERROR_MESSAGES = {
   bad_card: 'Pick one of your own cards.',
   not_finished: 'The battle is not over yet.',
   room_closed: 'Your friend left the room.',
+  friend_self: 'You cannot add yourself as a friend.',
+  friend_not_found: 'No account with that name.',
+  friend_limit: 'Your friends list is full (50 friends).',
+  not_friends: 'Add this player as a friend first.',
   server_error: 'The online service had a problem. Try again.',
   no_service: 'Online play needs internet.',
 };
@@ -176,6 +197,18 @@ export function isFreddieUsername(name) {
   return usernameKey(name) === usernameKey(SPECIAL_USERNAME);
 }
 
+/** True only for the Sushi account (usernames are case-insensitive keys). */
+export function isSushiUsername(name) {
+  return usernameKey(name) === usernameKey(SUSHI_USERNAME);
+}
+
+/** Special cards an account gets from the service: band cards for Freddie, the loser card for Sushi. */
+export function grantedCardsFor(name) {
+  if (isFreddieUsername(name)) return [...SPECIAL_CARD_IDS];
+  if (isSushiUsername(name)) return [SUSHI_CARD_ID];
+  return [];
+}
+
 export function normalizeRoomCode(raw) {
   return String(raw ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
@@ -217,12 +250,18 @@ export function memoryStore() {
   const credentials = new Map();
   const sessions = new Map();
   const progress = new Map();
+  const friends = new Map();
+  const presence = new Map();
+  const invites = new Map();
   const store = {
     usernames,
     rooms,
     credentials,
     sessions,
     progress,
+    friends,
+    presence,
+    invites,
     async init() {},
     async claimUsername(key, name, now) {
       if (usernames.has(key)) return false;
@@ -277,6 +316,49 @@ export function memoryStore() {
         if (room.expiresAt < now - ROOM_OLD_MS) rooms.delete(code);
       }
     },
+    async listFriends(key) {
+      return [...(friends.get(key) || [])];
+    },
+    async addFriend(key, friendKey, now) {
+      const set = friends.get(key) || new Set();
+      set.add(friendKey);
+      friends.set(key, set);
+      return true;
+    },
+    async removeFriend(key, friendKey) {
+      const set = friends.get(key);
+      if (set) set.delete(friendKey);
+      return true;
+    },
+    async touchPresence(key, now) {
+      presence.set(key, now);
+      return true;
+    },
+    async getPresence(key) {
+      return presence.has(key) ? presence.get(key) : null;
+    },
+    async putInvite(toKey, invite) {
+      invites.set(toKey, clone(invite));
+      return true;
+    },
+    async getInvite(toKey) {
+      const row = invites.get(toKey);
+      return row ? clone(row) : null;
+    },
+    async deleteInvite(toKey) {
+      invites.delete(toKey);
+      return true;
+    },
+    async listPublicRooms(now) {
+      const out = [];
+      for (const room of rooms.values()) {
+        if (!room.public) continue;
+        if (room.status !== 'waiting' || room.players.guest) continue;
+        if (now >= room.expiresAt) continue;
+        out.push(clone(room));
+      }
+      return out;
+    },
   };
   return store;
 }
@@ -310,6 +392,19 @@ export function d1Store(db) {
         await db
           .prepare(
             'CREATE TABLE IF NOT EXISTS progress (name_key TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL)',
+          )
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS friends (name_key TEXT NOT NULL, friend_key TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (name_key, friend_key))',
+          )
+          .run();
+        await db
+          .prepare('CREATE TABLE IF NOT EXISTS presence (name_key TEXT PRIMARY KEY, last_seen INTEGER NOT NULL)')
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS invites (to_key TEXT PRIMARY KEY, data TEXT NOT NULL, created_at INTEGER NOT NULL)',
           )
           .run();
       })().catch((error) => {
@@ -426,6 +521,83 @@ export function d1Store(db) {
       await ready();
       await db.prepare('DELETE FROM rooms WHERE expires_at < ?').bind(now - ROOM_OLD_MS).run();
     },
+    async listFriends(key) {
+      await ready();
+      const rows = await db.prepare('SELECT friend_key FROM friends WHERE name_key = ?').bind(key).all();
+      return ((rows && rows.results) || []).map((row) => row.friend_key);
+    },
+    async addFriend(key, friendKey, now) {
+      await ready();
+      await db
+        .prepare('INSERT OR IGNORE INTO friends (name_key, friend_key, created_at) VALUES (?, ?, ?)')
+        .bind(key, friendKey, now)
+        .run();
+      return true;
+    },
+    async removeFriend(key, friendKey) {
+      await ready();
+      await db.prepare('DELETE FROM friends WHERE name_key = ? AND friend_key = ?').bind(key, friendKey).run();
+      return true;
+    },
+    async touchPresence(key, now) {
+      await ready();
+      await db
+        .prepare(
+          'INSERT INTO presence (name_key, last_seen) VALUES (?, ?) ON CONFLICT(name_key) DO UPDATE SET last_seen = excluded.last_seen',
+        )
+        .bind(key, now)
+        .run();
+      return true;
+    },
+    async getPresence(key) {
+      await ready();
+      const row = await db.prepare('SELECT last_seen FROM presence WHERE name_key = ?').bind(key).first();
+      return row ? row.last_seen : null;
+    },
+    async putInvite(toKey, invite) {
+      await ready();
+      await db
+        .prepare(
+          'INSERT INTO invites (to_key, data, created_at) VALUES (?, ?, ?) ON CONFLICT(to_key) DO UPDATE SET data = excluded.data, created_at = excluded.created_at',
+        )
+        .bind(toKey, JSON.stringify(invite), invite.at || Date.now())
+        .run();
+      return true;
+    },
+    async getInvite(toKey) {
+      await ready();
+      const row = await db.prepare('SELECT data FROM invites WHERE to_key = ?').bind(toKey).first();
+      if (!row) return null;
+      try {
+        return JSON.parse(row.data);
+      } catch {
+        return null;
+      }
+    },
+    async deleteInvite(toKey) {
+      await ready();
+      await db.prepare('DELETE FROM invites WHERE to_key = ?').bind(toKey).run();
+      return true;
+    },
+    async listPublicRooms(now) {
+      await ready();
+      const rows = await db
+        .prepare('SELECT data FROM rooms WHERE expires_at > ? ORDER BY expires_at DESC LIMIT 200')
+        .bind(now)
+        .all();
+      const out = [];
+      for (const row of (rows && rows.results) || []) {
+        try {
+          const room = JSON.parse(row.data);
+          if (room && room.public && room.status === 'waiting' && room.players && room.players.host && !room.players.guest) {
+            out.push(room);
+          }
+        } catch {
+          // Skip a broken room row.
+        }
+      }
+      return out;
+    },
   };
 }
 
@@ -443,8 +615,9 @@ export async function claimUsername(store, rawName, { now = Date.now() } = {}) {
   const key = usernameKey(checked.name);
   const created = await store.claimUsername(key, checked.name, now);
   if (!created) return fail('username_taken');
-  if (isFreddieUsername(checked.name)) {
-    return { ok: true, name: checked.name, granted: [...SPECIAL_CARD_IDS] };
+  const granted = grantedCardsFor(checked.name);
+  if (granted.length > 0) {
+    return { ok: true, name: checked.name, granted };
   }
   return { ok: true, name: checked.name };
 }
@@ -455,8 +628,9 @@ export async function claimUsername(store, rawName, { now = Date.now() } = {}) {
  */
 export function specialGrant(rawName) {
   const checked = validateUsername(rawName);
-  if (checked.ok && isFreddieUsername(checked.name)) {
-    return { ok: true, name: checked.name, cards: [...SPECIAL_CARD_IDS] };
+  if (checked.ok) {
+    const cards = grantedCardsFor(checked.name);
+    if (cards.length > 0) return { ok: true, name: checked.name, cards };
   }
   return { ok: true, cards: [] };
 }
@@ -467,7 +641,8 @@ export function specialGrant(rawName) {
 
 function accountResult(name, token, extra = {}) {
   const result = { ok: true, name, token, ...extra };
-  if (isFreddieUsername(name)) result.granted = [...SPECIAL_CARD_IDS];
+  const granted = grantedCardsFor(name);
+  if (granted.length > 0) result.granted = granted;
   return result;
 }
 
@@ -495,6 +670,7 @@ export async function signUpAccount(store, { name, password, now = Date.now() } 
   const stored = await store.putCredential(key, await hashPassword(pw.password), now);
   if (!stored) return fail('account_exists');
   const token = await startSession(store, key, now);
+  await store.touchPresence(key, now);
   return accountResult(canonical, token);
 }
 
@@ -522,19 +698,22 @@ export async function signInAccount(store, { name, password, now = Date.now() } 
     }
   }
   const token = await startSession(store, key, now);
+  await store.touchPresence(key, now);
   return accountResult(canonical, token);
 }
 
 /** Check a saved session token and return the signed-in name. */
-export async function getSessionAccount(store, { token } = {}) {
+export async function getSessionAccount(store, { token, now = Date.now() } = {}) {
   const clean = typeof token === 'string' ? token.trim() : '';
   if (!clean) return fail('bad_session');
   const session = await store.getSession(await sha256Hex(clean));
   if (!session) return fail('bad_session');
   const name = await store.getName(session.nameKey);
   if (!name) return fail('bad_session');
+  await store.touchPresence(session.nameKey, now);
   const result = { ok: true, name };
-  if (isFreddieUsername(name)) result.granted = [...SPECIAL_CARD_IDS];
+  const granted = grantedCardsFor(name);
+  if (granted.length > 0) result.granted = granted;
   return result;
 }
 
@@ -557,13 +736,13 @@ async function sessionNameKey(store, token) {
   return session.nameKey;
 }
 
-/** The four band cards belong only to the Freddie_Mercury account. */
+/** The band cards belong only to Freddie_Mercury. The loser card belongs only to Sushi. */
 function applySpecialCards(name, profile) {
   const collection = { ...profile.collection };
   let changed = false;
-  const freddie = isFreddieUsername(name);
-  for (const id of SPECIAL_CARD_IDS) {
-    if (freddie) {
+  const allowed = grantedCardsFor(name);
+  for (const id of ALL_SPECIAL_CARD_IDS) {
+    if (allowed.includes(id)) {
       if (!((collection[id] ?? 0) > 0)) {
         collection[id] = 1;
         changed = true;
@@ -577,11 +756,12 @@ function applySpecialCards(name, profile) {
 }
 
 /** Read the saved progress of the signed-in account. */
-export async function getAccountProgress(store, { token } = {}) {
+export async function getAccountProgress(store, { token, now = Date.now() } = {}) {
   const key = await sessionNameKey(store, token);
   if (!key) return fail('bad_session');
   const name = await store.getName(key);
   if (!name) return fail('bad_session');
+  await store.touchPresence(key, now);
   const row = await store.getProgress(key);
   const progress = applySpecialCards(name, normalizeProfile(row ? row.profile : null));
   return { ok: true, name, progress, updatedAt: row ? row.updatedAt : null };
@@ -600,6 +780,7 @@ export async function saveAccountProgress(
   if (!key) return fail('bad_session');
   const name = await store.getName(key);
   if (!name) return fail('bad_session');
+  await store.touchPresence(key, now);
   const incoming = normalizeProfile(raw);
   let next = incoming;
   if (!reset) {
@@ -616,8 +797,10 @@ export async function saveAccountProgress(
 // ---------------------------------------------------------------------------
 
 export function simulateOnlineBattle({ host, guest, now = Date.now(), rng = Math.random }) {
-  const hostCard = getCard(host.cardId);
-  const guestCard = getCard(guest.cardId);
+  // Use the real card from each player's collection (level and evolved form)
+  // when it is given, else the catalog card.
+  const hostCard = host.card && host.card.id === host.cardId ? host.card : getCard(host.cardId);
+  const guestCard = guest.card && guest.card.id === guest.cardId ? guest.card : getCard(guest.cardId);
   if (!hostCard || !guestCard) throw new Error('Unknown card in online battle');
   const battle = createBattle({
     id: `online-${now}`,
@@ -731,7 +914,7 @@ async function loadRoom(store, rawCode, now) {
   return { room, code };
 }
 
-export async function createRoom(store, { name, now = Date.now(), rng = Math.random } = {}) {
+export async function createRoom(store, { name, now = Date.now(), rng = Math.random, isPublic = false, invitedName = null } = {}) {
   const checked = validateUsername(name);
   if (!checked.ok) return checked;
   const claimed = await store.hasUsername(usernameKey(checked.name));
@@ -756,6 +939,8 @@ export async function createRoom(store, { name, now = Date.now(), rng = Math.ran
     status: 'waiting',
     closedReason: null,
     closedBy: null,
+    public: Boolean(isPublic),
+    invitedName: invitedName || null,
     players: {
       host: {
         role: 'host',
@@ -793,6 +978,7 @@ export async function joinRoom(store, { code: rawCode, name, now = Date.now(), r
   if (usernameKey(room.players.host.name) === usernameKey(checked.name)) return fail('same_room');
   if (room.status !== 'waiting' || room.players.guest) return fail(room.status === 'closed' ? 'room_closed' : 'full');
 
+  room.public = false;
   room.players.guest = {
     role: 'guest',
     name: checked.name,
@@ -841,16 +1027,30 @@ export async function pickCard(
   if (me.cardId) return fail('already_picked');
   const card = getCard(cardId);
   if (!card) return fail('bad_card');
-  // Only Freddie_Mercury can fight with any of the Untouchable band cards.
-  if (isSpecialCard(card) && !isFreddieUsername(me.name)) return fail('bad_card');
+  // Only Freddie_Mercury can fight with the Untouchable band cards, and only
+  // Sushi can fight with the loser card.
+  if (card.rarity === 'untouchable' && !isFreddieUsername(me.name)) return fail('bad_card');
+  if (card.id === SUSHI_CARD_ID && !isSushiUsername(me.name)) return fail('bad_card');
 
   me.cardId = card.id;
   me.lastSeen = now;
+  // The real battle card comes from this account's saved progress on the
+  // service: level, evolved form and stats. A player cannot fake a level.
+  const saved = await store.getProgress(usernameKey(me.name));
+  me.card = battleCard(saved ? saved.profile : null, card.id);
 
   if (room.players.host.cardId && room.players.guest.cardId) {
     room.battle = simulateOnlineBattle({
-      host: { name: room.players.host.name, cardId: room.players.host.cardId },
-      guest: { name: room.players.guest.name, cardId: room.players.guest.cardId },
+      host: {
+        name: room.players.host.name,
+        cardId: room.players.host.cardId,
+        card: room.players.host.card,
+      },
+      guest: {
+        name: room.players.guest.name,
+        cardId: room.players.guest.cardId,
+        card: room.players.guest.card,
+      },
       now,
       rng,
     });
@@ -887,6 +1087,112 @@ export async function claimReward(store, { code: rawCode, token, now = Date.now(
   me.rewarded = true;
   await store.putRoom(room);
   return { ok: true, won: true, granted: true, reward: BATTLE_REWARD };
+}
+
+// ---------------------------------------------------------------------------
+// Friends list, invites and open public lobbies
+// ---------------------------------------------------------------------------
+
+function isOnline(lastSeen, now) {
+  return typeof lastSeen === 'number' && now - lastSeen <= ONLINE_WINDOW_MS;
+}
+
+/** The signed-in player's friends (with online status) and any open invites. */
+export async function getFriends(store, { token, now = Date.now() } = {}) {
+  const key = await sessionNameKey(store, token);
+  if (!key) return fail('bad_session');
+  const name = await store.getName(key);
+  if (!name) return fail('bad_session');
+  await store.touchPresence(key, now);
+  const friendKeys = await store.listFriends(key);
+  const friends = [];
+  for (const friendKey of friendKeys) {
+    const friendName = await store.getName(friendKey);
+    if (!friendName) continue;
+    // eslint-disable-next-line no-await-in-loop
+    const lastSeen = await store.getPresence(friendKey);
+    friends.push({ name: friendName, online: isOnline(lastSeen, now) });
+  }
+  friends.sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
+  const invites = [];
+  const invite = await store.getInvite(key);
+  if (invite) {
+    let valid = false;
+    if (invite && now - invite.at < ROOM_TTL_MS) {
+      const code = normalizeRoomCode(invite.code);
+      const room = isValidRoomCode(code) ? await store.getRoom(code) : null;
+      valid = Boolean(room && room.status === 'waiting' && !room.players.guest && now < room.expiresAt);
+    }
+    if (valid) invites.push({ from: invite.from, code: invite.code });
+    else await store.deleteInvite(key);
+  }
+  return { ok: true, name, friends, invites };
+}
+
+export async function addFriend(store, { token, name: rawName, now = Date.now() } = {}) {
+  const key = await sessionNameKey(store, token);
+  if (!key) return fail('bad_session');
+  const me = await store.getName(key);
+  if (!me) return fail('bad_session');
+  const checked = validateUsername(rawName);
+  if (!checked.ok) return checked;
+  const friendKey = usernameKey(checked.name);
+  if (friendKey === key) return fail('friend_self');
+  const friendName = await store.getName(friendKey);
+  if (!friendName) return fail('friend_not_found');
+  await store.touchPresence(key, now);
+  const current = await store.listFriends(key);
+  if (!current.includes(friendKey) && current.length >= MAX_FRIENDS) return fail('friend_limit');
+  await store.addFriend(key, friendKey, now);
+  const lastSeen = await store.getPresence(friendKey);
+  return { ok: true, friend: { name: friendName, online: isOnline(lastSeen, now) } };
+}
+
+export async function removeFriend(store, { token, name: rawName } = {}) {
+  const key = await sessionNameKey(store, token);
+  if (!key) return fail('bad_session');
+  const checked = validateUsername(rawName);
+  if (!checked.ok) return checked;
+  const friendKey = usernameKey(checked.name);
+  await store.removeFriend(key, friendKey);
+  return { ok: true };
+}
+
+/** Make a private room and send an invite to an online friend. Returns the host room. */
+export async function inviteFriend(store, { token, name: rawName, now = Date.now(), rng = Math.random } = {}) {
+  const key = await sessionNameKey(store, token);
+  if (!key) return fail('bad_session');
+  const me = await store.getName(key);
+  if (!me) return fail('bad_session');
+  const checked = validateUsername(rawName);
+  if (!checked.ok) return checked;
+  const friendKey = usernameKey(checked.name);
+  if (friendKey === key) return fail('friend_self');
+  const friendName = await store.getName(friendKey);
+  if (!friendName) return fail('friend_not_found');
+  const list = await store.listFriends(key);
+  if (!list.includes(friendKey)) return fail('not_friends');
+  const created = await createRoom(store, { name: me, now, rng, invitedName: friendName });
+  if (!created.ok) return created;
+  await store.putInvite(friendKey, { from: me, code: created.code, at: now });
+  return { ...created, invited: friendName };
+}
+
+/** Open public lobbies: waiting public rooms that have not expired. */
+export async function listLobbies(store, { now = Date.now() } = {}) {
+  await store.pruneRooms(now);
+  const rooms = await store.listPublicRooms(now);
+  const lobbies = rooms
+    .filter((room) => room && room.public && room.status === 'waiting' && now < room.expiresAt)
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, MAX_LOBBIES)
+    .map((room) => ({
+      code: room.code,
+      host: room.players.host.name,
+      createdAt: room.createdAt,
+      expiresAt: room.expiresAt,
+    }));
+  return { ok: true, lobbies };
 }
 
 // ---------------------------------------------------------------------------
@@ -945,7 +1251,7 @@ export async function handleOnlineRequest(request, store, options = {}) {
       return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
     }
     if (request.method === 'GET' && path === '/api/account') {
-      const result = await getSessionAccount(store, { token: url.searchParams.get('token') });
+      const result = await getSessionAccount(store, { token: url.searchParams.get('token'), now });
       return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
     }
     if (request.method === 'POST' && path === '/api/account/signout') {
@@ -953,7 +1259,7 @@ export async function handleOnlineRequest(request, store, options = {}) {
       return jsonResponse(await signOutAccount(store, { token: body.token }));
     }
     if (request.method === 'GET' && path === '/api/progress') {
-      const result = await getAccountProgress(store, { token: url.searchParams.get('token') });
+      const result = await getAccountProgress(store, { token: url.searchParams.get('token'), now });
       return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
     }
     if (request.method === 'POST' && path === '/api/progress') {
@@ -976,7 +1282,7 @@ export async function handleOnlineRequest(request, store, options = {}) {
     }
     if (request.method === 'POST' && path === '/api/rooms') {
       const body = await readJson(request);
-      const result = await createRoom(store, { name: body.name, now, rng });
+      const result = await createRoom(store, { name: body.name, now, rng, isPublic: body.public === true });
       return jsonResponse(result, result.ok ? 200 : 400);
     }
     if (request.method === 'POST' && path === '/api/rooms/join') {
@@ -1012,6 +1318,28 @@ export async function handleOnlineRequest(request, store, options = {}) {
       const body = await readJson(request);
       const result = await claimReward(store, { code: body.code, token: body.token, now });
       return jsonResponse(result, result.ok ? 200 : 400);
+    }
+    if (request.method === 'GET' && path === '/api/friends') {
+      const result = await getFriends(store, { token: url.searchParams.get('token'), now });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/friends/add') {
+      const body = await readJson(request);
+      const result = await addFriend(store, { token: body.token, name: body.name, now });
+      return jsonResponse(result, result.ok ? 200 : 400);
+    }
+    if (request.method === 'POST' && path === '/api/friends/remove') {
+      const body = await readJson(request);
+      const result = await removeFriend(store, { token: body.token, name: body.name });
+      return jsonResponse(result, result.ok ? 200 : 400);
+    }
+    if (request.method === 'POST' && path === '/api/friends/invite') {
+      const body = await readJson(request);
+      const result = await inviteFriend(store, { token: body.token, name: body.name, now, rng });
+      return jsonResponse(result, result.ok ? 200 : 400);
+    }
+    if (request.method === 'GET' && path === '/api/lobbies') {
+      return jsonResponse(await listLobbies(store, { now }));
     }
     return jsonResponse(fail('not_found'), 404);
   } catch {

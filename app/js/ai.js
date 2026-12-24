@@ -2,7 +2,7 @@
 // Pure functions: no DOM, no storage. Easy to test with a seeded rng.
 
 import { NORMAL_CARDS, getCard } from './cards.js';
-import { createBattle } from './game.js';
+import { createBattle, sideCard } from './game.js';
 
 export const DIFFICULTIES = [
   { id: 'easy', label: 'Easy', blurb: 'Makes mistakes and passes sometimes.' },
@@ -33,6 +33,7 @@ export function createRematchBattle({
   setup,
   ownedCardIds = [],
   playerName = 'You',
+  playerCard = null,
   now = new Date(),
   rng = Math.random,
   id,
@@ -40,10 +41,13 @@ export function createRematchBattle({
   const next = rematchSetup(setup, ownedCardIds);
   if (!next.p1CardId) return { ok: false, error: 'no_cards', setup: next };
   const difficulty = DIFFICULTIES.find((d) => d.id === next.difficulty) ?? DIFFICULTIES[1];
+  // The player fights with the real card from their collection (level and
+  // evolved form). Without one, the catalog card is used.
+  const card = playerCard && playerCard.id === next.p1CardId ? playerCard : getCard(next.p1CardId);
   const battle = createBattle({
     id: id ?? `b-${new Date(now).getTime()}`,
     channelId: null,
-    challenger: { userId: PLAYER_ID, name: playerName || 'You', card: getCard(next.p1CardId) },
+    challenger: { userId: PLAYER_ID, name: playerName || 'You', card },
     opponent: { userId: AI_ID, name: `CPU · ${difficulty.label}`, card: pickAiCard(difficulty.id, rng) },
     now,
   });
@@ -82,8 +86,8 @@ export function pickAiCard(difficulty = 'normal', rng = Math.random) {
 function bestMove(battle, aiId) {
   const me = battle.players[aiId];
   const foe = otherSide(battle, aiId);
-  const myCard = getCard(me.card_id);
-  const foeCard = getCard(foe.card_id);
+  const myCard = sideCard(me);
+  const foeCard = sideCard(foe);
   const ability = myCard.ability;
   const canAbility = !me.ability_used;
 
@@ -147,7 +151,7 @@ function bestMove(battle, aiId) {
 
 function legalActions(battle, aiId) {
   const me = battle.players[aiId];
-  const card = getCard(me.card_id);
+  const card = sideCard(me);
   if (card && Array.isArray(card.moves) && card.moves.length > 0) {
     return [...card.moves.map((move) => `move:${move.id}`), 'pass'];
   }
@@ -174,7 +178,7 @@ export function chooseAiAction(battle, aiId = AI_ID, difficulty = 'normal', rng 
   if (battle.status !== 'active' || battle.turn !== aiId) return 'attack';
   const me = battle.players[aiId];
   const canAbility = !me.ability_used;
-  const myCard = getCard(me.card_id);
+  const myCard = sideCard(me);
 
   // Cards with named moves: the auto-player picks one of the named moves.
   if (myCard && Array.isArray(myCard.moves) && myCard.moves.length > 0) {

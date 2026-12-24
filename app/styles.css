@@ -703,3 +703,57 @@ h1, h2, h3, p { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* ---- 1.13.0: card upgrades, evolutions, Sushi loser card ---- */
+.r-joke { --rarity: #ff4d6d; }
+.rarity-text.r-joke, .cf-stats.fake-stats { color: #ff2d6f; }
+.ct-level, .pc-level {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fff3b0;
+  color: #5b3a00;
+  border: 1px solid #1b1236;
+  margin-top: 3px;
+}
+.badge.lvl { background: #fff3b0; color: #5b3a00; }
+.badge.joke { background: #ff4d6d; color: #fff; }
+.card-tile.evolved .ct-art, .far.evolved .f-art, .pick-card.evolved .pc-art, .cf-art img { transition: filter .2s ease; }
+.card-tile.evolved, .pick-card.evolved, .f-art.evolved, .card-face.evolved, .f-art.evolved, .card-tile.evolved .ct-art {
+  box-shadow: 0 0 0 2px #ffd23f, 0 0 16px rgba(255, 210, 63, .75);
+}
+.card-tile.evolved .ct-art img, .pick-card.evolved .pc-art, .f-art.evolved img, .card-face.evolved .cf-art img {
+  filter: saturate(1.25) contrast(1.08);
+}
+.cf-lvl { top: 8px; right: 58px; }
+.loser-card {
+  background: repeating-linear-gradient(45deg, #ff4d6d 0 12px, #ffd23f 12px 24px) !important;
+  border: 3px solid #ff004c !important;
+  box-shadow: 0 0 22px rgba(255, 0, 76, .8), 0 0 44px rgba(255, 210, 63, .55) !important;
+  animation: loserPulse 1.4s ease-in-out infinite alternate;
+}
+.loser-card .cf-name, .loser-card .pc-name, .loser-card .ct-name {
+  color: #fff;
+  text-shadow: 0 0 6px #ff004c, 0 0 12px #ff004c;
+  font-weight: 900;
+  letter-spacing: .5px;
+}
+.fake-stats { color: #ff1f5a !important; font-weight: 900; text-shadow: 0 0 8px #ffd23f; letter-spacing: .5px; }
+@keyframes loserPulse {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.12) saturate(1.2); }
+}
+@media (prefers-reduced-motion: reduce) { .loser-card { animation: none; } }
+
+/* ---- 1.14.0: friends list and open public lobbies ---- */
+.social-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.social-add .online-input { flex: 1 1 160px; margin: 0; }
+.social-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 2px solid var(--line, #1b1236); border-radius: 10px; background: #fff; }
+.social-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.friend-list, .lobby-list, .invite-list { display: flex; flex-direction: column; gap: 8px; }
+.invite-row { background: #fff3b0; }
+.social-empty { font-size: 14px; }
+.online-dot.is-online { background: #2ecc71; }
+.online-dot.is-offline { background: #b8b8c8; }

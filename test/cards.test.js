@@ -12,6 +12,9 @@ import {
   SPECIAL_CARD_IDS,
   SPECIAL_CARDS,
   SPECIAL_RARITY,
+  SUSHI_CARD_ID,
+  SUSHI_RARITY,
+  JOKE_CARDS,
   UNTOUCHABLE_ID,
   getCard,
   isSpecialCard,
@@ -41,8 +44,8 @@ const ABILITY_VALUES = {
 
 const RARITY_COUNTS = { common: 36, rare: 30, epic: 22, legendary: 12 };
 
-test('card catalog has 100 normal cards and 4 special Untouchable cards', () => {
-  assert.equal(CARDS.length, 104);
+test('card catalog has 100 normal cards, 4 special Untouchable cards and 1 joke card', () => {
+  assert.equal(CARDS.length, 105);
   assert.equal(NORMAL_CARDS.length, 100);
   assert.equal(SPECIAL_CARDS.length, 4);
   const ids = new Set();
@@ -54,9 +57,10 @@ test('card catalog has 100 normal cards and 4 special Untouchable cards', () => 
     names.add(card.name);
     assert.ok(card.name && card.emoji && card.ability?.name && card.ability?.text, `card ${card.id} is missing text`);
     assert.ok(
-      RARITIES.includes(card.rarity) || card.rarity === SPECIAL_RARITY,
+      RARITIES.includes(card.rarity) || card.rarity === SPECIAL_RARITY || card.rarity === SUSHI_RARITY,
       `card ${card.id} has bad rarity`,
     );
+    if (card.rarity === SUSHI_RARITY) continue;
     assert.ok(Number.isInteger(card.attack) && card.attack > 0, `card ${card.id} attack`);
     assert.ok(Number.isInteger(card.health) && card.health > 0, `card ${card.id} health`);
     assert.ok(
@@ -67,8 +71,10 @@ test('card catalog has 100 normal cards and 4 special Untouchable cards', () => 
   }
   assert.equal(getCard(CARDS[0].id), CARDS[0]);
   assert.equal(getCard('not-a-card'), undefined);
-  // Only the four band cards are special.
-  assert.deepEqual(CARDS.filter(isSpecialCard).map((card) => card.id), SPECIAL_CARD_IDS);
+  // Special cards are the four band cards plus the Sushi joke card. None can be ripped.
+  assert.deepEqual(CARDS.filter(isSpecialCard).map((card) => card.id).sort(), [...SPECIAL_CARD_IDS, SUSHI_CARD_ID].sort());
+  assert.equal(JOKE_CARDS.length, 1);
+  assert.equal(JOKE_CARDS[0].id, SUSHI_CARD_ID);
 });
 
 test('rarity pools match the planned counts', () => {

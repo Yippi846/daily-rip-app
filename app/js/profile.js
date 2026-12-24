@@ -3,6 +3,7 @@
 
 import { CARDS, RARITIES, SPECIAL_RARITY, getCard } from './cards.js';
 import { BATTLE_REWARD, DEFAULT_USER, openRip, ripStatus } from './game.js';
+import { mergeUpgrades, normalizeUpgrades, upgradeSpend } from './upgrade.js';
 
 export const PROFILE_VERSION = 1;
 
@@ -21,6 +22,8 @@ export function defaultProfile() {
     ripsSpent: 0,
     lastRipDay: null,
     collection: {},
+    levels: {},
+    evolved: {},
     record: { wins: 0, losses: 0, streak: 0, bestStreak: 0 },
   };
 }
@@ -78,17 +81,26 @@ export function normalizeProfile(raw) {
   const coins = settleWallet(raw.coinsEarned, raw.coinsSpent, raw.coins);
   const rips = settleWallet(raw.ripsEarned, raw.ripsSpent, raw.extraRips);
 
+  // Card levels and evolved forms. Band cards and unknown ids are dropped.
+  const { levels, evolved } = normalizeUpgrades(raw.levels, raw.evolved);
+  // Every coin spent on upgrades is also in the coinsSpent counter.
+  const spentOnUpgrades = upgradeSpend({ levels, evolved });
+  const coinsSpent = Math.max(coins.spent, spentOnUpgrades);
+  const coinsEarned = Math.max(coins.earned, coinsSpent);
+
   return {
     version: PROFILE_VERSION,
     name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 24) : 'Player',
-    coins: coins.balance,
+    coins: Math.max(0, coinsEarned - coinsSpent),
     extraRips: rips.balance,
-    coinsEarned: coins.earned,
-    coinsSpent: coins.spent,
+    coinsEarned,
+    coinsSpent,
     ripsEarned: rips.earned,
     ripsSpent: rips.spent,
     lastRipDay,
     collection,
+    levels,
+    evolved,
     record: { wins, losses, streak, bestStreak },
   };
 }
@@ -289,6 +301,8 @@ export function hasProgress(profile) {
   const current = normalizeProfile(profile);
   return (
     Object.keys(current.collection).length > 0 ||
+    Object.keys(current.levels).length > 0 ||
+    Object.keys(current.evolved).length > 0 ||
     current.coins > 0 ||
     current.extraRips > 0 ||
     current.lastRipDay !== null ||
@@ -302,11 +316,12 @@ export function hasProgress(profile) {
  * side. Used when an offline save syncs to the account and when two devices
  * have each played since the last sync.
  * - Collection: every card kept, the higher quantity per card wins.
- * - Coins and extra rips: earned and spent are tracked separately. For each
- *   wallet the higher earned total and the higher spent total are kept, and
- *   the balance is earned minus spent. So spending a rip or coins on one
- *   device is never undone by a save from before the spend, and earning on
- *   either side is kept. Merging the same save twice changes nothing.
+ * - Card levels and evolution: the higher level and the evolved form win.
+ * - Coins and extra rips: earned and spent are tracked separately. The higher
+ *   earned total is kept. For coins the spent total also covers every upgrade
+ *   and evolution in the merged save, so upgrading on two devices is paid for
+ *   in full and a spend is never undone by an older save. The balance is
+ *   earned minus spent. Merging the same save twice changes nothing.
  * - Daily rip: the later reset day wins, so a used free rip stays used.
  * - Battle record: higher wins, losses and best streak win. The current streak
  *   comes from the side that played more battles.
@@ -330,22 +345,30 @@ export function mergeProfiles(a, b) {
         ? right.record.streak
         : Math.max(left.record.streak, right.record.streak);
 
+  const { levels, evolved } = mergeUpgrades(left, right);
   const coinsEarned = Math.max(left.coinsEarned, right.coinsEarned);
-  const coinsSpent = Math.max(left.coinsSpent, right.coinsSpent);
+  const coinsSpent = Math.max(
+    left.coinsSpent,
+    right.coinsSpent,
+    upgradeSpend({ levels, evolved }),
+  );
+  const earned = Math.max(coinsEarned, coinsSpent);
   const ripsEarned = Math.max(left.ripsEarned, right.ripsEarned);
   const ripsSpent = Math.max(left.ripsSpent, right.ripsSpent);
 
   return {
     version: PROFILE_VERSION,
     name: left.name !== 'Player' ? left.name : right.name,
-    coins: Math.max(0, coinsEarned - coinsSpent),
+    coins: Math.max(0, earned - coinsSpent),
     extraRips: Math.max(0, ripsEarned - ripsSpent),
-    coinsEarned,
+    coinsEarned: earned,
     coinsSpent,
     ripsEarned,
     ripsSpent,
     lastRipDay,
     collection,
+    levels,
+    evolved,
     record: {
       wins: Math.max(left.record.wins, right.record.wins),
       losses: Math.max(left.record.losses, right.record.losses),
@@ -355,9 +378,11 @@ export function mergeProfiles(a, b) {
   };
 }
 
-/** Rarity rank for sorting: the special card first, then legendary down to common. */
+/** Rarity rank for sorting: the special cards first, then legendary down to common. */
 export function rarityRank(rarity) {
-  return rarity === SPECIAL_RARITY ? RARITIES.length : RARITIES.indexOf(rarity);
+  if (rarity === SPECIAL_RARITY) return RARITIES.length + 1;
+  if (rarity === 'joke') return RARITIES.length;
+  return RARITIES.indexOf(rarity);
 }
 
 /** Owned cards, best rarity first, then by name. */
@@ -377,9 +402,9 @@ export function collectionRows(profile) {
  */
 export function catalogRows(profile) {
   const current = normalizeProfile(profile);
-  return CARDS.filter((card) => card.rarity !== SPECIAL_RARITY || current.collection[card.id] > 0).map(
-    (card) => ({ card, quantity: current.collection[card.id] ?? 0 }),
-  );
+  return CARDS.filter(
+    (card) => RARITIES.includes(card.rarity) || current.collection[card.id] > 0,
+  ).map((card) => ({ card, quantity: current.collection[card.id] ?? 0 }));
 }
 
 /** Sort owned cards from strongest to weakest. */

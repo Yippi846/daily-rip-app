@@ -446,7 +446,7 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-166 tests with Node's built-in test runner:
+181 tests with Node's built-in test runner:
 
 - `test/cards.test.js` – 100 normal cards plus the 4 special band cards (104 total), unique ids
   and names, rarity counts (36/30/22/12), higher health on every normal card, fair stat and

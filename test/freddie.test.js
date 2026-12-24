@@ -116,12 +116,12 @@ test('the sign in example username is neutral and ani_2026 is gone from the app 
 test('the four band cards exist with 3939 attack, 3939 health, a real 256x256 photo and exact move names', () => {
   assert.deepEqual(SPECIAL_CARD_IDS, ['freddie-mercury', 'brian-may', 'roger-taylor', 'john-deacon']);
   assert.deepEqual(SPECIAL_CARDS.map((card) => card.id), SPECIAL_CARD_IDS);
-  assert.equal(CARDS.length, 104);
+  assert.equal(CARDS.length, 105);
   assert.equal(NORMAL_CARDS.length, 100);
   assert.equal(RARITY_INFO.untouchable.label, 'Untouchable');
 
   const sw = readFileSync(path.join(root, 'app', 'sw.js'), 'utf8');
-  assert.ok(sw.includes('daily-rip-web-v15'), 'new offline cache version');
+  assert.ok(sw.includes('daily-rip-web-v16'), 'new offline cache version');
   assert.ok(sw.includes('images/cards/freddie-mercury.jpg'), 'Freddie photo is cached');
 
   for (const member of BAND) {
@@ -205,7 +205,10 @@ test('the holographic border class is only on the four band cards and the other 
 test('3939 shows as the real value in card, battle and detail text; never rounded', () => {
   const main = readFileSync(path.join(root, 'app', 'js', 'main.js'), 'utf8');
   // Stats are printed from the real card values (no rounding or shortening functions).
-  assert.ok(main.includes('⚔️ ${card.attack}') && main.includes('❤️ ${card.health}'));
+  // Normal and band cards print real values; the fake Sushi display is separate.
+  assert.ok(main.includes('const shownAttack = (card) => (isLoserCard(card) ? 9999 : card.attack)'));
+  assert.ok(main.includes('const shownHealth = (card) => (isLoserCard(card) ? 9999 : card.health)'));
+  assert.ok(main.includes('⚔️ ${card.attack}') || main.includes('⚔️ ${shownAttack'));
   assert.ok(main.includes('${side.hp} / ${side.max_hp} HP'));
   assert.ok(!/Math\.round\(card\.attack|toFixed\(|formatNumber/.test(main), 'no rounded stat format');
   // Large numbers get a smaller font class so the layout holds.
