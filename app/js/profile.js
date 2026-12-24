@@ -12,10 +12,43 @@ export function defaultProfile() {
     name: 'Player',
     coins: 0,
     extraRips: 0,
+    // Wallet counters. A balance is always earned minus spent, so a spend is
+    // never undone when two saves merge. Old saves have no counters: their
+    // balance is counted as earned.
+    coinsEarned: 0,
+    coinsSpent: 0,
+    ripsEarned: 0,
+    ripsSpent: 0,
     lastRipDay: null,
     collection: {},
     record: { wins: 0, losses: 0, streak: 0, bestStreak: 0 },
   };
+}
+
+/**
+ * Settle one wallet (coins or extra rips) from its counters and its balance.
+ * The counters only go up. When the balance is lower than earned minus spent
+ * (an older app version that only sends the balance), the difference counts as
+ * spent. When it is higher, the difference counts as earned.
+ */
+function settleWallet(rawEarned, rawSpent, rawBalance) {
+  const hasLedger =
+    rawEarned !== undefined &&
+    rawEarned !== null &&
+    rawSpent !== undefined &&
+    rawSpent !== null;
+  let earned = Math.max(0, Math.floor(Number(rawEarned) || 0));
+  let spent = Math.max(0, Math.floor(Number(rawSpent) || 0));
+  if (!hasLedger) {
+    earned = Math.max(0, Math.floor(Number(rawBalance) || 0));
+    spent = 0;
+  } else {
+    const balance = Math.max(0, Math.floor(Number(rawBalance) || 0));
+    const expected = earned - spent;
+    if (balance > expected) earned = spent + balance;
+    else if (balance < expected) spent = earned - balance;
+  }
+  return { earned, spent, balance: Math.max(0, earned - spent) };
 }
 
 /** Turn loaded data (or null) into a safe profile object. */
@@ -42,11 +75,18 @@ export function normalizeProfile(raw) {
       ? raw.lastRipDay
       : null;
 
+  const coins = settleWallet(raw.coinsEarned, raw.coinsSpent, raw.coins);
+  const rips = settleWallet(raw.ripsEarned, raw.ripsSpent, raw.extraRips);
+
   return {
     version: PROFILE_VERSION,
     name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 24) : 'Player',
-    coins: Math.max(0, Math.floor(Number(raw.coins) || 0)),
-    extraRips: Math.max(0, Math.floor(Number(raw.extraRips) || 0)),
+    coins: coins.balance,
+    extraRips: rips.balance,
+    coinsEarned: coins.earned,
+    coinsSpent: coins.spent,
+    ripsEarned: rips.earned,
+    ripsSpent: rips.spent,
     lastRipDay,
     collection,
     record: { wins, losses, streak, bestStreak },
@@ -87,11 +127,14 @@ export function openRipForProfile(profile, now = new Date(), rng = Math.random) 
     collection[card.id] = (collection[card.id] ?? 0) + 1;
   }
 
+  // Using an extra rip is a real spend: the ripsSpent counter goes up, so a
+  // later sync can never bring the used ticket back.
   const next = {
     ...current,
     collection,
     lastRipDay: result.user.last_rip_day,
     extraRips: result.user.extra_rips,
+    ripsSpent: current.ripsSpent + (result.used_extra ? 1 : 0),
   };
 
   return {
@@ -203,6 +246,8 @@ export function recordBattle(profile, { won, reward = true }) {
   const record = { ...current.record };
   let coins = current.coins;
   let extraRips = current.extraRips;
+  let coinsEarned = current.coinsEarned;
+  let ripsEarned = current.ripsEarned;
 
   if (won) {
     record.wins += 1;
@@ -211,13 +256,32 @@ export function recordBattle(profile, { won, reward = true }) {
     if (reward) {
       coins += BATTLE_REWARD.coins;
       extraRips += BATTLE_REWARD.extraRips;
+      coinsEarned += BATTLE_REWARD.coins;
+      ripsEarned += BATTLE_REWARD.extraRips;
     }
   } else {
     record.losses += 1;
     record.streak = 0;
   }
 
-  return { ...current, record, coins, extraRips };
+  return { ...current, record, coins, extraRips, coinsEarned, ripsEarned };
+}
+
+/**
+ * Spend coins from the wallet. Pure: returns { ok, profile } or
+ * { ok: false, error }. The spend goes into the coinsSpent counter, so syncing
+ * with any save never gives the coins back.
+ */
+export function spendCoins(profile, amount) {
+  const current = normalizeProfile(profile);
+  const cost = Math.floor(Number(amount));
+  if (!Number.isFinite(cost) || cost <= 0) return { ok: false, error: 'bad_amount' };
+  if (current.coins < cost) return { ok: false, error: 'not_enough_coins', coins: current.coins };
+  return {
+    ok: true,
+    cost,
+    profile: { ...current, coins: current.coins - cost, coinsSpent: current.coinsSpent + cost },
+  };
 }
 
 /** True when the profile has any progress worth keeping (cards, coins, rips or battles). */
@@ -238,7 +302,11 @@ export function hasProgress(profile) {
  * side. Used when an offline save syncs to the account and when two devices
  * have each played since the last sync.
  * - Collection: every card kept, the higher quantity per card wins.
- * - Coins and extra rips: the higher number wins (never goes down on sync).
+ * - Coins and extra rips: earned and spent are tracked separately. For each
+ *   wallet the higher earned total and the higher spent total are kept, and
+ *   the balance is earned minus spent. So spending a rip or coins on one
+ *   device is never undone by a save from before the spend, and earning on
+ *   either side is kept. Merging the same save twice changes nothing.
  * - Daily rip: the later reset day wins, so a used free rip stays used.
  * - Battle record: higher wins, losses and best streak win. The current streak
  *   comes from the side that played more battles.
@@ -261,11 +329,21 @@ export function mergeProfiles(a, b) {
       : rightGames > leftGames
         ? right.record.streak
         : Math.max(left.record.streak, right.record.streak);
+
+  const coinsEarned = Math.max(left.coinsEarned, right.coinsEarned);
+  const coinsSpent = Math.max(left.coinsSpent, right.coinsSpent);
+  const ripsEarned = Math.max(left.ripsEarned, right.ripsEarned);
+  const ripsSpent = Math.max(left.ripsSpent, right.ripsSpent);
+
   return {
     version: PROFILE_VERSION,
     name: left.name !== 'Player' ? left.name : right.name,
-    coins: Math.max(left.coins, right.coins),
-    extraRips: Math.max(left.extraRips, right.extraRips),
+    coins: Math.max(0, coinsEarned - coinsSpent),
+    extraRips: Math.max(0, ripsEarned - ripsSpent),
+    coinsEarned,
+    coinsSpent,
+    ripsEarned,
+    ripsSpent,
     lastRipDay,
     collection,
     record: {

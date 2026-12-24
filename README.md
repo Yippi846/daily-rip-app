@@ -37,9 +37,13 @@ This project is a port of the rules and the original 19 cards from the Discord b
     note when a save is still waiting to sync.
   - **Offline play:** the device save is always written first. When the device is back online
     (or the app comes back to the screen), the save is merged into the account. Merging keeps
-    every card from both sides (higher count per card), the higher coins and extra rips, the
-    later daily reset day, and the higher wins, losses and best streak. Syncing the same save
-    twice changes nothing.
+    every card from both sides (higher count per card), the later daily reset day, and the
+    higher wins, losses and best streak. Coins and extra rips are tracked as earned and spent
+    counters (`coinsEarned`, `coinsSpent`, `ripsEarned`, `ripsSpent`): for each wallet the
+    higher earned total and the higher spent total win, and the balance is earned minus spent.
+    So opening a rip, Rip all or spending coins is never undone by a save from before the
+    spend, and earning on either side is kept. Old saves without counters count their balance
+    as earned. Syncing the same save twice changes nothing.
   - **Old local saves:** when a player with an old saved username (or an old local save)
     signs in or creates an account, the local progress on that device is merged into the
     account instead of starting fresh.
@@ -166,14 +170,16 @@ The same `app/` game is hosted as a static site at <https://daily-rip-ivlhbq.fre
   random salt per account; the plain password is never stored or sent back). `sessions` holds
   SHA-256 hashes of the sign-in session tokens. Session tokens stay valid until sign out.
   `progress` holds each account's saved progress as JSON (`name_key`, `data`, `updated_at`):
-  collection, coins, extra rips, `lastRipDay`, and the battle record. The four band cards are
+  collection, coins and extra rips (with `coinsEarned`, `coinsSpent`, `ripsEarned` and
+  `ripsSpent` counters), `lastRipDay`, and the battle record. The four band cards are
   added to the `Freddie_Mercury` save by the service and removed from every other account's
   save.
 - **Progress routes:** `GET /api/progress?token=..` returns `{ ok, name, progress, updatedAt }`;
   `POST /api/progress` `{ token, progress }` cleans the save, merges it with the account save
   and returns the merged `{ ok, name, progress, updatedAt }`. `{ token, progress, reset: true }`
   replaces the account save (used by Reset all progress). A bad token gives `bad_session`
-  (HTTP 401). Merging never lowers a number and keeps every card from both sides.
+  (HTTP 401). Merging keeps every card from both sides, the higher earned and spent totals of
+  each wallet (so a spend is never undone), the later reset day and the best battle record.
 - **Account routes:** `POST /api/account/signup` `{ name, password }` creates the account and
   returns `{ ok, name, token, granted? }`; `POST /api/account/signin` `{ name, password }` signs
   in on any device; `GET /api/account?token=..` checks a saved session; `POST /api/account/signout`
@@ -423,7 +429,7 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-154 tests with Node's built-in test runner:
+163 tests with Node's built-in test runner:
 
 - `test/cards.test.js` – 100 normal cards plus the 4 special band cards (104 total), unique ids
   and names, rarity counts (36/30/22/12), fair stat and ability bands, the four special cards
@@ -451,6 +457,12 @@ npm test
   usernames keeping local progress when claimed, Reset all progress, band cards only in the
   `Freddie_Mercury` account save, progress HTTP routes and status codes, client calls, pending
   unsynced progress across sign out and sign in, D1 store adapter.
+- `test/wallet.test.js` – the earned/spent wallet counters for coins and extra rips: an old
+  save with 35 extra rips keeps 35, opening a rip or Rip all lowers the count and stays lower
+  after a merge with an old save, after account sync, after a reload and on a second device,
+  a free rip spends nothing, a battle win adds to earned, spending coins sticks across sync
+  and stale saves, offline pending spends stay spent, and Reset all progress clears the
+  counters.
 - `test/game.test.js` – battle rules: turn order, attack, shield, boost, heal cap, stun,
   drain, pass, ability used once, 0 HP win, no moves after the end, log cap.
 - `test/profile.test.js` – daily rip on a saved profile, 00:00 UTC reset, extra rips,
