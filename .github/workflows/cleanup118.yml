@@ -11,6 +11,11 @@ jobs:
       WRANGLER_SEND_METRICS: 'false'
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Set the real D1 database id
+        run: node scripts/cf-create-db.mjs
       - name: Delete both throwaway accounts from every table
         run: |
           set -euo pipefail
@@ -27,7 +32,7 @@ jobs:
           DELETE FROM login_streaks WHERE name_key IN ('lbv9uj03','shp85kla57f');
           DELETE FROM shop_purchases WHERE name_key IN ('lbv9uj03','shp85kla57f');
           DELETE FROM rooms WHERE lower(data) LIKE '%lbv9uj03%' OR lower(data) LIKE '%shp85kla57f%';"
-          npx --yes wrangler@4 d1 execute daily-rip-online --remote --command "$SQL"
+          npx --yes wrangler@4 d1 execute daily-rip-online --remote --yes --command "$SQL"
       - name: Check every table has zero rows for both names
         run: |
           set -euo pipefail
@@ -44,7 +49,7 @@ jobs:
           UNION ALL SELECT 'login_streaks', COUNT(*) FROM login_streaks WHERE name_key IN ('lbv9uj03','shp85kla57f')
           UNION ALL SELECT 'shop_purchases', COUNT(*) FROM shop_purchases WHERE name_key IN ('lbv9uj03','shp85kla57f')
           UNION ALL SELECT 'rooms', COUNT(*) FROM rooms WHERE lower(data) LIKE '%lbv9uj03%' OR lower(data) LIKE '%shp85kla57f%';"
-          npx --yes wrangler@4 d1 execute daily-rip-online --remote --json --command "$SQL" > /tmp/count.json 2>/tmp/count.err || { cat /tmp/count.json; cat /tmp/count.err; exit 1; }
+          npx --yes wrangler@4 d1 execute daily-rip-online --remote --yes --json --command "$SQL" > /tmp/count.json 2>/tmp/count.err || { cat /tmp/count.json; cat /tmp/count.err; exit 1; }
           cat /tmp/count.json
           node -e "const fs=require('fs');const raw=fs.readFileSync('/tmp/count.json','utf8');const i=raw.search(/[\\[{]/);if(i<0){console.error('No JSON in wrangler output');process.exit(1);}const j=JSON.parse(raw.slice(i));const rows=Array.isArray(j)?(j[0]&&j[0].results||[]):(j.results||[]);console.log('COUNTS',JSON.stringify(rows));if(rows.length!==13||rows.some(r=>Number(r.n)!==0)){console.error('NONZERO ROWS');process.exit(1);}console.log('ALL ZERO');"
       - name: Remove this workflow
