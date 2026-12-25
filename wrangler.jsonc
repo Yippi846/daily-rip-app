@@ -1,7 +1,4 @@
 {
-  // Cloudflare Worker config for Daily Rip on Ani's own Cloudflare account.
-  // Deploy with: npx --yes wrangler@4 deploy
-  // The D1 id is filled in by: node scripts/cf-create-db.mjs (after the account is connected).
   "name": "daily-rip",
   "main": "site/cloudflare-worker.js",
   "compatibility_date": "2026-12-22",
@@ -14,7 +11,7 @@
     {
       "binding": "DB",
       "database_name": "daily-rip-online",
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_id": "e6ee4a1d-10ba-4e18-b599-5651d351b0ed"
     }
   ],
   "workers_dev": true,
