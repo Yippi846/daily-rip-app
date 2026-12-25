@@ -86,6 +86,7 @@ import {
   packOddsText,
   variantRank,
 } from './shop.js';
+import { LEADERBOARD_BOARDS } from './leaderboard.js';
 
 const PVP_P2 = 'p2';
 
@@ -184,6 +185,15 @@ function newPurchaseId(prefix) {
   const rand = Math.random().toString(36).slice(2, 10);
   return `${prefix}_${Date.now().toString(36)}_${rand}_${shopSeq}`;
 }
+
+// Leaderboard state. The server builds the numbers from the account saves.
+const leaderboard = {
+  loaded: false,
+  loading: false,
+  error: '',
+  data: null,
+  board: 'wins',
+};
 
 const view = document.getElementById('view');
 const overlay = document.getElementById('overlay');
@@ -688,6 +698,7 @@ function switchTab(nextTab) {
   if (tab === 'battle' && battleState && battleState.resultShown && !battleState.resultOverlayShown) {
     showResultOverlay();
   }
+  if (tab === 'leaderboard') loadLeaderboard();
   if (tab === 'online') {
     if (!online.checked) {
       online.checked = true;
@@ -721,6 +732,7 @@ function render() {
   else if (tab === 'online') renderOnline();
   else if (tab === 'quests') renderQuests();
   else if (tab === 'shop') renderShop();
+  else if (tab === 'leaderboard') renderLeaderboard();
   else renderProfile();
 }
 
@@ -917,6 +929,11 @@ async function signOutNow({ notifyServer = true } = {}) {
   shopBusy = false;
   shopError = '';
   shopReveal = null;
+  leaderboard.loaded = false;
+  leaderboard.loading = false;
+  leaderboard.error = '';
+  leaderboard.data = null;
+  leaderboard.board = 'wins';
   render();
 }
 
@@ -3377,6 +3394,131 @@ async function shopBuyExtraRips() {
   renderShop();
 }
 
+// ---------------------------------------------------------------------------
+// Leaderboard
+// ---------------------------------------------------------------------------
+
+function formatCount(value) {
+  const n = Math.max(0, Math.floor(Number(value) || 0));
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+function leaderboardValueHtml(boardId, row, totalCards) {
+  if (boardId === 'wins') {
+    return `<span class="lb-value">${row.wins}<small>W-L ${row.wins}-${row.losses}</small></span>`;
+  }
+  if (boardId === 'cards') {
+    return `<span class="lb-value">${row.cards} / ${totalCards}</span>`;
+  }
+  return `<span class="lb-value">${formatCount(row.power)}</span>`;
+}
+
+function leaderboardRowHtml(boardId, row, totalCards) {
+  const rank = row.rank == null ? '–' : String(row.rank);
+  return `
+    <div class="lb-row ${row.me ? 'is-me' : ''}">
+      <span class="lb-rank">${rank}</span>
+      <span class="lb-name">${esc(row.name)}</span>
+      ${leaderboardValueHtml(boardId, row, totalCards)}
+    </div>`;
+}
+
+function renderLeaderboard() {
+  const active = LEADERBOARD_BOARDS.find((b) => b.id === leaderboard.board) || LEADERBOARD_BOARDS[0];
+  const data = leaderboard.data;
+  const board = data && Array.isArray(data.boards) ? data.boards.find((b) => b.id === active.id) : null;
+  const totalCards = data && data.totalCards ? data.totalCards : 500;
+  const tabs = `
+    <div class="seg three lb-tabs" role="tablist" aria-label="Leaderboards">
+      ${LEADERBOARD_BOARDS.map(
+        (b) => `<button type="button" class="seg-btn ${b.id === active.id ? 'active' : ''}" data-action="leaderboard-board" data-board="${b.id}" role="tab" aria-selected="${b.id === active.id ? 'true' : 'false'}">${esc(b.label)}</button>`,
+      ).join('')}
+    </div>`;
+
+  let content;
+  if (!board) {
+    content = leaderboard.error
+      ? `<section class="panel stack lb-empty">
+          <p class="online-error">${esc(leaderboard.error)}</p>
+          <button type="button" class="btn small" data-action="leaderboard-refresh" ${leaderboard.loading ? 'disabled' : ''}>Try again</button>
+        </section>`
+      : `<section class="panel stack lb-empty">
+          <p class="muted">Loading leaderboard…</p>
+        </section>`;
+  } else {
+    const top = Array.isArray(board.top) ? board.top : [];
+    const me = board.me;
+    const meInTop = Boolean(me && me.rank && top.some((row) => row.me));
+    const ownRow = me && !meInTop
+      ? `<div class="lb-sep">Your rank</div>${leaderboardRowHtml(active.id, me, totalCards)}`
+      : '';
+    const rankText = me ? (me.rank ? `#${me.rank}` : 'Not ranked yet') : '–';
+    let meNumbers = '';
+    if (me) {
+      if (active.id === 'wins') meNumbers = `${me.wins} wins · W-L ${me.wins}-${me.losses}`;
+      else if (active.id === 'cards') meNumbers = `${me.cards} / ${totalCards} cards`;
+      else meNumbers = `${formatCount(me.power)} power`;
+    }
+    content = `
+      <section class="panel stack">
+        <div>
+          <div class="section-title lb-title">${esc(active.title)}</div>
+          <p class="lb-hint">${esc(active.hint)}</p>
+        </div>
+        ${me ? `<div class="lb-me-line"><span>Your rank <b>${esc(rankText)}</b></span><span class="muted">${esc(meNumbers)}</span></div>` : ''}
+        <div class="lb-list">
+          <div class="lb-row is-head">
+            <span class="lb-rank">#</span>
+            <span class="lb-name">Player</span>
+            <span class="lb-value">${active.id === 'wins' ? 'Wins' : active.id === 'cards' ? 'Cards' : 'Power'}</span>
+          </div>
+          ${top.length > 0 ? top.map((row) => leaderboardRowHtml(active.id, row, totalCards)).join('') : '<p class="muted lb-empty">No players yet.</p>'}
+          ${ownRow}
+        </div>
+        <p class="lb-foot">All time. Top ${data.size || 20} players.</p>
+      </section>`;
+  }
+
+  view.innerHTML = `
+    <div class="battle-top">
+      <div class="bt-title">🏆 Leaderboard</div>
+      <div class="spacer"></div>
+      <button type="button" class="btn small ghost" data-action="leaderboard-refresh" ${leaderboard.loading ? 'disabled' : ''}>${leaderboard.loading ? 'Loading…' : 'Refresh'}</button>
+    </div>
+    ${tabs}
+    ${leaderboard.error && board ? `<p class="online-error lb-error">${esc(leaderboard.error)}</p>` : ''}
+    ${content}`;
+}
+
+async function loadLeaderboard() {
+  if (!auth || !auth.token || leaderboard.loading) return;
+  const token = auth.token;
+  leaderboard.loading = true;
+  leaderboard.error = '';
+  if (tab === 'leaderboard') renderLeaderboard();
+  let result = null;
+  try {
+    result = await onlineClient.getLeaderboard(token);
+  } catch {
+    result = null;
+  }
+  if (!auth || auth.token !== token) return;
+  leaderboard.loading = false;
+  if (!result || !result.ok) {
+    if (result && result.error === 'bad_session') {
+      handleBadSession(token);
+      return;
+    }
+    leaderboard.error = (result && result.message) || ONLINE_MESSAGES.server_error;
+    if (tab === 'leaderboard') renderLeaderboard();
+    return;
+  }
+  leaderboard.loaded = true;
+  leaderboard.data = result;
+  leaderboard.error = '';
+  if (tab === 'leaderboard') renderLeaderboard();
+}
+
 function renderProfile() {
   const record = profile.record;
   const battles = record.wins + record.losses;
@@ -3635,6 +3777,13 @@ function handleViewClick(event) {
       break;
     case 'shop-rip':
       shopBuyExtraRips();
+      break;
+    case 'leaderboard-board':
+      leaderboard.board = LEADERBOARD_BOARDS.some((b) => b.id === el.dataset.board) ? el.dataset.board : 'wins';
+      renderLeaderboard();
+      break;
+    case 'leaderboard-refresh':
+      loadLeaderboard();
       break;
     case 'lobby-create':
       onlineCreateLobby();

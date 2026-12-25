@@ -684,9 +684,9 @@ test('the shop UI, schema, cache, version and messages are present in the app', 
   assert.ok(main.includes("newPurchaseId('rip')"));
   assert.ok(main.includes('v-${style}') && main.includes('v-${variant}'), 'variant classes on cards');
   assert.ok(sw.includes("'js/shop.js'"), 'shop rules cached for offline use');
-  assert.ok(css.includes('repeat(7, 1fr)'), 'seven nav tabs fit');
+  assert.ok(css.includes('repeat(8, 1fr)'), 'eight nav tabs fit');
   assert.ok(css.includes('.shop-pack') && css.includes('.shop-odds') && css.includes('.v-gold') && css.includes('.v-holo'));
   assert.ok(schema.includes('CREATE TABLE IF NOT EXISTS shop_purchases'));
   assert.ok(schema.includes('PRIMARY KEY (name_key, purchase_id)'));
-  assert.ok(readFileSync(path.join(root, 'app', 'version.json'), 'utf8').includes('1.17.0'));
+  assert.ok(readFileSync(path.join(root, 'app', 'version.json'), 'utf8').includes('1.18.0'));
 });

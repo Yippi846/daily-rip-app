@@ -37,6 +37,7 @@
 //   POST /api/shop/pack                 { token, packId, purchaseId } -> { ok, card, cost, progress }
 //   POST /api/shop/variant              { token, cardId, style, purchaseId } -> { ok, cardId, style, cost, progress }
 //   POST /api/shop/rips                 { token, purchaseId }    -> { ok, extraRips, cost, progress }
+//   GET  /api/leaderboard?token=..      -> { ok, totalCards, size, boards }  (top 20 and own rank)
 
 import {
   ALL_SPECIAL_CARD_IDS,
@@ -62,6 +63,7 @@ import {
   rollShopPack,
   variantRank,
 } from './shop.js';
+import { buildLeaderboard, leaderboardStats } from './leaderboard.js';
 
 // The four special band cards belong to this username only.
 export const SPECIAL_USERNAME = 'Freddie_Mercury';
@@ -524,6 +526,22 @@ export function memoryStore() {
       progress.set(key, clone({ profile: data, updatedAt: now }));
       return true;
     },
+    async leaderboardRows() {
+      const out = [];
+      for (const [key, row] of progress) {
+        const nameRow = usernames.get(key);
+        const p = row && row.profile && typeof row.profile === 'object' ? row.profile : {};
+        out.push({
+          nameKey: key,
+          name: nameRow ? nameRow.name : 'Player',
+          record: p.record || {},
+          collection: p.collection || {},
+          levels: p.levels || {},
+          evolved: p.evolved || {},
+        });
+      }
+      return out;
+    },
     async listPublicRooms(now) {
       const out = [];
       for (const room of rooms.values()) {
@@ -772,6 +790,22 @@ export function d1Store(db) {
         .bind(key)
         .first();
       return row ? Number(row.total) || 0 : 0;
+    },
+    async leaderboardRows() {
+      await ready();
+      const rows = await db
+        .prepare(
+          "SELECT p.name_key AS name_key, u.name AS name, CASE WHEN json_valid(p.data) THEN json_extract(p.data, '$.record') END AS record, CASE WHEN json_valid(p.data) THEN json_extract(p.data, '$.collection') END AS collection, CASE WHEN json_valid(p.data) THEN json_extract(p.data, '$.levels') END AS levels, CASE WHEN json_valid(p.data) THEN json_extract(p.data, '$.evolved') END AS evolved FROM progress p JOIN usernames u ON u.name_key = p.name_key",
+        )
+        .all();
+      return ((rows && rows.results) || []).map((row) => ({
+        nameKey: row.name_key,
+        name: row.name,
+        record: parseJsonObject(row.record),
+        collection: parseJsonObject(row.collection),
+        levels: parseJsonObject(row.levels),
+        evolved: parseJsonObject(row.evolved),
+      }));
     },
     async getRoom(code) {
       await ready();
@@ -2258,6 +2292,59 @@ export async function buyShopExtraRips(store, { token, purchaseId, now = Date.no
 }
 
 // ---------------------------------------------------------------------------
+// Leaderboard (computed from the saved progress, never stored a second time)
+// ---------------------------------------------------------------------------
+
+export const LEADERBOARD_CACHE_MS = 30 * 1000;
+const leaderboardCache = new WeakMap();
+
+function parseJsonObject(value) {
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  if (typeof value !== 'string' || !value) return {};
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+async function leaderboardPlayers(store, now) {
+  const cached = leaderboardCache.get(store);
+  if (cached && now >= cached.at && now - cached.at < LEADERBOARD_CACHE_MS) return cached.players;
+  const rows = typeof store.leaderboardRows === 'function' ? await store.leaderboardRows() : [];
+  const players = rows.map((row) => ({
+    nameKey: row.nameKey,
+    name: row.name,
+    ...leaderboardStats({
+      record: row.record,
+      collection: row.collection,
+      levels: row.levels,
+      evolved: row.evolved,
+    }),
+  }));
+  leaderboardCache.set(store, { at: now, players });
+  return players;
+}
+
+/**
+ * Read the leaderboard. Only a signed-in player can read it. Numbers come from
+ * the saved progress in D1; they are cached in memory for 30 seconds so many
+ * readers do not scan the progress table again and again. The reply has only
+ * usernames and board numbers: no passwords, sessions, emails or saves.
+ */
+export async function getLeaderboard(store, { token, now = Date.now() } = {}) {
+  const key = await sessionNameKey(store, token, now);
+  if (!key) return fail('bad_session');
+  const name = await store.getName(key);
+  if (!name) return fail('bad_session');
+  await store.touchPresence(key, now);
+  const players = await leaderboardPlayers(store, now);
+  const board = buildLeaderboard(players, key, name);
+  return { ok: true, ...board };
+}
+
+// ---------------------------------------------------------------------------
 // HTTP layer (used by site/worker.js)
 // ---------------------------------------------------------------------------
 
@@ -2501,16 +2588,29 @@ export async function handleOnlineRequest(request, store, options = {}) {
       });
       return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
     }
+    if (request.method === 'GET' && path === '/api/leaderboard') {
+      const result = await getLeaderboard(store, { token: url.searchParams.get('token'), now });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
     return jsonResponse(fail('not_found'), 404);
   } catch {
     return jsonResponse(fail('server_error'), 500);
   }
 }
 
+// One D1 store per database binding in a Worker isolate. This keeps the
+// schema check and the short leaderboard cache warm between requests.
+const workerStores = new WeakMap();
+
 /** Worker entry point: uses the D1 binding (env.DB) as the permanent store. */
 export async function handleOnline(request, db, options = {}) {
   if (!db) return jsonResponse(fail('no_service'), 503);
-  return handleOnlineRequest(request, d1Store(db), options);
+  let store = workerStores.get(db);
+  if (!store) {
+    store = d1Store(db);
+    workerStores.set(db, store);
+  }
+  return handleOnlineRequest(request, store, options);
 }
 
 // ---------------------------------------------------------------------------

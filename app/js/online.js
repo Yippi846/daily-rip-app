@@ -204,5 +204,6 @@ export function createOnlineClient({
     buyVariant: (token, cardId, style, purchaseId) =>
       call('POST', '/api/shop/variant', { token, cardId, style, purchaseId }),
     buyExtraRips: (token, purchaseId) => call('POST', '/api/shop/rips', { token, purchaseId }),
+    getLeaderboard: (token) => call('GET', `/api/leaderboard?token=${encodeURIComponent(token)}`),
   };
 }

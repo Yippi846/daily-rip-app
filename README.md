@@ -84,6 +84,7 @@ This project is a port of the rules and the original 19 cards from the Discord b
   The server checks the coins, refuses a replayed purchase id, needs an owned normal card
   for a variant, ignores variants sent by a device save, and uses a compare-and-set update
   so two buys cannot spend the same coins twice.
+- **Leaderboard** – the **Ranks** tab shows three all-time boards: **Wins** (most battle wins, with W-L), **Cards** (unique normal cards out of 500) and **Power** (attack + health of each card you own, with upgrades and evolutions). Each board shows the top 20 with rank, username and number. Your own row is highlighted, also when you are outside the top 20. Special cards (Sushi the Loser and the four band cards) never count in cards or power. Only signed-in players can read it, and the reply has no passwords, sessions, emails or saves. The server builds the numbers from the saved `progress` rows in D1 and caches them in memory for 30 seconds; it stores no second copy. Works on web, Windows and Android with the same account data.
 - **Rip all** – when you have more than one rip (free rip plus extra rips), a **Rip all**
   button opens every rip you have right now. It uses the free rip first, then your extra
   rips, and never gives rips. One summary shows every card pulled (NEW or DUPLICATE, with
@@ -260,6 +261,7 @@ An older copy stays on Freebuff Sites at <https://daily-rip-ivlhbq.freebuff.site
   removed), the offer cancels itself with `trade_unavailable` or `not_friends`. A trade
   time stamp per card keeps a stale save from another device from bringing a traded card
   back. Checks are in `test/trade.test.js`.
+- **Leaderboard route:** `GET /api/leaderboard?token=..` needs a valid signed-in session (a missing or bad token gives `bad_session`, HTTP 401). It returns `{ ok, totalCards: 500, size: 20, boards: [{ id, top, me }] }`. Each board row has only `rank`, `name`, `wins`, `losses`, `cards`, `power` and `me`; private fields and internal name keys are never sent. Numbers are computed from the saved `progress` data in D1 (`usernames` joined with `progress`), never from a second copy. The result is cached in memory for 30 seconds per Worker isolate. Checks are in `test/leaderboard.test.js`.
 - **Daily routes:** `GET /api/daily?token=..` returns `{ ok, day, quests, streak }` (today's
   three quests with progress, done and claimed flags, and the streak count).
   `POST /api/daily/visit` `{ token }` moves the login streak on once per UTC day, gives the
@@ -649,6 +651,7 @@ npm test
   an offer cannot be accepted twice, only the two players can accept, decline or cancel, a
   card gone (traded away or friend removed) cancels the offer, a stale save cannot undo a
   trade, HTTP routes, D1 `trade_offers` adapter and the trade screen actions.
+- `test/leaderboard.test.js` – leaderboard: three all-time boards, 500 normal cards, unique card count, upgrades and evolutions in power, special cards excluded, top 20 with W-L, own rank inside and outside the top 20, signed-in only (HTTP 401), no private data, 30-second cache, D1 adapter, UI hooks.
 - `test/daily.test.js` – daily quests and the login streak: three quests each day
   (rotation, UTC 00:00 reset), progress caps at the target, claim before done refused,
   claim once only (also two claims at once), streak days, day 7 and day 30 bonuses, missed
