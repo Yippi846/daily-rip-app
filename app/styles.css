@@ -846,3 +846,37 @@ h1, h2, h3, p { margin: 0; }
   .shop-variants { max-height: none; overflow: visible; }
   .shop-row { padding: 8px; }
 }
+
+/* ---- 1.19.0: card binder ---- */
+.binder-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.binder-count { font-size: 18px; font-weight: 800; color: var(--text); }
+.binder-count b { color: var(--accent); }
+.binder-shown { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.binder-controls { display: grid; gap: 7px; margin-bottom: 12px; padding: 10px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface-2); }
+.binder-search { width: 100%; min-height: 42px; padding: 8px 12px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; }
+.binder-search:focus { outline: none; border-color: var(--accent); }
+.binder-filter { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 6px; align-items: start; }
+.binder-label { padding-top: 8px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: var(--muted); }
+.binder-chips { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.binder-chip { min-height: 32px; padding: 5px 9px; font-size: 12px; }
+.binder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 10px; }
+.binder-tile { align-items: stretch; padding: 8px 8px 10px; min-height: 0; border-radius: 14px; }
+.binder-tile .ct-art { border-radius: 10px; }
+.binder-tile .ct-name { margin-top: 5px; font-size: 12.5px; line-height: 1.15; }
+.binder-tile .ct-num { position: absolute; top: 8px; left: 8px; z-index: 1; padding: 2px 6px; border-radius: 999px; background: var(--surface-3); border: 1px solid var(--border); font-size: 10.5px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+.binder-tile .ct-qty { top: 8px; right: 8px; padding: 2px 6px; font-size: 10.5px; }
+.binder-tile .ct-rarity { display: block; margin-top: 2px; font-size: 10px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; }
+.binder-tile .ct-stage { display: inline-block; justify-self: center; margin-top: 3px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-3); color: var(--muted); font-size: 10.5px; font-weight: 800; }
+.binder-tile .ct-stage.is-evolved { background: #fff3b0; border-color: #1b1236; color: #5b3a00; }
+.binder-tile.unowned { opacity: 0.58; }
+.binder-tile.unowned .ct-num { font-weight: 700; }
+.binder-empty { padding: 18px 10px; }
+@media (max-width: 380px) {
+  .binder-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .binder-tile { padding: 7px 7px 9px; }
+  .binder-tile .ct-name { font-size: 12px; }
+  .binder-tile .ct-num, .binder-tile .ct-qty { top: 6px; padding: 1px 5px; font-size: 10px; }
+  .binder-tile .ct-num { left: 6px; }
+  .binder-tile .ct-qty { right: 6px; }
+  .binder-controls { padding: 8px; }
+}

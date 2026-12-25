@@ -29,7 +29,6 @@ import {
   openRipForProfile,
   ownedCardsByPower,
   profileRipStatus,
-  rarityRank,
   recordBattle,
   totalCards,
 } from './profile.js';
@@ -87,6 +86,7 @@ import {
   variantRank,
 } from './shop.js';
 import { LEADERBOARD_BOARDS } from './leaderboard.js';
+import { BINDER_TOTAL, binderSummary } from './binder.js';
 
 const PVP_P2 = 'p2';
 
@@ -106,7 +106,7 @@ if (!auth) {
     authForm.name = oldIdentity.username;
   }
 }
-let collectionFilter = 'all';
+let collectionState = { query: '', rarity: 'all', owned: 'all', stage: 'all', evolved: 'all' };
 let battleSetup = { mode: 'ai', difficulty: 'normal', p1CardId: null, p2CardId: null };
 let battleState = null;
 let aiTimer = null;
@@ -934,6 +934,7 @@ async function signOutNow({ notifyServer = true } = {}) {
   leaderboard.error = '';
   leaderboard.data = null;
   leaderboard.board = 'wins';
+  collectionState = { query: '', rarity: 'all', owned: 'all', stage: 'all', evolved: 'all' };
   render();
 }
 
@@ -1195,70 +1196,90 @@ function revealPack() {
 // Collection + card detail
 // ---------------------------------------------------------------------------
 
-function renderCollection() {
-  const rows = catalogRows(profile);
-  const owned = collectionRows(profile);
-  const counts = { common: 0, rare: 0, epic: 0, legendary: 0, untouchable: 0, joke: 0 };
-  for (const { card } of owned) counts[card.rarity] += 1;
-  const hasSpecial = counts.untouchable > 0;
-  const hasJoke = counts.joke > 0;
-  const evolvedCount = owned.filter(({ card }) => Number(profile.evolved[card.id]) > 1).length;
-
-  const filtered = rows
-    .filter(({ card }) => collectionFilter === 'all' || card.rarity === collectionFilter)
-    .sort((a, b) => {
-      // Best rarity first: Untouchable, Legendary, Epic, Rare, Common.
-      const rarity = rarityRank(b.card.rarity) - rarityRank(a.card.rarity);
-      if (rarity !== 0) return rarity;
-      const ownA = a.quantity > 0 ? 0 : 1;
-      const ownB = b.quantity > 0 ? 0 : 1;
-      if (ownA !== ownB) return ownA - ownB;
-      return a.card.name.localeCompare(b.card.name);
-    });
-
-  const filters = ['all', ...(hasJoke ? [SUSHI_RARITY] : []), ...(hasSpecial ? [SPECIAL_RARITY] : []), ...RARITIES];
-  if (!filters.includes(collectionFilter)) collectionFilter = 'all';
+function renderCollection(keepSearchFocus = false) {
+  const hasSpecial = SPECIAL_CARD_IDS.some((id) => (profile.collection[id] ?? 0) > 0);
+  const hasJoke = (profile.collection[SUSHI_CARD_ID] ?? 0) > 0;
+  const rarities = [
+    { id: 'all', label: 'All' },
+    ...RARITIES.map((rarity) => ({ id: rarity, label: RARITY_INFO[rarity].label })),
+    ...(hasSpecial ? [{ id: SPECIAL_RARITY, label: 'Special' }] : []),
+    ...(hasJoke ? [{ id: SUSHI_RARITY, label: 'Loser' }] : []),
+  ];
+  if (!rarities.some((item) => item.id === collectionState.rarity)) collectionState.rarity = 'all';
+  const summary = binderSummary(profile, collectionState);
+  const chip = (attr, id, label, current) =>
+    `<button type="button" class="filter-chip binder-chip ${current === id ? 'active' : ''}" data-binder-${attr}="${id}" aria-pressed="${current === id ? 'true' : 'false'}">${esc(label)}</button>`;
   view.innerHTML = `
-    <div class="collection-summary">
-      <span class="chip">🃏 <b>${owned.length}</b> / ${rows.length} unique</span>
-      <span class="chip">🎴 <b>${totalCards(profile)}</b> total</span>
-      ${evolvedCount > 0 ? `<span class="chip evolved-chip">★ <b>${evolvedCount}</b> evolved</span>` : ''}
-      ${hasJoke ? `<span class="chip r-joke"><span class="rarity-text">Loser</span> <b>${counts.joke}</b></span>` : ''}
-      ${hasSpecial
-        ? `<span class="chip r-untouchable"><span class="rarity-text">${RARITY_INFO.untouchable.label}</span> <b>${counts.untouchable}</b></span>`
-        : ''}
-      ${RARITIES.map(
-        (rarity) => `<span class="chip r-${rarity}"><span class="rarity-text">${RARITY_INFO[rarity].label}</span> <b>${counts[rarity]}</b></span>`,
-      ).join('')}
+    <div class="binder-head">
+      <div class="binder-count"><b>${summary.ownedCount}</b> of ${BINDER_TOTAL} owned</div>
+      <div class="binder-shown">${summary.shown} shown</div>
     </div>
-    <div class="toolbar" role="tablist" aria-label="Filter cards">
-      ${filters
-        .map(
-          (f) => `<button type="button" class="filter-chip ${collectionFilter === f ? 'active' : ''}" data-filter="${f}">${
-            f === 'all' ? 'All' : RARITY_INFO[f].label
-          }</button>`,
-        )
-        .join('')}
+    <div class="binder-controls">
+      <input id="binderSearch" class="binder-search" type="search" maxlength="40" autocomplete="off" placeholder="Search card name" aria-label="Search card name" value="${esc(collectionState.query)}">
+      <div class="binder-filter">
+        <span class="binder-label">Rarity</span>
+        <div class="binder-chips" role="group" aria-label="Rarity">${rarities.map((item) => chip('rarity', item.id, item.label, collectionState.rarity)).join('')}</div>
+      </div>
+      <div class="binder-filter">
+        <span class="binder-label">Owned</span>
+        <div class="binder-chips" role="group" aria-label="Owned">
+          ${chip('owned', 'all', 'All', collectionState.owned)}
+          ${chip('owned', 'owned', 'Owned', collectionState.owned)}
+          ${chip('owned', 'unowned', 'Not owned', collectionState.owned)}
+        </div>
+      </div>
+      <div class="binder-filter">
+        <span class="binder-label">Stage</span>
+        <div class="binder-chips" role="group" aria-label="Stage">
+          ${chip('stage', 'all', 'All', collectionState.stage)}
+          ${chip('stage', '1', 'Base', collectionState.stage)}
+          ${chip('stage', '2', 'Evolved 1', collectionState.stage)}
+          ${chip('stage', '3', 'Evolved 2', collectionState.stage)}
+        </div>
+      </div>
+      <div class="binder-filter">
+        <span class="binder-label">Evolved</span>
+        <div class="binder-chips" role="group" aria-label="Evolved">
+          ${chip('evolved', 'all', 'All', collectionState.evolved)}
+          ${chip('evolved', 'evolved', 'Evolved', collectionState.evolved)}
+          ${chip('evolved', 'not-evolved', 'Not evolved', collectionState.evolved)}
+        </div>
+      </div>
     </div>
-    <div class="card-grid">
-      ${filtered
-        .map(({ card, quantity }) => {
-          const isOwned = quantity > 0;
-          const disp = isOwned ? displayCard(card.id) || card : card;
+    ${summary.shown === 0
+      ? '<div class="empty-state binder-empty"><div class="es-emoji">🔎</div><h2>No cards</h2><p>Try another name or filter.</p></div>'
+      : `<div class="binder-grid">
+      ${summary.rows
+        .map(({ card, quantity, owned, number, stage, evolved }) => {
+          const disp = owned ? displayCard(card.id) || card : card;
           const loser = isLoserCard(disp);
-          const variant = isOwned ? normalizeVariantStyle(profile.variants[card.id]) : null;
+          const variant = owned ? normalizeVariantStyle(profile.variants[card.id]) : null;
+          const rarityName = card.rarity === SPECIAL_RARITY ? 'Special' : card.rarity === SUSHI_RARITY ? 'Loser' : rarityLabel(card.rarity);
           return `
-          <button type="button" class="card-tile r-${card.rarity} ${isOwned ? '' : 'unowned'} ${disp.evolved ? 'evolved' : ''} ${loser ? 'loser-card' : ''} ${variant ? `v-${variant}` : ''}"
+          <button type="button" class="card-tile binder-tile r-${card.rarity} ${owned ? '' : 'unowned'} ${evolved ? 'evolved' : ''} ${loser ? 'loser-card' : ''} ${variant ? `v-${variant}` : ''}"
             data-action="detail" data-card="${card.id}">
+            <span class="ct-num">${number}</span>
+            <span class="ct-qty">×${quantity}</span>
             <span class="ct-art"><img src="${esc(disp.image)}" alt="" loading="lazy" decoding="async"></span>
             <span class="ct-name">${esc(loser ? shownName(disp) : disp.name)}</span>
-            ${hasForm(disp) ? `<span class="ct-level">${formLabel(disp.level, disp.stage)}</span>` : ''}
-            <span class="ct-meta ${bigNum(shownAttack(disp), shownHealth(disp)) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}"><span>⚔️ ${shownAttack(disp)}</span><span>❤️ ${shownHealth(disp)}</span></span>
-            <span class="ct-qty">${isOwned ? `×${quantity}` : 'Locked'}</span>
+            <span class="ct-rarity rarity-text r-${card.rarity}">${esc(rarityName)}</span>
+            <span class="ct-stage ${evolved ? 'is-evolved' : ''}">${evolved ? '★ ' : ''}Stage ${stage}</span>
           </button>`;
         })
         .join('')}
-    </div>`;
+    </div>`}`;
+  if (keepSearchFocus) {
+    const search = document.getElementById('binderSearch');
+    if (search) {
+      search.focus();
+      const end = search.value.length;
+      try {
+        search.setSelectionRange(end, end);
+      } catch {
+        // Some embedded browsers do not support selection on search inputs.
+      }
+    }
+  }
 }
 
 function openCardDetail(cardId) {
@@ -3639,9 +3660,12 @@ function hideOverlay() {
 }
 
 function handleViewClick(event) {
-  const filterEl = event.target.closest('[data-filter]');
-  if (filterEl) {
-    collectionFilter = filterEl.dataset.filter;
+  const binderEl = event.target.closest('[data-binder-rarity],[data-binder-owned],[data-binder-stage],[data-binder-evolved]');
+  if (binderEl) {
+    if (binderEl.dataset.binderRarity !== undefined) collectionState.rarity = binderEl.dataset.binderRarity;
+    if (binderEl.dataset.binderOwned !== undefined) collectionState.owned = binderEl.dataset.binderOwned;
+    if (binderEl.dataset.binderStage !== undefined) collectionState.stage = binderEl.dataset.binderStage;
+    if (binderEl.dataset.binderEvolved !== undefined) collectionState.evolved = binderEl.dataset.binderEvolved;
     renderCollection();
     return;
   }
@@ -3972,6 +3996,13 @@ nav.addEventListener('click', (event) => {
 });
 
 view.addEventListener('click', handleViewClick);
+
+view.addEventListener('input', (event) => {
+  if (event.target && event.target.id === 'binderSearch') {
+    collectionState.query = event.target.value;
+    renderCollection(true);
+  }
+});
 
 view.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || auth) return;
