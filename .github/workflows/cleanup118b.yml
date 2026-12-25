@@ -1,0 +1,47 @@
+name: Verify throwaway cleanup and remove temp workflows 118
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Set the real D1 database id
+        run: node scripts/cf-create-db.mjs
+      - name: Check every table has zero rows for both names
+        run: |
+          set -euo pipefail
+          SQL="SELECT
+            (SELECT COUNT(*) FROM usernames WHERE name_key IN ('lbv9uj03','shp85kla57f')) AS usernames,
+            (SELECT COUNT(*) FROM credentials WHERE name_key IN ('lbv9uj03','shp85kla57f')) AS credentials,
+            (SELECT COUNT(*) FROM sessions WHERE name_key IN ('lbv9uj03','shp85kla57f')) AS sessions,
+            (SELECT COUNT(*) FROM progress WHERE name_key IN ('lbv9uj03','shp85kla57f')) AS progress,
+            (SELECT COUNT(*) FROM friends WHERE name_key IN ('lbv9uj03','shp85kla57f') OR friend_key IN ('lbv9uj03','shp85kla57f')) AS friends,
+            (SELECT COUNT(*) FROM presence WHERE name_key IN ('lbv9uj03','shp85kla57f')) AS presence,
+            (SELECT COUNT(*) FROM invites WHERE to_key IN ('lbv9uj03','shp85kla57f') OR lower(data) LIKE '%lbv9uj03%' OR lower(data) LIKE '%shp85kla57f%') AS invites,
+            (SELECT COUNT(*) FROM signin_attempts WHERE lower(limit_key) LIKE '%lbv9uj03%' OR lower(limit_key) LIKE '%shp85kla57f%') AS signin_attempts,
+            (SELECT COUNT(*) FROM trade_offers WHERE from_key IN ('lbv9uj03','shp85kla57f') OR to_key IN ('lbv9uj03','shp85kla57f')) AS trade_offers,
+            (SELECT COUNT(*) FROM daily_quests WHERE name_key IN ('lbv9uj03','shp85kla57f')) AS daily_quests,
+            (SELECT COUNT(*) FROM login_streaks WHERE name_key IN ('lbv9uj03','shp85kla57f')) AS login_streaks,
+            (SELECT COUNT(*) FROM shop_purchases WHERE name_key IN ('lbv9uj03','shp85kla57f')) AS shop_purchases,
+            (SELECT COUNT(*) FROM rooms WHERE lower(data) LIKE '%lbv9uj03%' OR lower(data) LIKE '%shp85kla57f%') AS rooms;"
+          npx --yes wrangler@4 d1 execute daily-rip-online --remote --yes --json --command "$SQL" > /tmp/count.json 2>/tmp/count.err || { cat /tmp/count.json; cat /tmp/count.err; exit 1; }
+          cat /tmp/count.json
+          node -e "const fs=require('fs');const raw=fs.readFileSync('/tmp/count.json','utf8');const i=raw.search(/[\\[{]/);if(i<0){console.error('No JSON in wrangler output');process.exit(1);}const j=JSON.parse(raw.slice(i));const rows=Array.isArray(j)?(j[0]&&j[0].results||[]):(j.results||[]);const r=rows[0]||{};console.log('COUNTS',JSON.stringify(r));if(Object.keys(r).length!==13||Object.values(r).some(v=>Number(v)!==0)){console.error('NONZERO ROWS');process.exit(1);}console.log('ALL ZERO');"
+      - name: Remove temporary cleanup workflows
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git rm .github/workflows/cleanup118.yml .github/workflows/cleanup118b.yml
+          git commit -m 'Remove temporary 1.18.0 cleanup workflows [skip ci]'
+          git pull --rebase origin main || true
+          git push
