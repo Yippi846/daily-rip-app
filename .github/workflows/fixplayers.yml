@@ -1,0 +1,43 @@
+name: Restore players
+on:
+  workflow_dispatch:
+    inputs:
+      data:
+        description: Restore data
+        required: true
+        type: string
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+      RESTORE_DATA: ${{ inputs.data }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write and run player restore SQL
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, gzip, json, os
+          payload = json.loads(gzip.decompress(base64.b64decode(os.environ['RESTORE_DATA'])))
+          def lit(v):
+              if v is None: return 'NULL'
+              if isinstance(v, bool): return '1' if v else '0'
+              if isinstance(v, (int, float)): return str(v)
+              return "'" + str(v).replace("'", "''") + "'"
+          lines = []
+          for st in payload['statements']:
+              sql = st['sql']
+              for p in st['params']:
+                  sql = sql.replace('?', lit(p), 1)
+              lines.append(sql + ';')
+          open('/tmp/fixplayers.sql', 'w').write('\n'.join(lines) + '\n')
+          print('Wrote restore SQL for', len(lines), 'statements')
+          PY
+          npx --yes wrangler@4 d1 execute daily-rip-online --remote --yes --file=/tmp/fixplayers.sql
+          rm -f /tmp/fixplayers.sql
+          npx --yes wrangler@4 d1 execute daily-rip-online --remote --yes --json --command "SELECT (SELECT COUNT(*) FROM usernames) AS usernames, (SELECT COUNT(*) FROM credentials) AS credentials, (SELECT COUNT(*) FROM progress) AS progress, (SELECT COUNT(*) FROM friends) AS friends;"
