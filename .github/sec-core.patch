@@ -1,0 +1,219 @@
+--- a/app/js/online-core.js
++++ b/app/js/online-core.js
+@@ -60,0 +61,6 @@
++// Sign-in sessions expire after 180 days. A new sign-in makes a new session.
++export const SESSION_TTL_MS = 180 * 24 * 60 * 60 * 1000;
++// Sign-in limits: too many wrong passwords lock the account or the address for 15 minutes.
++export const SIGNIN_WINDOW_MS = 15 * 60 * 1000;
++export const SIGNIN_MAX_FAILURES = 10;
++export const SIGNIN_MAX_IP_FAILURES = 30;
+@@ -70,0 +77 @@
++  too_many_attempts: 'Too many wrong tries. Wait 15 minutes and try again.',
+@@ -255,0 +263 @@
++  const signinAttempts = new Map();
+@@ -264,0 +273 @@
++    signinAttempts,
+@@ -293 +302 @@
+-      return row ? { nameKey: row.nameKey } : null;
++      return row ? { nameKey: row.nameKey, createdAt: row.createdAt } : null;
+@@ -298,0 +308,12 @@
++    async getSigninAttempt(limitKey) {
++      const row = signinAttempts.get(limitKey);
++      return row ? { ...row } : null;
++    },
++    async putSigninAttempt(limitKey, row) {
++      signinAttempts.set(limitKey, { ...row });
++      return true;
++    },
++    async deleteSigninAttempt(limitKey) {
++      signinAttempts.delete(limitKey);
++      return true;
++    },
+@@ -409,0 +431,5 @@
++        await db
++          .prepare(
++            'CREATE TABLE IF NOT EXISTS signin_attempts (limit_key TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL, locked_until INTEGER NOT NULL)',
++          )
++          .run();
+@@ -468 +494 @@
+-        .prepare('SELECT name_key FROM sessions WHERE token_hash = ?')
++        .prepare('SELECT name_key, created_at FROM sessions WHERE token_hash = ?')
+@@ -471 +497 @@
+-      return row ? { nameKey: row.name_key } : null;
++      return row ? { nameKey: row.name_key, createdAt: row.created_at } : null;
+@@ -477,0 +504,23 @@
++    async getSigninAttempt(limitKey) {
++      await ready();
++      const row = await db
++        .prepare('SELECT count, window_start, locked_until FROM signin_attempts WHERE limit_key = ?')
++        .bind(limitKey)
++        .first();
++      return row ? { count: row.count, windowStart: row.window_start, lockedUntil: row.locked_until } : null;
++    },
++    async putSigninAttempt(limitKey, row) {
++      await ready();
++      await db
++        .prepare(
++          'INSERT INTO signin_attempts (limit_key, count, window_start, locked_until) VALUES (?, ?, ?, ?) ON CONFLICT(limit_key) DO UPDATE SET count = excluded.count, window_start = excluded.window_start, locked_until = excluded.locked_until',
++        )
++        .bind(limitKey, row.count, row.windowStart, row.lockedUntil)
++        .run();
++      return true;
++    },
++    async deleteSigninAttempt(limitKey) {
++      await ready();
++      await db.prepare('DELETE FROM signin_attempts WHERE limit_key = ?').bind(limitKey).run();
++      return true;
++    },
+@@ -654,0 +704,40 @@
++// A valid hash that matches no password. Checking a wrong name against it does
++// the same slow work as a real check, so the reply time does not show if a name exists.
++const DUMMY_PASSWORD_HASH = `pbkdf2-sha256$${PASSWORD_ITERATIONS}$${'00'.repeat(16)}$${'00'.repeat(32)}`;
++
++function limitKeys(accountKey, ip) {
++  const keys = [{ key: `acct:${accountKey}`, max: SIGNIN_MAX_FAILURES }];
++  const address = String(ip ?? '').trim();
++  if (address) keys.push({ key: `ip:${address}`, max: SIGNIN_MAX_IP_FAILURES });
++  return keys;
++}
++
++function freshAttempt(row, now) {
++  if (!row) return { count: 0, windowStart: now, lockedUntil: 0 };
++  if (row.lockedUntil > 0 && now < row.lockedUntil) return row;
++  if (row.lockedUntil > 0 || now - row.windowStart >= SIGNIN_WINDOW_MS) {
++    return { count: 0, windowStart: now, lockedUntil: 0 };
++  }
++  return row;
++}
++
++async function signinLocked(store, keys, now) {
++  for (const { key } of keys) {
++    // eslint-disable-next-line no-await-in-loop
++    const row = freshAttempt(await store.getSigninAttempt(key), now);
++    if (row.lockedUntil > now) return true;
++  }
++  return false;
++}
++
++async function recordSigninFailure(store, keys, now) {
++  for (const { key, max } of keys) {
++    // eslint-disable-next-line no-await-in-loop
++    const row = freshAttempt(await store.getSigninAttempt(key), now);
++    row.count += 1;
++    if (row.count >= max) row.lockedUntil = now + SIGNIN_WINDOW_MS;
++    // eslint-disable-next-line no-await-in-loop
++    await store.putSigninAttempt(key, row);
++  }
++}
++
+@@ -656,3 +745,3 @@
+- * Create an account and sign in. The username is claimed for good (same rules as before).
+- * If the name was saved before accounts existed (a username row without a password),
+- * the first player who signs up with that name claims it with a new password.
++ * Create an account and sign in. A name that is already taken (even a name
++ * saved before passwords existed, with no password yet) is refused. Nobody can
++ * take over an old name by typing a new password.
+@@ -666 +755 @@
+-  if (await store.getCredential(key)) return fail('account_exists');
++  if (await store.hasUsername(key)) return fail('account_exists');
+@@ -668,2 +757 @@
+-  const canonical = created ? checked.name : await store.getName(key);
+-  if (!canonical) return fail('server_error');
++  if (!created) return fail('account_exists');
+@@ -674 +762 @@
+-  return accountResult(canonical, token);
++  return accountResult(checked.name, token);
+@@ -678,2 +766,4 @@
+- * Sign in with the username and password. Wrong details are refused.
+- * A name saved before accounts existed (no password yet) is claimed by its first sign-in.
++ * Sign in with the username and password. Wrong details are refused with the
++ * same reply for a wrong password and an unknown name, so the reply does not
++ * show if a username exists. A name with no stored password cannot sign in.
++ * Too many wrong tries lock that account or that address for 15 minutes.
+@@ -681 +771 @@
+-export async function signInAccount(store, { name, password, now = Date.now() } = {}) {
++export async function signInAccount(store, { name, password, now = Date.now(), ip = '' } = {}) {
+@@ -686,0 +777,2 @@
++  const limits = limitKeys(key, ip);
++  if (await signinLocked(store, limits, now)) return fail('too_many_attempts');
+@@ -688,11 +780,7 @@
+-  if (!canonical) return fail('no_account');
+-  const credential = await store.getCredential(key);
+-  if (credential) {
+-    if (!(await verifyPassword(pw.password, credential.hash))) return fail('bad_credentials');
+-  } else {
+-    // Old username without a password: the first sign-in claims it with a new password.
+-    const stored = await store.putCredential(key, await hashPassword(pw.password), now);
+-    if (!stored) {
+-      const current = await store.getCredential(key);
+-      if (!current || !(await verifyPassword(pw.password, current.hash))) return fail('bad_credentials');
+-    }
++  const credential = canonical ? await store.getCredential(key) : null;
++  let good = false;
++  if (credential) good = await verifyPassword(pw.password, credential.hash);
++  else await verifyPassword(pw.password, DUMMY_PASSWORD_HASH);
++  if (!good) {
++    await recordSigninFailure(store, limits, now);
++    return fail('bad_credentials');
+@@ -699,0 +788 @@
++  await store.deleteSigninAttempt(`acct:${key}`);
+@@ -705 +794,6 @@
+-/** Check a saved session token and return the signed-in name. */
++function sessionExpired(session, now) {
++  const created = Number(session && session.createdAt);
++  return !Number.isFinite(created) || now - created >= SESSION_TTL_MS;
++}
++
++/** Check a saved session token and return the signed-in name. Expired sessions stop working. */
+@@ -709 +803,2 @@
+-  const session = await store.getSession(await sha256Hex(clean));
++  const tokenHash = await sha256Hex(clean);
++  const session = await store.getSession(tokenHash);
+@@ -710,0 +806,4 @@
++  if (sessionExpired(session, now)) {
++    await store.deleteSession(tokenHash);
++    return fail('bad_session');
++  }
+@@ -731 +830 @@
+-async function sessionNameKey(store, token) {
++async function sessionNameKey(store, token, now = Date.now()) {
+@@ -734 +833,2 @@
+-  const session = await store.getSession(await sha256Hex(clean));
++  const tokenHash = await sha256Hex(clean);
++  const session = await store.getSession(tokenHash);
+@@ -735,0 +836,4 @@
++  if (sessionExpired(session, now)) {
++    await store.deleteSession(tokenHash);
++    return null;
++  }
+@@ -760 +864 @@
+-  const key = await sessionNameKey(store, token);
++  const key = await sessionNameKey(store, token, now);
+@@ -779 +883 @@
+-  const key = await sessionNameKey(store, token);
++  const key = await sessionNameKey(store, token, now);
+@@ -1102 +1206 @@
+-  const key = await sessionNameKey(store, token);
++  const key = await sessionNameKey(store, token, now);
+@@ -1133 +1237 @@
+-  const key = await sessionNameKey(store, token);
++  const key = await sessionNameKey(store, token, now);
+@@ -1151,2 +1255,2 @@
+-export async function removeFriend(store, { token, name: rawName } = {}) {
+-  const key = await sessionNameKey(store, token);
++export async function removeFriend(store, { token, name: rawName, now = Date.now() } = {}) {
++  const key = await sessionNameKey(store, token, now);
+@@ -1163 +1267 @@
+-  const key = await sessionNameKey(store, token);
++  const key = await sessionNameKey(store, token, now);
+@@ -1218,0 +1323 @@
++  if (error === 'too_many_attempts') return 429;
+@@ -1250 +1355,4 @@
+-      const result = await signInAccount(store, { name: body.name, password: body.password, now });
++      const ip =
++        request.headers.get('CF-Connecting-IP') ||
++        String(request.headers.get('X-Forwarded-For') || '').split(',')[0].trim();
++      const result = await signInAccount(store, { name: body.name, password: body.password, now, ip });
+@@ -1333 +1441 @@
+-      const result = await removeFriend(store, { token: body.token, name: body.name });
++      const result = await removeFriend(store, { token: body.token, name: body.name, now });
