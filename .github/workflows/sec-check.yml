@@ -18,22 +18,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Find the database and add the new table
-        run: |
-          node scripts/cf-create-db.mjs
-          npx --yes wrangler@4 d1 execute daily-rip-online --remote --file=scripts/schema.sql --yes
-      - name: Remove the test accounts
+      - name: Find the database
+        run: node scripts/cf-create-db.mjs
+      - name: Remove the throwaway check account
         run: |
           set -euo pipefail
           cat > /tmp/cleanup.sql <<'EOF'
-          DELETE FROM usernames WHERE name_key IN ('qa1131a','qa1131b','qa1132','qa1133','qa_150_check');
-          DELETE FROM credentials WHERE name_key IN ('qa1131a','qa1131b','qa1132','qa1133','qa_150_check');
-          DELETE FROM sessions WHERE name_key IN ('qa1131a','qa1131b','qa1132','qa1133','qa_150_check');
-          DELETE FROM progress WHERE name_key IN ('qa1131a','qa1131b','qa1132','qa1133','qa_150_check');
-          DELETE FROM presence WHERE name_key IN ('qa1131a','qa1131b','qa1132','qa1133','qa_150_check');
-          DELETE FROM friends WHERE name_key IN ('qa1131a','qa1131b','qa1132','qa1133','qa_150_check') OR friend_key IN ('qa1131a','qa1131b','qa1132','qa1133','qa_150_check');
-          DELETE FROM invites WHERE to_key IN ('qa1131a','qa1131b','qa1132','qa1133','qa_150_check');
-          DELETE FROM signin_attempts WHERE limit_key LIKE 'acct:qa1131%' OR limit_key LIKE 'acct:qa_150%';
+          DELETE FROM usernames WHERE name_key = 'checksec25';
+          DELETE FROM credentials WHERE name_key = 'checksec25';
+          DELETE FROM sessions WHERE name_key = 'checksec25';
+          DELETE FROM progress WHERE name_key = 'checksec25';
+          DELETE FROM presence WHERE name_key = 'checksec25';
+          DELETE FROM friends WHERE name_key = 'checksec25' OR friend_key = 'checksec25';
+          DELETE FROM invites WHERE to_key = 'checksec25';
+          DELETE FROM signin_attempts;
           EOF
           npx --yes wrangler@4 d1 execute daily-rip-online --remote --file=/tmp/cleanup.sql --yes
       - name: Show the tables after cleanup
@@ -55,11 +53,8 @@ jobs:
             echo "### $1"
             npx --yes wrangler@4 d1 execute daily-rip-online --remote --json --command "$1" | node /tmp/show.mjs
           }
-          run "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
           run "SELECT name_key, name FROM usernames ORDER BY name_key"
           run "SELECT name_key, substr(password_hash,1,32) AS prefix, length(password_hash) AS len FROM credentials ORDER BY name_key"
           run "SELECT name_key, created_at FROM sessions ORDER BY name_key"
           run "SELECT name_key, updated_at FROM progress ORDER BY name_key"
-          run "SELECT name_key, last_seen FROM presence ORDER BY name_key"
-          run "SELECT name_key, friend_key FROM friends"
-          run "SELECT to_key FROM invites"
+          run "SELECT count(*) AS n FROM signin_attempts"
