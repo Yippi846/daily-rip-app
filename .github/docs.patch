@@ -1,0 +1,32 @@
+diff --git a/CLOUDFLARE.md b/CLOUDFLARE.md
+index 7b6351b..a2f5acf 100644
+--- a/CLOUDFLARE.md
++++ b/CLOUDFLARE.md
+@@ -25,6 +25,10 @@ credit card and no R2 file storage are needed.
+   sign out, export, and the SQL import.
+ - The Freebuff Sites production deploy stays as a backup. It will be retried after
+   the daily limit resets (about 11:00 Melbourne time on 25 December).
++- The old QA and test accounts (`QA1131a`, `QA1131b`, `QA1132`, `QA1133`, `qa_150_check`,
++  and other `qa_*` or `test_*` names) were removed from the Cloudflare database, the
++  Freebuff backup database and the backup preview database. Do not reuse QA or test
++  names for real accounts.
+ 
+ ## What Ani must do (phone, with GitHub)
+ 
+diff --git a/README.md b/README.md
+index 63d3bd3..e78013f 100644
+--- a/README.md
++++ b/README.md
+@@ -226,6 +226,12 @@ An older copy stays on Freebuff Sites at <https://daily-rip-ivlhbq.freebuff.site
+   with no `credentials` row) cannot be signed in to or claimed. Nobody can set a password on it
+   by signing in or signing up. `POST /api/username` stays for older app versions; the 1.12.0
+   app does not call it.
++- **Test names removed:** the old QA and test accounts (`QA1131a`, `QA1131b`, `QA1132`,
++  `QA1133`, `qa_150_check`, and other `qa_*` or `test_*` names) were removed from the Cloudflare
++  database, the Freebuff backup database and the backup preview database. Do not use QA or
++  test names for real accounts, and do not create test accounts on the live or backup
++  database. Use only a separate test database (the preview environment), and remove the test
++  accounts after a check.
+ - **No export route on either site:** both the Cloudflare Worker (`site/cloudflare-worker.js`)
+   and the Freebuff backup Worker (`site/worker.js`) have no `/api/export` or admin route.
+   `/api/export` answers 404 on both sites.
