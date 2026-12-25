@@ -144,7 +144,7 @@ Every release is on GitHub Releases. These links always point at the newest rele
 | --- | --- | --- |
 | Windows (10/11, 64-bit) | <https://github.com/Yippi846/daily-rip-app/releases/latest/download/DailyRip-Windows-x64.zip> | Unzip the whole folder, then open `DailyRip.exe`. |
 | Android (7.0 and newer) | <https://github.com/Yippi846/daily-rip-app/releases/latest/download/DailyRip-Android.apk> | Open the link on the phone, tap the file, allow "install unknown apps". |
-| iPhone / iPad (web app) | <https://daily-rip-ivlhbq.freebuff.site> | Open in Safari, tap **Share → Add to Home Screen**. Full screen, works offline. |
+| iPhone / iPad (web app) | <https://daily-rip.daily-rip-5e3e69.workers.dev> | Open in Safari, tap **Share → Add to Home Screen**. Full screen, works offline. |
 | iPhone / iPad (native) | `ios/` project | Build it in Xcode on a Mac (or a cloud Mac). See below. |
 | Version file | <https://github.com/Yippi846/daily-rip-app/releases/latest/download/version.json> | Read by the app updater. |
 | All releases | <https://github.com/Yippi846/daily-rip-app/releases> | Release notes and older files. |
@@ -161,11 +161,11 @@ The built files are also in the `dist/` folder of the project (`DailyRip-Windows
 
 ## Web app (PWA) for iPhone and any phone
 
-The same `app/` game is hosted as a static site at <https://daily-rip-ivlhbq.freebuff.site>
-(Freebuff Sites, files from `app/` served by `site/worker.js`, manifest in `deploy.json`).
-It also runs on Ani's own Cloudflare account as a Worker with static assets and D1
-(`wrangler.jsonc`, `site/cloudflare-worker.js`); see "Cloudflare Worker" below and
-`CLOUDFLARE.md` for the move and the checklist.
+The same `app/` game is hosted on Ani's own Cloudflare account as a Worker with static
+assets and D1 at <https://daily-rip.daily-rip-5e3e69.workers.dev> (`wrangler.jsonc`,
+`site/cloudflare-worker.js`); see "Cloudflare Worker" below and `CLOUDFLARE.md`.
+An older copy stays on Freebuff Sites at <https://daily-rip-ivlhbq.freebuff.site>
+(backup, files from `app/` served by `site/worker.js`, manifest in `deploy.json`).
 
 - **Add to Home Screen:** open the link in Safari on iPhone, tap **Share → Add to Home Screen**.
   The icon, name and full-screen mode come from `app/manifest.webmanifest` and the iOS meta tags
@@ -184,7 +184,7 @@ It also runs on Ani's own Cloudflare account as a Worker with static assets and 
 - **Where it runs:** in two places with the same code and the same D1 tables:
   - **Cloudflare Worker (own account, main):** `wrangler.jsonc` + `site/cloudflare-worker.js`
     with static assets from `app/` (binding `ASSETS`) and D1 database `daily-rip-online`
-    (binding `DB`). Address: `https://daily-rip.<account>.workers.dev` (added here when live).
+    (binding `DB`). Address: `https://daily-rip.daily-rip-5e3e69.workers.dev`.
     Cloudflare serves the static files without running the Worker, so pictures and pages are
     free of the daily Worker request limit. The free plan gives 100,000 Worker requests a day
     and 100,000 D1 row writes a day. No R2 storage is needed: all 1,526 files in `app/`
@@ -231,10 +231,11 @@ It also runs on Ani's own Cloudflare account as a Worker with static assets and 
   `POST /api/rooms/pick` refuses any of the four cards for any other username (`bad_card`).
   Usernames are unique and permanent, so only one account can ever have the cards.
 - **Address in the apps:** `ONLINE_SERVER` in `app/js/online.js`
-  (`https://daily-rip-ivlhbq.freebuff.site`). The web app calls its own origin on any site
+  (`https://daily-rip.daily-rip-5e3e69.workers.dev`). The web app calls its own origin on any site
   host (Cloudflare Worker, Freebuff site or a custom domain, see `onlineBase()`); the
   installed Windows, Android and iPhone apps use the full `ONLINE_SERVER` address (CORS is
-  open on /api/*). 1.14.0 builds use the Freebuff address, which stays up as the backup.
+  open on /api/*). 1.14.2 and newer builds use the Cloudflare address, the same database as
+  the web app. Older builds use the Freebuff address, which stays up as the backup.
 - **If it is down or the device has no internet:** the game still opens and single-player play,
   **Rip all**, collection, battles and offline play keep working. The Online tab shows
   "Online play needs internet." and a **Try again** button.

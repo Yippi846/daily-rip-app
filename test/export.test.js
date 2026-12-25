@@ -179,7 +179,7 @@ test('the web app calls its own origin on any site; installed apps use the full 
   assert.equal(onlineBase('localhost'), ONLINE_SERVER);
   assert.equal(onlineBase('127.0.0.1'), ONLINE_SERVER);
   assert.equal(onlineBase(''), ONLINE_SERVER);
-  assert.match(ONLINE_SERVER, /^https:\/\//);
+  assert.equal(ONLINE_SERVER, 'https://daily-rip.daily-rip-5e3e69.workers.dev');
 });
 
 test('d1-import builds SQL that keeps quotes and empty values safe', () => {

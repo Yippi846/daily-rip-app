@@ -5,7 +5,8 @@
 
 // Native apps (Windows, Android, iPhone) use this full address. The web app on the
 // Cloudflare Worker or the Freebuff site talks to its own origin, see onlineBase().
-export const ONLINE_SERVER = 'https://daily-rip-ivlhbq.freebuff.site';
+// All hosts share the same Cloudflare D1 database (daily-rip-online).
+export const ONLINE_SERVER = 'https://daily-rip.daily-rip-5e3e69.workers.dev';
 export const SPECIAL_USERNAME = 'Freddie_Mercury';
 export const SUSHI_USERNAME = 'Sushi';
 export const ONLINE_STORAGE_KEY = 'daily-rip-app-online-v1';
