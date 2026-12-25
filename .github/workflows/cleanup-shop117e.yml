@@ -1,0 +1,62 @@
+name: Cleanup row counts throwaway shop account
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check rows of the throwaway account
+        run: |
+          set +e
+          node scripts/cf-create-db.mjs
+          KEY='shp85kla57f'
+          BAD=0
+          TOTAL=0
+          check() {
+            label="$1"
+            sql="$2"
+            out=$(npx --yes wrangler@4 d1 execute daily-rip-online --remote --json --command "$sql" --yes 2>&1)
+            code=$?
+            if [ "$code" != "0" ]; then echo "QUERY_FAIL $label"; echo "$out"; exit 1; fi
+            echo "$out" > /tmp/one.json
+            n=$(node -e "const fs=require('fs');const raw=fs.readFileSync('/tmp/one.json','utf8');const s=raw.indexOf('[');const e=raw.lastIndexOf(']');const j=JSON.parse(raw.slice(s,e+1));console.log(j[0].results[0].c)")
+            echo "COUNT $label=$n"
+            TOTAL=$((TOTAL+n))
+            if [ "$n" != "0" ]; then BAD=$((BAD+1)); fi
+          }
+          check usernames "SELECT COUNT(*) AS c FROM usernames WHERE name_key='$KEY'"
+          check credentials "SELECT COUNT(*) AS c FROM credentials WHERE name_key='$KEY'"
+          check sessions "SELECT COUNT(*) AS c FROM sessions WHERE name_key='$KEY'"
+          check progress "SELECT COUNT(*) AS c FROM progress WHERE name_key='$KEY'"
+          check friends "SELECT COUNT(*) AS c FROM friends WHERE name_key='$KEY' OR friend_key='$KEY'"
+          check presence "SELECT COUNT(*) AS c FROM presence WHERE name_key='$KEY'"
+          check invites "SELECT COUNT(*) AS c FROM invites WHERE to_key='$KEY'"
+          check signin_attempts "SELECT COUNT(*) AS c FROM signin_attempts WHERE limit_key LIKE '%$KEY%'"
+          check trade_offers "SELECT COUNT(*) AS c FROM trade_offers WHERE from_key='$KEY' OR to_key='$KEY'"
+          check daily_quests "SELECT COUNT(*) AS c FROM daily_quests WHERE name_key='$KEY'"
+          check login_streaks "SELECT COUNT(*) AS c FROM login_streaks WHERE name_key='$KEY'"
+          check shop_purchases "SELECT COUNT(*) AS c FROM shop_purchases WHERE name_key='$KEY'"
+          echo "CHECKED=12 NONZERO=$BAD TOTAL=$TOTAL"
+          if [ "$BAD" != "0" ] || [ "$TOTAL" != "0" ]; then exit 1; fi
+      - name: Remove temporary cleanup workflows
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git rm .github/workflows/cleanup-shop117.yml .github/workflows/cleanup-shop117b.yml .github/workflows/cleanup-shop117c.yml .github/workflows/cleanup-shop117d.yml .github/workflows/cleanup-shop117e.yml
+          git commit -m 'Remove temporary shop cleanup workflows'
+          git pull --rebase origin main || true
+          git push
