@@ -9,7 +9,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Download 1.25.0 archive
-        run: curl -fsSL --retry 3 'https://tmpfiles.org/dl/wWARqlCbj8Ne/daily-rip-sync-1250.tar.gz' -o /tmp/sync.tar.gz && ls -lh /tmp/sync.tar.gz
+        run: curl -fsSL --retry 3 'https://tmpfiles.org/dl/1798242087.115f120cc7e1783d/wJAnqfC8Ytw4/daily-rip-sync-1250.tar.gz' -o /tmp/sync.tar.gz && ls -lh /tmp/sync.tar.gz && file /tmp/sync.tar.gz
       - name: Extract and push
         run: |
           set -euo pipefail
