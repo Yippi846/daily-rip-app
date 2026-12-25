@@ -30,6 +30,8 @@
 //   POST /api/trades/accept             { token, id }            -> swap the two cards
 //   POST /api/trades/decline            { token, id }
 //   POST /api/trades/cancel             { token, id }
+//   GET  /api/gifts?token=..            -> { ok, received, sent }  (gift history)
+//   POST /api/gifts                     { token, name, cardId, giftId } -> one card gift
 //   GET  /api/daily?token=..            -> { ok, day, quests, streak }  (today's quests and streak)
 //   POST /api/daily/visit               { token }                -> streak + daily quest state, once per day
 //   POST /api/daily/event               { token, event, count? } -> add progress to today's quest for that event
@@ -125,7 +127,12 @@ export const ERROR_MESSAGES = {
   friend_limit: 'Your friends list is full (50 friends).',
   not_friends: 'Add this player as a friend first.',
   card_not_tradable: 'Special cards cannot be traded.',
+  card_not_giftable: 'Special cards cannot be gifted.',
   card_not_owned: 'You do not have that card any more.',
+  gift_limit: 'You can only send one gift per day. Try again tomorrow.',
+  gift_card_today: 'That friend already got that card as a gift today.',
+  gift_used: 'That gift was already sent.',
+  bad_gift: 'That gift request is not valid.',
   friend_no_card: 'Your friend does not have that card any more.',
   trade_limit: 'You have too many open trade offers. Cancel one or wait for a reply.',
   trade_not_found: 'That trade offer is no longer there.',
@@ -311,6 +318,7 @@ export function memoryStore() {
   const invites = new Map();
   const signinAttempts = new Map();
   const tradeOffers = new Map();
+  const gifts = new Map();
   const dailyQuests = new Map();
   const loginStreaks = new Map();
   const shopPurchases = new Map();
@@ -326,6 +334,7 @@ export function memoryStore() {
     invites,
     signinAttempts,
     tradeOffers,
+    gifts,
     dailyQuests,
     loginStreaks,
     shopPurchases,
@@ -452,6 +461,40 @@ export function memoryStore() {
         if (offer.expiresAt <= now) tradeOffers.delete(id);
       }
       return true;
+    },
+    async getGift(id) {
+      const row = gifts.get(id);
+      return row ? clone(row) : null;
+    },
+    async putGift(gift) {
+      if (gifts.has(gift.id)) return false;
+      for (const row of gifts.values()) {
+        if (row.senderKey === gift.senderKey && row.day === gift.day) return false;
+        if (row.receiverKey === gift.receiverKey && row.cardId === gift.cardId && row.day === gift.day) return false;
+      }
+      gifts.set(gift.id, clone(gift));
+      return true;
+    },
+    async deleteGift(id) {
+      return gifts.delete(id);
+    },
+    async getGiftForSenderDay(senderKey, day) {
+      for (const row of gifts.values()) {
+        if (row.senderKey === senderKey && row.day === day) return clone(row);
+      }
+      return null;
+    },
+    async getGiftForReceiverCardDay(receiverKey, cardId, day) {
+      for (const row of gifts.values()) {
+        if (row.receiverKey === receiverKey && row.cardId === cardId && row.day === day) return clone(row);
+      }
+      return null;
+    },
+    async listGifts(key) {
+      return [...gifts.values()]
+        .filter((gift) => gift.senderKey === key || gift.receiverKey === key)
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .map(clone);
     },
     async getLoginStreak(key) {
       const row = loginStreaks.get(key);
@@ -657,6 +700,11 @@ export function d1Store(db) {
         await db
           .prepare(
             'CREATE TABLE IF NOT EXISTS achievements (name_key TEXT NOT NULL, achievement_id TEXT NOT NULL, earned_at INTEGER NOT NULL, PRIMARY KEY (name_key, achievement_id))',
+          )
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS gifts (id TEXT PRIMARY KEY, sender_key TEXT NOT NULL, receiver_key TEXT NOT NULL, card_id TEXT NOT NULL, stage INTEGER NOT NULL DEFAULT 1, day TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE(sender_key, day), UNIQUE(receiver_key, card_id, day))',
           )
           .run();
       })().catch((error) => {
@@ -1008,6 +1056,52 @@ export function d1Store(db) {
       await ready();
       await db.prepare('DELETE FROM trade_offers WHERE expires_at <= ?').bind(now).run();
       return true;
+    },
+    async getGift(id) {
+      await ready();
+      const row = await db.prepare('SELECT * FROM gifts WHERE id = ?').bind(id).first();
+      return row ? giftFromRow(row) : null;
+    },
+    async putGift(gift) {
+      await ready();
+      const result = await db
+        .prepare(
+          'INSERT OR IGNORE INTO gifts (id, sender_key, receiver_key, card_id, stage, day, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        )
+        .bind(gift.id, gift.senderKey, gift.receiverKey, gift.cardId, gift.stage, gift.day, gift.createdAt)
+        .run();
+      const changes = result && result.meta ? Number(result.meta.changes) : 0;
+      return changes > 0;
+    },
+    async deleteGift(id) {
+      await ready();
+      const result = await db.prepare('DELETE FROM gifts WHERE id = ?').bind(id).run();
+      const changes = result && result.meta ? Number(result.meta.changes) : 0;
+      return changes > 0;
+    },
+    async getGiftForSenderDay(senderKey, day) {
+      await ready();
+      const row = await db
+        .prepare('SELECT * FROM gifts WHERE sender_key = ? AND day = ? LIMIT 1')
+        .bind(senderKey, day)
+        .first();
+      return row ? giftFromRow(row) : null;
+    },
+    async getGiftForReceiverCardDay(receiverKey, cardId, day) {
+      await ready();
+      const row = await db
+        .prepare('SELECT * FROM gifts WHERE receiver_key = ? AND card_id = ? AND day = ? LIMIT 1')
+        .bind(receiverKey, cardId, day)
+        .first();
+      return row ? giftFromRow(row) : null;
+    },
+    async listGifts(key) {
+      await ready();
+      const rows = await db
+        .prepare('SELECT * FROM gifts WHERE sender_key = ? OR receiver_key = ? ORDER BY created_at DESC')
+        .bind(key, key)
+        .all();
+      return ((rows && rows.results) || []).map(giftFromRow);
     },
     async getLoginStreak(key) {
       await ready();
@@ -1817,6 +1911,14 @@ function tradableCard(cardId) {
   return { ok: true, card };
 }
 
+/** A card that can be gifted: the same special-card rule as trading. */
+function giftableCard(cardId) {
+  const card = getCard(cardId);
+  if (!card) return fail('bad_card');
+  if (isSpecialCard(card)) return fail('card_not_giftable');
+  return { ok: true, card };
+}
+
 /** The saved account profile, with the special-card rule applied. */
 async function accountProfile(store, key) {
   const name = await store.getName(key);
@@ -1874,6 +1976,30 @@ function moveUpgrade(levels, evolved, cardId, fromLevel, fromStage) {
   else delete evolved[cardId];
 }
 
+function giftFromRow(row) {
+  return {
+    id: row.id,
+    senderKey: row.sender_key,
+    receiverKey: row.receiver_key,
+    cardId: row.card_id,
+    stage: row.stage || 1,
+    day: row.day,
+    createdAt: row.created_at,
+  };
+}
+
+function giftView(gift, fromName, toName) {
+  return {
+    id: gift.id,
+    from: fromName,
+    to: toName,
+    cardId: gift.cardId,
+    stage: gift.stage || 1,
+    cardName: tradedCardName(gift.cardId, gift.stage || 1),
+    createdAt: gift.createdAt,
+  };
+}
+
 /**
  * Swap one card each way between two profiles. Pure: returns the two new
  * profiles. Copies are counted one by one, so duplicates stay right. The
@@ -1929,6 +2055,60 @@ export function swapTradeCards(giverRaw, receiverRaw, giveCardId, wantCardId, no
       levels: giverLevels,
       evolved: giverEvolved,
       traded: giverTraded,
+    }),
+    receiver: normalizeProfile({
+      ...receiver,
+      collection: receiverCollection,
+      levels: receiverLevels,
+      evolved: receiverEvolved,
+      traded: receiverTraded,
+    }),
+  };
+}
+
+/**
+ * Gift one card from one profile to another. Pure: returns the two new
+ * profiles. One copy leaves the sender and one copy joins the receiver. A
+ * gifted card carries its level and evolved stage to a new owner, and the
+ * sender keeps them while any copy is left. A shared gift time stamp is set
+ * on both accounts, so a stale save from another device cannot undo it.
+ */
+export function giftCard(senderRaw, receiverRaw, cardId, now = Date.now()) {
+  const sender = normalizeProfile(senderRaw);
+  const receiver = normalizeProfile(receiverRaw);
+  const sentLevel = cardLevel(sender, cardId);
+  const sentStage = cardStage(sender, cardId);
+
+  const senderCollection = { ...sender.collection };
+  senderCollection[cardId] = (senderCollection[cardId] ?? 0) - 1;
+  if (senderCollection[cardId] <= 0) delete senderCollection[cardId];
+  const receiverCollection = { ...receiver.collection };
+  receiverCollection[cardId] = (receiverCollection[cardId] ?? 0) + 1;
+
+  const senderLevels = { ...sender.levels };
+  const senderEvolved = { ...sender.evolved };
+  const receiverLevels = { ...receiver.levels };
+  const receiverEvolved = { ...receiver.evolved };
+
+  if (!senderCollection[cardId]) {
+    delete senderLevels[cardId];
+    delete senderEvolved[cardId];
+  }
+  moveUpgrade(receiverLevels, receiverEvolved, cardId, sentLevel, sentStage);
+
+  const senderTraded = { ...sender.traded };
+  const receiverTraded = { ...receiver.traded };
+  const stamp = Math.max(now, (senderTraded[cardId] ?? 0) + 1, (receiverTraded[cardId] ?? 0) + 1);
+  senderTraded[cardId] = stamp;
+  receiverTraded[cardId] = stamp;
+
+  return {
+    sender: normalizeProfile({
+      ...sender,
+      collection: senderCollection,
+      levels: senderLevels,
+      evolved: senderEvolved,
+      traded: senderTraded,
     }),
     receiver: normalizeProfile({
       ...receiver,
@@ -2089,6 +2269,100 @@ export async function acceptTradeOffer(store, { token, id, now = Date.now() } = 
     offer: tradeOfferView(offer, fromName || 'Player', me),
     progress: swapped.receiver,
   };
+}
+
+/**
+ * Gift one card to a friend. The friend gets it right away. Only friends can
+ * get gifts; one copy moves; each sender can send one gift per day; and a
+ * receiver can only get the same card once per day. Every rule is checked on
+ * the server from saved account data. A repeated giftId never sends twice.
+ */
+export async function sendGift(store, { token, name: rawName, cardId, giftId, now = Date.now() } = {}) {
+  const fromKey = await sessionNameKey(store, token, now);
+  if (!fromKey) return fail('bad_session');
+  const fromName = await store.getName(fromKey);
+  if (!fromName) return fail('bad_session');
+  const pid = normalizePurchaseId(giftId);
+  if (!pid) return fail('bad_gift');
+  if (await store.getGift(pid)) return fail('gift_used');
+  const checked = validateUsername(rawName);
+  if (!checked.ok) return checked;
+  const toKey = usernameKey(checked.name);
+  if (toKey === fromKey) return fail('friend_self');
+  const toName = await store.getName(toKey);
+  if (!toName) return fail('friend_not_found');
+  const friends = await store.listFriends(fromKey);
+  if (!friends.includes(toKey)) return fail('not_friends');
+  const giftable = giftableCard(cardId);
+  if (!giftable.ok) return giftable;
+  const card = giftable.card;
+  const day = dayKey(now);
+  if (await store.getGiftForSenderDay(fromKey, day)) return fail('gift_limit');
+  if (await store.getGiftForReceiverCardDay(toKey, card.id, day)) return fail('gift_card_today');
+  await store.touchPresence(fromKey, now);
+  const before = await accountProfile(store, fromKey);
+  if (!((before.collection[card.id] ?? 0) > 0)) return fail('card_not_owned');
+  const gift = {
+    id: pid,
+    senderKey: fromKey,
+    receiverKey: toKey,
+    cardId: card.id,
+    stage: cardStage(before, card.id),
+    day,
+    createdAt: now,
+  };
+  // Claim the gift first. The primary key makes one giftId win once, and the
+  // two unique keys stop a second gift in the same day even in a race.
+  const claimed = await store.putGift(gift);
+  if (!claimed) {
+    if (await store.getGift(pid)) return fail('gift_used');
+    if (await store.getGiftForSenderDay(fromKey, day)) return fail('gift_limit');
+    if (await store.getGiftForReceiverCardDay(toKey, card.id, day)) return fail('gift_card_today');
+    return fail('gift_used');
+  }
+  try {
+    const sender = await accountProfile(store, fromKey);
+    if (!((sender.collection[card.id] ?? 0) > 0)) {
+      await store.deleteGift(pid);
+      return fail('card_not_owned');
+    }
+    const receiver = await accountProfile(store, toKey);
+    const moved = giftCard(sender, receiver, card.id, now);
+    await store.putProgress(fromKey, moved.sender, now);
+    await store.putProgress(toKey, moved.receiver, now);
+    return { ok: true, gift: giftView(gift, fromName, toName), progress: moved.sender };
+  } catch (error) {
+    try {
+      await store.deleteGift(pid);
+    } catch {
+      // Keep the first error.
+    }
+    throw error;
+  }
+}
+
+/** The signed-in player's gift history: gifts received and gifts sent. */
+export async function getGifts(store, { token, now = Date.now() } = {}) {
+  const key = await sessionNameKey(store, token, now);
+  if (!key) return fail('bad_session');
+  const me = await store.getName(key);
+  if (!me) return fail('bad_session');
+  await store.touchPresence(key, now);
+  const rows = await store.listGifts(key);
+  const received = [];
+  const sent = [];
+  for (const gift of rows) {
+    if (gift.receiverKey === key) {
+      // eslint-disable-next-line no-await-in-loop
+      const fromName = (await store.getName(gift.senderKey)) || 'Player';
+      received.push(giftView(gift, fromName, me));
+    } else if (gift.senderKey === key) {
+      // eslint-disable-next-line no-await-in-loop
+      const toName = (await store.getName(gift.receiverKey)) || 'Player';
+      sent.push(giftView(gift, me, toName));
+    }
+  }
+  return { ok: true, received, sent };
 }
 
 /** Decline an incoming offer. Only the receiver can decline. */
@@ -2634,6 +2908,21 @@ export async function handleOnlineRequest(request, store, options = {}) {
     if (request.method === 'POST' && path === '/api/trades/cancel') {
       const body = await readJson(request);
       const result = await cancelTradeOffer(store, { token: body.token, id: body.id, now });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'GET' && path === '/api/gifts') {
+      const result = await getGifts(store, { token: url.searchParams.get('token'), now });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/gifts') {
+      const body = await readJson(request);
+      const result = await sendGift(store, {
+        token: body.token,
+        name: body.name,
+        cardId: body.cardId,
+        giftId: body.giftId,
+        now,
+      });
       return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
     }
     if (request.method === 'GET' && path === '/api/daily') {

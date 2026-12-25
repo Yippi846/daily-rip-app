@@ -157,9 +157,11 @@ const online = {
     invites: [],
     lobbies: [],
     trades: { incoming: [], outgoing: [] },
+    gifts: { received: [], sent: [] },
     loaded: false,
     busy: false,
   },
+  gift: null,
   trade: null,
 };
 let socialPollTimer = null;
@@ -920,6 +922,8 @@ async function signOutNow({ notifyServer = true } = {}) {
   clearTimeout(onlineReplayTimer);
   onlineReplayTimer = null;
   resetOnlineRoom();
+  online.gift = null;
+  online.trade = null;
   clearBattle();
   hideOverlay();
   online.screen = 'loading';
@@ -1899,11 +1903,13 @@ async function refreshSocial() {
   let friendsResult;
   let lobbiesResult;
   let tradesResult;
+  let giftsResult;
   try {
-    [friendsResult, lobbiesResult, tradesResult] = await Promise.all([
+    [friendsResult, lobbiesResult, tradesResult, giftsResult] = await Promise.all([
       onlineClient.getFriends(auth.token),
       onlineClient.listLobbies(),
       onlineClient.getTrades(auth.token),
+      onlineClient.getGifts(auth.token),
     ]);
   } finally {
     online.social.busy = false;
@@ -1920,6 +1926,12 @@ async function refreshSocial() {
     online.social.trades = {
       incoming: Array.isArray(tradesResult.incoming) ? tradesResult.incoming : [],
       outgoing: Array.isArray(tradesResult.outgoing) ? tradesResult.outgoing : [],
+    };
+  }
+  if (giftsResult && giftsResult.ok) {
+    online.social.gifts = {
+      received: Array.isArray(giftsResult.received) ? giftsResult.received : [],
+      sent: Array.isArray(giftsResult.sent) ? giftsResult.sent : [],
     };
   }
   online.social.loaded = true;
@@ -1965,6 +1977,35 @@ function outgoingTradeRow(offer) {
           </div>`;
 }
 
+function giftCardName(gift) {
+  const item = gift || {};
+  return item.cardName || tradeCardName(item.cardId, item.stage || 1);
+}
+
+function giftHistoryRow(gift, received) {
+  const when = formatEarnedDate(gift.createdAt);
+  const who = received ? `From <b>${esc(gift.from)}</b>` : `To <b>${esc(gift.to)}</b>`;
+  return `
+          <div class="social-row gift-row">
+            <span>${received ? '🎁' : '📤'} ${who}: <b>${esc(giftCardName(gift))}</b>${when ? ` <small class="muted">${esc(when)}</small>` : ''}</span>
+          </div>`;
+}
+
+function giftsHistoryHtml() {
+  const gifts = online.social.gifts || {};
+  const received = Array.isArray(gifts.received) ? gifts.received : [];
+  const sent = Array.isArray(gifts.sent) ? gifts.sent : [];
+  const total = received.length + sent.length;
+  if (total === 0) return '';
+  const rows = [
+    ...received.slice(0, 8).map((gift) => giftHistoryRow(gift, true)),
+    ...sent.slice(0, 4).map((gift) => giftHistoryRow(gift, false)),
+  ];
+  return `
+    <div class="section-title gift-title">🎁 Gifts <span class="trade-count">${total}</span></div>
+    <div class="gift-list">${rows.join('')}</div>`;
+}
+
 function friendsPanelHtml() {
   const { friends, invites, trades } = online.social;
   const incoming = trades && Array.isArray(trades.incoming) ? trades.incoming : [];
@@ -1995,16 +2036,82 @@ function friendsPanelHtml() {
       : `<div class="friend-list">${friends
           .map(
             (friend) => `
-          <div class="social-row">
+          <div class="social-row friend-row">
             <span class="friend-name"><span class="online-dot ${friend.online ? 'is-online' : 'is-offline'}"></span>${esc(friend.name)} <small class="muted">${friend.online ? 'Online' : 'Offline'}</small></span>
             <span class="social-actions">
+              <button type="button" class="btn small" data-action="gift-open" data-name="${esc(friend.name)}">Gift</button>
               <button type="button" class="btn small" data-action="trade-open" data-name="${esc(friend.name)}">Trade</button>
               ${friend.online ? `<button type="button" class="btn small primary" data-action="friend-invite" data-name="${esc(friend.name)}">Invite</button>` : ''}
               <button type="button" class="btn small" data-action="friend-remove" data-name="${esc(friend.name)}">Remove</button>
             </span>
           </div>`,
           )
-          .join('')}</div>`}`;
+          .join('')}</div>`}
+    ${giftsHistoryHtml()}`;
+}
+
+async function onlineOpenGift(name) {
+  if (!auth || !auth.token) return;
+  online.gift = {
+    friend: name,
+    card: '',
+    giftId: newPurchaseId('gift'),
+    error: '',
+    note: '',
+    busy: false,
+  };
+  online.screen = 'gift';
+  renderOnline();
+  // Make sure the account has this device's newest cards before picking one.
+  await syncProgress({ quiet: true });
+  if (tab !== 'online' || !online.gift || online.gift.friend !== name) return;
+  renderOnline();
+}
+
+function onlineGiftPick(cardId) {
+  const gift = online.gift;
+  if (!gift || gift.busy) return;
+  const card = getCard(cardId);
+  if (!card) return;
+  if (isSpecialCard(card)) {
+    gift.note = ONLINE_MESSAGES.card_not_giftable;
+    renderOnline();
+    return;
+  }
+  gift.note = '';
+  gift.card = cardId;
+  renderOnline();
+}
+
+async function onlineSendGift() {
+  const gift = online.gift;
+  if (!gift || gift.busy || !auth || !auth.token) return;
+  if (!gift.card) {
+    gift.error = 'Pick one of your cards to give.';
+    renderOnline();
+    return;
+  }
+  gift.busy = true;
+  gift.error = '';
+  renderOnline();
+  const result = await onlineClient.sendGift(auth.token, gift.friend, gift.card, gift.giftId);
+  if (tab !== 'online') return;
+  gift.busy = false;
+  if (!result || !result.ok) {
+    const message = (result && result.message) || ONLINE_MESSAGES.server_error;
+    if (result && (result.error === 'card_not_giftable' || result.error === 'card_not_tradable')) gift.note = message;
+    else gift.error = message;
+    renderOnline();
+    return;
+  }
+  const friendName = gift.friend;
+  const sent = result.gift || {};
+  online.gift = null;
+  online.screen = 'menu';
+  renderOnline();
+  toast(`Gift sent to ${friendName}: ${giftCardName(sent)}.`);
+  await syncProgress({ quiet: true });
+  await refreshSocial();
 }
 
 async function onlineOpenTrade(name) {
@@ -2728,12 +2835,60 @@ function renderOnline() {
       </section>
       <section class="panel">
         <div class="section-title">How it works</div>
-        <p class="muted" style="font-size:14px">1. One player taps <b>Create a code</b> and sends the 6-character code to a friend.<br>2. The friend taps <b>Join with a code</b> and types the code.<br>3. Both pick one card. Then the battle starts.<br><br><b>Friends:</b> add a player by username. See who is online, invite an online friend to a battle, trade cards, or remove them. The list is saved to your account.<br><b>Trading:</b> tap <b>Trade</b> on a friend to offer one of your cards for one of their cards. They can accept or decline. Only one card goes each way, and special cards cannot be traded.<br><b>Open lobbies:</b> create a public lobby or join one from the list. The list refreshes by itself. A lobby that has already closed will tell you when you try to join.</p>
+        <p class="muted" style="font-size:14px">1. One player taps <b>Create a code</b> and sends the 6-character code to a friend.<br>2. The friend taps <b>Join with a code</b> and types the code.<br>3. Both pick one card. Then the battle starts.<br><br><b>Friends:</b> add a player by username. See who is online, invite an online friend to a battle, trade cards, gift cards, or remove them. The list is saved to your account.<br><b>Trading:</b> tap <b>Trade</b> on a friend to offer one of your cards for one of their cards. They can accept or decline. Only one card goes each way, and special cards cannot be traded.<br><b>Gifts:</b> tap <b>Gift</b> on a friend to send one of your cards right away. Only one gift per player each day, and a friend can only get the same card once per day. Special cards cannot be gifted.<br><b>Open lobbies:</b> create a public lobby or join one from the list. The list refreshes by itself. A lobby that has already closed will tell you when you try to join.</p>
       </section>`;
     if (!socialPollTimer) startSocialPoll();
     return;
   }
   stopSocialPoll();
+
+  if (online.screen === 'gift') {
+    const gift = online.gift;
+    if (!gift) {
+      online.screen = 'menu';
+      renderOnline();
+      return;
+    }
+    const owned = collectionRows(profile);
+    const cards = owned
+      .map(({ card, quantity }) => {
+        const disp = effectiveCard(profile, card.id) || card;
+        const special = isSpecialCard(card);
+        const selected = gift.card === card.id;
+        return `
+          <button type="button" class="card-tile r-${card.rarity} ${selected ? 'selected' : ''} ${special ? 'trade-special' : ''}"
+            data-action="gift-pick" data-card="${card.id}">
+            <span class="ct-art"><img src="${esc(disp.image)}" alt="" loading="lazy" decoding="async"></span>
+            <span class="ct-name">${esc(isLoserCard(card) ? shownName(card) : disp.name)}</span>
+            ${hasForm(disp) ? `<span class="ct-level">${formLabel(disp.level, disp.stage)}</span>` : ''}
+            <span class="ct-qty">${special ? 'Not giftable' : `×${quantity}`}</span>
+          </button>`;
+      })
+      .join('');
+    const picked = gift.card ? effectiveCard(profile, gift.card) : null;
+    const pickedLabel = gift.card ? tradeCardName(gift.card, picked ? picked.stage : 1) : 'Pick a card';
+    const ready = Boolean(gift.card) && !gift.busy;
+    view.innerHTML = `
+      <div class="battle-top"><div class="bt-title">🎁 Gift to ${esc(gift.friend)}</div></div>
+      <section class="panel stack">
+        <p class="muted" style="font-size:14px">Pick one card from your collection. ${esc(gift.friend)} gets it right away. No trade needed.</p>
+        ${gift.note ? `<p class="trade-note">${esc(gift.note)}</p>` : ''}
+        ${gift.error ? `<p class="online-error">${esc(gift.error)}</p>` : ''}
+        <div class="trade-summary">
+          <div><small class="muted">You give</small><br><b>${esc(pickedLabel)}</b></div>
+        </div>
+      </section>
+      <section class="panel stack">
+        <div class="section-title">Your cards</div>
+        ${cards ? `<div class="card-grid trade-grid">${cards}</div>` : '<p class="muted">You have no cards to give.</p>'}
+      </section>
+      <section class="panel stack">
+        <p class="muted" style="font-size:13px">One gift per player each day. A friend can only get each card once per day. Special cards cannot be gifted: Sushi the Loser and the Freddie, Brian, Roger and John band cards.</p>
+        <button type="button" class="btn primary big" data-action="gift-send" ${ready ? '' : 'disabled'}>${gift.busy ? 'Sending…' : 'Send gift'}</button>
+        <button type="button" class="btn big" data-action="gift-back">Back</button>
+      </section>`;
+    return;
+  }
 
   if (online.screen === 'trade') {
     const trade = online.trade;
@@ -3824,6 +3979,20 @@ function handleViewClick(event) {
       break;
     case 'invite-accept':
       onlineJoinCode(el.dataset.code, true);
+      break;
+    case 'gift-open':
+      onlineOpenGift(el.dataset.name);
+      break;
+    case 'gift-pick':
+      onlineGiftPick(el.dataset.card);
+      break;
+    case 'gift-send':
+      onlineSendGift();
+      break;
+    case 'gift-back':
+      online.gift = null;
+      online.screen = 'menu';
+      renderOnline();
       break;
     case 'trade-open':
       onlineOpenTrade(el.dataset.name);

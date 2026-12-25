@@ -776,6 +776,18 @@ h1, h2, h3, p { margin: 0; }
 .trade-grid .card-tile { padding: 6px; }
 .trade-special { opacity: 0.6; }
 
+/* ---- 1.21.0: card gifts ---- */
+.gift-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.gift-row { background: #e6f7ff; flex-wrap: wrap; }
+.gift-title { margin-top: 14px; }
+.gift-row .muted { white-space: nowrap; }
+.friend-row .social-actions { flex-wrap: wrap; }
+@media (max-width: 520px) {
+  .friend-row { flex-wrap: wrap; }
+  .friend-row .social-actions { width: 100%; justify-content: flex-start; }
+  .gift-row { flex-wrap: wrap; }
+}
+
 /* ---- 1.16.0: daily quests and login streak ---- */
 .daily-home { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 4px 0 10px; }
 .streak-chip { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #3a2a12; border: 1px solid #7a5a20; color: #ffd98a; font-size: 13px; font-weight: 700; }

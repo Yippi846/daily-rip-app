@@ -22,3 +22,6 @@ CREATE TABLE IF NOT EXISTS login_streaks (name_key TEXT PRIMARY KEY, streak INTE
 CREATE TABLE IF NOT EXISTS shop_purchases (name_key TEXT NOT NULL, purchase_id TEXT NOT NULL, item TEXT NOT NULL, cost INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (name_key, purchase_id));
 CREATE INDEX IF NOT EXISTS shop_purchases_name ON shop_purchases (name_key);
 CREATE TABLE IF NOT EXISTS achievements (name_key TEXT NOT NULL, achievement_id TEXT NOT NULL, earned_at INTEGER NOT NULL, PRIMARY KEY (name_key, achievement_id));
+CREATE TABLE IF NOT EXISTS gifts (id TEXT PRIMARY KEY, sender_key TEXT NOT NULL, receiver_key TEXT NOT NULL, card_id TEXT NOT NULL, stage INTEGER NOT NULL DEFAULT 1, day TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE(sender_key, day), UNIQUE(receiver_key, card_id, day));
+CREATE INDEX IF NOT EXISTS gifts_receiver ON gifts (receiver_key, created_at);
+CREATE INDEX IF NOT EXISTS gifts_sender ON gifts (sender_key, created_at);

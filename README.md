@@ -236,7 +236,9 @@ An older copy stays on Freebuff Sites at <https://daily-rip-ivlhbq.freebuff.site
   collection, coins and extra rips (with `coinsEarned`, `coinsSpent`, `ripsEarned` and
   `ripsSpent` counters), `lastRipDay`, and the battle record. The four band cards are
   added to the `Freddie_Mercury` save by the service and removed from every other account's
-  save. `trade_offers` holds open card trade offers between friends: `id`, both players'
+  save. `gifts` holds card gifts sent to friends: `id`, sender and receiver name keys,
+  card id, stage, UTC day and time. Unique keys allow one gift per sender per day and one
+  copy of the same card per receiver per day. `trade_offers` holds open card trade offers between friends: `id`, both players'
   name keys, the card given and the card wanted (with their evolved stage), `created_at`
   and `expires_at` (24 hours after the offer). Expired offers are deleted.
   `daily_quests` holds each account's quest progress for a UTC day (`name_key`, `day`,
@@ -263,6 +265,7 @@ An older copy stays on Freebuff Sites at <https://daily-rip-ivlhbq.freebuff.site
   removed), the offer cancels itself with `trade_unavailable` or `not_friends`. A trade
   time stamp per card keeps a stale save from another device from bringing a traded card
   back. Checks are in `test/trade.test.js`.
+- **Gift routes:** `GET /api/gifts?token=..` returns `{ ok, received, sent }` gift history with names, cards and times. `POST /api/gifts` `{ token, name, cardId, giftId }` sends one card to a friend right away: one copy leaves the sender, one copy joins the receiver, and evolved stage and level move with the card. Only friends can get gifts; Sushi the Loser and the four band cards give `card_not_giftable`; a second gift from the same sender on the same UTC day gives `gift_limit`; the same card to the same receiver on the same day gives `gift_card_today`; a repeated `giftId` gives `gift_used`. The `gifts` row is claimed first with its id and two unique keys, so a repeated request never sends twice. A gift time stamp per card stops a stale save from undoing a gift. Checks are in `test/gifts.test.js`.
 - **Leaderboard route:** `GET /api/leaderboard?token=..` needs a valid signed-in session (a missing or bad token gives `bad_session`, HTTP 401). It returns `{ ok, totalCards: 500, size: 20, boards: [{ id, top, me }] }`. Each board row has only `rank`, `name`, `wins`, `losses`, `cards`, `power` and `me`; private fields and internal name keys are never sent. Numbers are computed from the saved `progress` data in D1 (`usernames` joined with `progress`), never from a second copy. The result is cached in memory for 30 seconds per Worker isolate. Checks are in `test/leaderboard.test.js`.
 - **Daily routes:** `GET /api/daily?token=..` returns `{ ok, day, quests, streak }` (today's
   three quests with progress, done and claimed flags, and the streak count).
@@ -653,6 +656,11 @@ npm test
   an offer cannot be accepted twice, only the two players can accept, decline or cancel, a
   card gone (traded away or friend removed) cancels the offer, a stale save cannot undo a
   trade, HTTP routes, D1 `trade_offers` adapter and the trade screen actions.
+- `test/gifts.test.js` – card gifts to friends: one copy moves with level and stage, the
+  receiver gets it at once with no accept step, only friends can receive gifts, special
+  cards are refused, one gift per sender per day, one copy of a card per receiver per day,
+  a repeated or at-the-same-time request never sends twice, a stale save cannot undo a gift,
+  gift history shows who sent which card, HTTP routes, D1 `gifts` adapter and Gift UI hooks.
 - `test/leaderboard.test.js` – leaderboard: three all-time boards, 500 normal cards, unique card count, upgrades and evolutions in power, special cards excluded, top 20 with W-L, own rank inside and outside the top 20, signed-in only (HTTP 401), no private data, 30-second cache, D1 adapter, UI hooks.
 - `test/daily.test.js` – daily quests and the login streak: three quests each day
   (rotation, UTC 00:00 reset), progress caps at the target, claim before done refused,
