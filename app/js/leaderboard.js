@@ -23,7 +23,7 @@ export const LEADERBOARD_BOARDS = [
     id: 'cards',
     label: 'Cards',
     title: 'Most cards',
-    hint: 'Unique normal cards out of 580. Special cards do not count.',
+    hint: 'Unique normal cards out of 1080. Special cards do not count.',
     seasonHint: 'Unique normal cards among players who won a battle this season. Special cards do not count.',
   },
   {
@@ -35,7 +35,7 @@ export const LEADERBOARD_BOARDS = [
   },
 ];
 
-// How many normal cards are in the game (the 580 collectable cards).
+// How many normal cards are in the game (the 1080 collectable cards).
 export const TOTAL_CARDS = NORMAL_CARDS.length;
 
 function count(raw) {
@@ -48,7 +48,7 @@ function plainObject(raw) {
 }
 
 /**
- * The numbers for one saved profile. Only the 580 normal cards count:
+ * The numbers for one saved profile. Only the 1080 normal cards count:
  * Sushi the Loser and the band cards are skipped, also when a save has them.
  * Power uses each owned card once, at its current level and evolution stage.
  * Variants are borders only and never change the numbers. Duplicates do not

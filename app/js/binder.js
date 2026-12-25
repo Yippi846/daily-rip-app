@@ -19,7 +19,7 @@ const SPECIAL_NUMBER = new Map([
   ...SEASON_REWARD_CARD_IDS.map((id, index) => [id, `S${ALL_SPECIAL_CARD_IDS.length + index + 1}`]),
 ]);
 
-/** Catalog number for a card: #001 to #580 for normal cards, #S1 to #5 for special cards. */
+/** Catalog number for a card: #001 to #1080 for normal cards, #S1 to #5 for special cards. */
 export function binderNumber(cardOrId) {
   const id = typeof cardOrId === 'string' ? cardOrId : cardOrId && cardOrId.id;
   if (NORMAL_NUMBER.has(id)) return `#${String(NORMAL_NUMBER.get(id)).padStart(3, '0')}`;
@@ -29,7 +29,7 @@ export function binderNumber(cardOrId) {
 
 /**
  * Build the binder rows from a saved profile and the current binder controls.
- * All 580 normal cards are listed. A special card is listed only when this
+ * All 1080 normal cards are listed. A special card is listed only when this
  * player owns it, the same rule as the rest of the collection.
  */
 export function binderSummary(profile, filters = {}) {

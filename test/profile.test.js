@@ -199,7 +199,7 @@ test('battle coins and extra rips can be used for another rip on the same day', 
 
 // ---------- Collection helpers ----------
 
-test('collection rows list owned cards best rarity first; catalog lists all 580', () => {
+test('collection rows list owned cards best rarity first; catalog lists all 1080', () => {
   const profile = { ...defaultProfile(), collection: { 'nibbles-sock-goblin': 2, 'star-whale': 1 } };
   const rows = collectionRows(profile);
   assert.equal(rows.length, 2);
@@ -209,7 +209,7 @@ test('collection rows list owned cards best rarity first; catalog lists all 580'
   assert.equal(rows[1].quantity, 2);
 
   const catalog = catalogRows(profile);
-  assert.equal(catalog.length, 580);
+  assert.equal(catalog.length, 1080);
   assert.equal(catalog.find((row) => row.card.id === 'star-whale').quantity, 1);
   assert.equal(catalog.find((row) => row.card.id === 'burp-frog').quantity, 0);
   // The four special band cards stay hidden until they are owned.
@@ -226,7 +226,7 @@ test('collection rows list owned cards best rarity first; catalog lists all 580'
     },
   });
   assert.equal(owner.length, CARDS.length - 2);
-  assert.equal(owner.length, 580 + 4);
+  assert.equal(owner.length, 1080 + 4);
   for (const id of specialIds) assert.equal(owner.find((row) => row.card.id === id).quantity, 1);
 });
 

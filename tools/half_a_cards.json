@@ -1,0 +1,9002 @@
+[
+ {
+  "id": "ivory-ferret",
+  "name": "Ivory Ferret",
+  "emoji": "🦦",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Ivory Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Crystal Swan",
+   "3": "Aurora Lobster"
+  }
+ },
+ {
+  "id": "bloom-possum",
+  "name": "Bloom Possum",
+  "emoji": "🐁",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Bloom Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Ivory Crab",
+   "3": "Jasper Seal"
+  }
+ },
+ {
+  "id": "storm-moose",
+  "name": "Storm Moose",
+  "emoji": "🫎",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Storm Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Zircon Hedgehog",
+   "3": "Snow Frog"
+  }
+ },
+ {
+  "id": "crest-panther",
+  "name": "Crest Panther",
+  "emoji": "🐈‍⬛",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Crest Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Zephyr Colt",
+   "3": "Pyre Heron"
+  }
+ },
+ {
+  "id": "ash-lobster",
+  "name": "Ash Lobster",
+  "emoji": "🦞",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Ash Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Scarlet Eagle",
+   "3": "Lucent Gecko"
+  }
+ },
+ {
+  "id": "zephyr-meerkat",
+  "name": "Zephyr Meerkat",
+  "emoji": "🦫",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Zephyr Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Aurel Lion",
+   "3": "Storm Octopus"
+  }
+ },
+ {
+  "id": "gilded-marmot",
+  "name": "Gilded Marmot",
+  "emoji": "🐿️",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Gilded Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Prism Marten",
+   "3": "Violet Otter"
+  }
+ },
+ {
+  "id": "wisp-camel",
+  "name": "Wisp Camel",
+  "emoji": "🐫",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Wisp Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Sage Hamster",
+   "3": "Rain Stoat"
+  }
+ },
+ {
+  "id": "jade-puppy",
+  "name": "Jade Puppy",
+  "emoji": "🐶",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Jade Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Lucent Corgi",
+   "3": "Ochre Ocelot"
+  }
+ },
+ {
+  "id": "beryl-swan",
+  "name": "Beryl Swan",
+  "emoji": "🦢",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Beryl Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Crest Octopus",
+   "3": "Rain Hippo"
+  }
+ },
+ {
+  "id": "cloud-sheep",
+  "name": "Cloud Sheep",
+  "emoji": "🐑",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Cloud Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Haze Chick",
+   "3": "Lucent Bee"
+  }
+ },
+ {
+  "id": "solar-turtle",
+  "name": "Solar Turtle",
+  "emoji": "🐢",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Solar Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Rose Crab",
+   "3": "Kelpie Bunny"
+  }
+ },
+ {
+  "id": "hollow-llama",
+  "name": "Hollow Llama",
+  "emoji": "🦙",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Hollow Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Jade Frog",
+   "3": "Cinder Parrot"
+  }
+ },
+ {
+  "id": "kelpie-octopus",
+  "name": "Kelpie Octopus",
+  "emoji": "🐙",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Kelpie Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Moss Joey",
+   "3": "Dusk Squid"
+  }
+ },
+ {
+  "id": "elder-piglet",
+  "name": "Elder Piglet",
+  "emoji": "🐷",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Elder Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Lotus Leopard",
+   "3": "Violet Crab"
+  }
+ },
+ {
+  "id": "bramble-hamster",
+  "name": "Bramble Hamster",
+  "emoji": "🐹",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Bramble Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Vesper Mole",
+   "3": "Topaz Hedgehog"
+  }
+ },
+ {
+  "id": "sage-fox",
+  "name": "Sage Fox",
+  "emoji": "🦊",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Sage Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Polar Badger",
+   "3": "Ember Panther"
+  }
+ },
+ {
+  "id": "jasper-cheetah",
+  "name": "Jasper Cheetah",
+  "emoji": "🐆",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Jasper Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Star Vole",
+   "3": "Verdant Seal"
+  }
+ },
+ {
+  "id": "willow-seal",
+  "name": "Willow Seal",
+  "emoji": "🦭",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Willow Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Fern Octopus",
+   "3": "Zephyr Bee"
+  }
+ },
+ {
+  "id": "nectar-panda",
+  "name": "Nectar Panda",
+  "emoji": "🐼",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Nectar Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Gloam Panther",
+   "3": "Moon Camel"
+  }
+ },
+ {
+  "id": "pearl-donkey",
+  "name": "Pearl Donkey",
+  "emoji": "🫏",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Pearl Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Mist Platypus",
+   "3": "Indigo Dolphin"
+  }
+ },
+ {
+  "id": "magma-moose",
+  "name": "Magma Moose",
+  "emoji": "🫎",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Magma Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Obsidian Snail",
+   "3": "Garnet Platypus"
+  }
+ },
+ {
+  "id": "gilded-rhino",
+  "name": "Gilded Rhino",
+  "emoji": "🦏",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Gilded Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Cinder Duck",
+   "3": "Tide Falcon"
+  }
+ },
+ {
+  "id": "wild-eagle",
+  "name": "Wild Eagle",
+  "emoji": "🦅",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Wild Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Garnet Crane",
+   "3": "Echo Calf"
+  }
+ },
+ {
+  "id": "moon-rhino",
+  "name": "Moon Rhino",
+  "emoji": "🦏",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Moon Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Nimbus Toucan",
+   "3": "Spirit Turtle"
+  }
+ },
+ {
+  "id": "topaz-meerkat",
+  "name": "Topaz Meerkat",
+  "emoji": "🦫",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Topaz Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Coral Lynx",
+   "3": "Beryl Tiger"
+  }
+ },
+ {
+  "id": "kelpie-panther",
+  "name": "Kelpie Panther",
+  "emoji": "🐈‍⬛",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Kelpie Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Onyx Giraffe",
+   "3": "Rain Fox"
+  }
+ },
+ {
+  "id": "rain-lion",
+  "name": "Rain Lion",
+  "emoji": "🦁",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Rain Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Zenith Bison",
+   "3": "Indigo Marten"
+  }
+ },
+ {
+  "id": "moon-mule",
+  "name": "Moon Mule",
+  "emoji": "🫏",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Moon Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Nectar Parrot",
+   "3": "Lucent Pony"
+  }
+ },
+ {
+  "id": "aurel-marten",
+  "name": "Aurel Marten",
+  "emoji": "🦡",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Aurel Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Thistle Hedgehog",
+   "3": "Bramble Crab"
+  }
+ },
+ {
+  "id": "ash-cheetah",
+  "name": "Ash Cheetah",
+  "emoji": "🐆",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Ash Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Kelpie Shark",
+   "3": "Sapphire Sloth"
+  }
+ },
+ {
+  "id": "jasper-stag",
+  "name": "Jasper Stag",
+  "emoji": "🦌",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Jasper Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Glimmer Stoat",
+   "3": "Mist Sheep"
+  }
+ },
+ {
+  "id": "echo-rhino",
+  "name": "Echo Rhino",
+  "emoji": "🦏",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Echo Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Crest Ferret",
+   "3": "Mire Lobster"
+  }
+ },
+ {
+  "id": "rain-mole",
+  "name": "Rain Mole",
+  "emoji": "🦫",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Rain Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Shade Shrimp",
+   "3": "Glimmer Sheep"
+  }
+ },
+ {
+  "id": "cinder-walrus",
+  "name": "Cinder Walrus",
+  "emoji": "🦭",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Cinder Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Quartz Lamb",
+   "3": "Lotus Lion"
+  }
+ },
+ {
+  "id": "glacier-colt",
+  "name": "Glacier Colt",
+  "emoji": "🐎",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Glacier Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Coral Fish",
+   "3": "Ember Bear"
+  }
+ },
+ {
+  "id": "onyx-pony",
+  "name": "Onyx Pony",
+  "emoji": "🐴",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Onyx Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Ash Rhino",
+   "3": "Vale Mouse"
+  }
+ },
+ {
+  "id": "opal-leopard",
+  "name": "Opal Leopard",
+  "emoji": "🐆",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Opal Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Moss Crab",
+   "3": "Echo Hen"
+  }
+ },
+ {
+  "id": "opal-bat",
+  "name": "Opal Bat",
+  "emoji": "🦇",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Opal Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Rust Hen",
+   "3": "Cinder Swan"
+  }
+ },
+ {
+  "id": "zenith-octopus",
+  "name": "Zenith Octopus",
+  "emoji": "🐙",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Zenith Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Sage Crane",
+   "3": "Amber Newt"
+  }
+ },
+ {
+  "id": "topaz-snail",
+  "name": "Topaz Snail",
+  "emoji": "🐌",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Topaz Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Pyre Seal",
+   "3": "Scarlet Giraffe"
+  }
+ },
+ {
+  "id": "silver-platypus",
+  "name": "Silver Platypus",
+  "emoji": "🦆",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Silver Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Gloam Octopus",
+   "3": "Radiant Wolf"
+  }
+ },
+ {
+  "id": "willow-hippo",
+  "name": "Willow Hippo",
+  "emoji": "🦛",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Willow Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Coral Hedgehog",
+   "3": "Nimbus Ram"
+  }
+ },
+ {
+  "id": "wisp-walrus",
+  "name": "Wisp Walrus",
+  "emoji": "🦭",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Wisp Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Nectar Moose",
+   "3": "Storm Marten"
+  }
+ },
+ {
+  "id": "zenith-frog",
+  "name": "Zenith Frog",
+  "emoji": "🐸",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Zenith Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Cinder Stoat",
+   "3": "Topaz Marmot"
+  }
+ },
+ {
+  "id": "elder-corgi",
+  "name": "Elder Corgi",
+  "emoji": "🐕",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Elder Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Silver Donkey",
+   "3": "Dusk Duck"
+  }
+ },
+ {
+  "id": "rust-crab",
+  "name": "Rust Crab",
+  "emoji": "🦀",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Rust Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Mist Toucan",
+   "3": "Flint Crane"
+  }
+ },
+ {
+  "id": "velvet-turtle",
+  "name": "Velvet Turtle",
+  "emoji": "🐢",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Velvet Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Wild Parrot",
+   "3": "Jade Jaguar"
+  }
+ },
+ {
+  "id": "snow-snail",
+  "name": "Snow Snail",
+  "emoji": "🐌",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Snow Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Jasper Piglet",
+   "3": "Spirit Crab"
+  }
+ },
+ {
+  "id": "star-bunny",
+  "name": "Star Bunny",
+  "emoji": "🐰",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Star Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Drift Robin",
+   "3": "Sun Meerkat"
+  }
+ },
+ {
+  "id": "flint-bison",
+  "name": "Flint Bison",
+  "emoji": "🦬",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Flint Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Topaz Rhino",
+   "3": "Vesper Boar"
+  }
+ },
+ {
+  "id": "magma-hedgehog",
+  "name": "Magma Hedgehog",
+  "emoji": "🦔",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Magma Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Dune Donkey",
+   "3": "Glacier Bat"
+  }
+ },
+ {
+  "id": "vesper-stoat",
+  "name": "Vesper Stoat",
+  "emoji": "🦡",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Vesper Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Zenith Boar",
+   "3": "Crystal Chick"
+  }
+ },
+ {
+  "id": "noble-snail",
+  "name": "Noble Snail",
+  "emoji": "🐌",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Noble Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Aurel Piglet",
+   "3": "Quartz Colt"
+  }
+ },
+ {
+  "id": "zenith-squid",
+  "name": "Zenith Squid",
+  "emoji": "🦑",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Zenith Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Kelpie Toucan",
+   "3": "Velvet Platypus"
+  }
+ },
+ {
+  "id": "spruce-seal",
+  "name": "Spruce Seal",
+  "emoji": "🦭",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Spruce Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Coral Donkey",
+   "3": "Fern Bear"
+  }
+ },
+ {
+  "id": "gilded-sloth",
+  "name": "Gilded Sloth",
+  "emoji": "🦥",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Gilded Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Zircon Shrimp",
+   "3": "Moon Hippo"
+  }
+ },
+ {
+  "id": "beryl-piglet",
+  "name": "Beryl Piglet",
+  "emoji": "🐷",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Beryl Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Pyre Bunny",
+   "3": "Sapphire Walrus"
+  }
+ },
+ {
+  "id": "glimmer-tiger",
+  "name": "Glimmer Tiger",
+  "emoji": "🐯",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Glimmer Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Dusk Walrus",
+   "3": "Gilded Piglet"
+  }
+ },
+ {
+  "id": "aurel-bee",
+  "name": "Aurel Bee",
+  "emoji": "🐝",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Aurel Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Ochre Badger",
+   "3": "Zenith Possum"
+  }
+ },
+ {
+  "id": "sage-swan",
+  "name": "Sage Swan",
+  "emoji": "🦢",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Sage Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Nimbus Bison",
+   "3": "Radiant Chick"
+  }
+ },
+ {
+  "id": "quartz-ram",
+  "name": "Quartz Ram",
+  "emoji": "🐏",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Quartz Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Rain Seal",
+   "3": "Ash Lynx"
+  }
+ },
+ {
+  "id": "tide-eagle",
+  "name": "Tide Eagle",
+  "emoji": "🦅",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Tide Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Rose Rhino",
+   "3": "Fern Ram"
+  }
+ },
+ {
+  "id": "aurel-marmot",
+  "name": "Aurel Marmot",
+  "emoji": "🐿️",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Aurel Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Amber Jaguar",
+   "3": "Pyre Hamster"
+  }
+ },
+ {
+  "id": "sage-octopus",
+  "name": "Sage Octopus",
+  "emoji": "🐙",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Sage Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Jasper Turtle",
+   "3": "Topaz Donkey"
+  }
+ },
+ {
+  "id": "nimbus-mule",
+  "name": "Nimbus Mule",
+  "emoji": "🫏",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Nimbus Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Echo Ocelot",
+   "3": "Nectar Lobster"
+  }
+ },
+ {
+  "id": "moss-panther",
+  "name": "Moss Panther",
+  "emoji": "🐈‍⬛",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Moss Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Hollow Duck",
+   "3": "Willow Raven"
+  }
+ },
+ {
+  "id": "jasper-calf",
+  "name": "Jasper Calf",
+  "emoji": "🐄",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Jasper Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Topaz Piglet",
+   "3": "Lotus Wolf"
+  }
+ },
+ {
+  "id": "zircon-snail",
+  "name": "Zircon Snail",
+  "emoji": "🐌",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Zircon Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Moon Stoat",
+   "3": "Willow Heron"
+  }
+ },
+ {
+  "id": "crystal-dolphin",
+  "name": "Crystal Dolphin",
+  "emoji": "🐬",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Crystal Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Elder Badger",
+   "3": "Spruce Mouse"
+  }
+ },
+ {
+  "id": "saffron-ram",
+  "name": "Saffron Ram",
+  "emoji": "🐏",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Saffron Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Rune Otter",
+   "3": "Soothe Llama"
+  }
+ },
+ {
+  "id": "hollow-donkey",
+  "name": "Hollow Donkey",
+  "emoji": "🫏",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Hollow Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Rose Bear",
+   "3": "Dusk Bunny"
+  }
+ },
+ {
+  "id": "drift-ram",
+  "name": "Drift Ram",
+  "emoji": "🐏",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Drift Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Amber Parrot",
+   "3": "Dawn Mole"
+  }
+ },
+ {
+  "id": "radiant-heron",
+  "name": "Radiant Heron",
+  "emoji": "🦩",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Radiant Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Glimmer Wolf",
+   "3": "Indigo Wren"
+  }
+ },
+ {
+  "id": "garnet-pony",
+  "name": "Garnet Pony",
+  "emoji": "🐴",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Garnet Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Wild Bear",
+   "3": "Haze Stoat"
+  }
+ },
+ {
+  "id": "zephyr-chick",
+  "name": "Zephyr Chick",
+  "emoji": "🐤",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Zephyr Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Drift Cheetah",
+   "3": "Coral Otter"
+  }
+ },
+ {
+  "id": "ember-badger",
+  "name": "Ember Badger",
+  "emoji": "🦡",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Ember Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Opal Mule",
+   "3": "Scarlet Stag"
+  }
+ },
+ {
+  "id": "zephyr-frog",
+  "name": "Zephyr Frog",
+  "emoji": "🐸",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Zephyr Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Lunar Goat",
+   "3": "Rime Hippo"
+  }
+ },
+ {
+  "id": "nectar-eagle",
+  "name": "Nectar Eagle",
+  "emoji": "🦅",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Nectar Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Crest Bat",
+   "3": "Blaze Turtle"
+  }
+ },
+ {
+  "id": "radiant-walrus",
+  "name": "Radiant Walrus",
+  "emoji": "🦭",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Radiant Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Glacier Shark",
+   "3": "Bramble Lobster"
+  }
+ },
+ {
+  "id": "magma-hamster",
+  "name": "Magma Hamster",
+  "emoji": "🐹",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Magma Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Cinder Marmot",
+   "3": "Crystal Duck"
+  }
+ },
+ {
+  "id": "lunar-ram",
+  "name": "Lunar Ram",
+  "emoji": "🐏",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Lunar Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Dune Eagle",
+   "3": "Rain Crane"
+  }
+ },
+ {
+  "id": "crystal-lamb",
+  "name": "Crystal Lamb",
+  "emoji": "🐑",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Crystal Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Blaze Badger",
+   "3": "Jade Newt"
+  }
+ },
+ {
+  "id": "ash-marmot",
+  "name": "Ash Marmot",
+  "emoji": "🐿️",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Ash Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Mire Robin",
+   "3": "Fern Donkey"
+  }
+ },
+ {
+  "id": "garnet-toucan",
+  "name": "Garnet Toucan",
+  "emoji": "🦜",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Garnet Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Storm Chick",
+   "3": "Topaz Puppy"
+  }
+ },
+ {
+  "id": "violet-hen",
+  "name": "Violet Hen",
+  "emoji": "🐔",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Violet Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Kelpie Marmot",
+   "3": "Dawn Firefly"
+  }
+ },
+ {
+  "id": "nimbus-snail",
+  "name": "Nimbus Snail",
+  "emoji": "🐌",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Nimbus Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Dusk Hamster",
+   "3": "Verdant Meerkat"
+  }
+ },
+ {
+  "id": "velvet-hamster",
+  "name": "Velvet Hamster",
+  "emoji": "🐹",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Velvet Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Twilight Fish",
+   "3": "Vesper Tapir"
+  }
+ },
+ {
+  "id": "spruce-boar",
+  "name": "Spruce Boar",
+  "emoji": "🐗",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Spruce Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Gale Rhino",
+   "3": "Gloam Platypus"
+  }
+ },
+ {
+  "id": "coral-lobster",
+  "name": "Coral Lobster",
+  "emoji": "🦞",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Coral Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Twilight Hedgehog",
+   "3": "Thistle Whale"
+  }
+ },
+ {
+  "id": "elder-seal",
+  "name": "Elder Seal",
+  "emoji": "🦭",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Elder Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Rust Hedgehog",
+   "3": "Zenith Cheetah"
+  }
+ },
+ {
+  "id": "dawn-panda",
+  "name": "Dawn Panda",
+  "emoji": "🐼",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Dawn Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Flint Fish",
+   "3": "Solar Toucan"
+  }
+ },
+ {
+  "id": "jade-camel",
+  "name": "Jade Camel",
+  "emoji": "🐫",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Jade Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Amber Lion",
+   "3": "Star Stoat"
+  }
+ },
+ {
+  "id": "soothe-boar",
+  "name": "Soothe Boar",
+  "emoji": "🐗",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Soothe Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Zircon Bison",
+   "3": "Mist Joey"
+  }
+ },
+ {
+  "id": "indigo-mule",
+  "name": "Indigo Mule",
+  "emoji": "🫏",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Indigo Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Prism Leopard",
+   "3": "Shade Ferret"
+  }
+ },
+ {
+  "id": "thistle-wren",
+  "name": "Thistle Wren",
+  "emoji": "🐦",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Thistle Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Beryl Hedgehog",
+   "3": "Fern Zebra"
+  }
+ },
+ {
+  "id": "quartz-sloth",
+  "name": "Quartz Sloth",
+  "emoji": "🦥",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Quartz Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Dusk Ocelot",
+   "3": "Twilight Eagle"
+  }
+ },
+ {
+  "id": "blaze-marten",
+  "name": "Blaze Marten",
+  "emoji": "🦡",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Blaze Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Verdant Stoat",
+   "3": "Crystal Colt"
+  }
+ },
+ {
+  "id": "solar-lamb",
+  "name": "Solar Lamb",
+  "emoji": "🐑",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Solar Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Opal Mouse",
+   "3": "Ivory Piglet"
+  }
+ },
+ {
+  "id": "lunar-hedgehog",
+  "name": "Lunar Hedgehog",
+  "emoji": "🦔",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Lunar Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Rose Snail",
+   "3": "Lotus Vole"
+  }
+ },
+ {
+  "id": "flint-mouse",
+  "name": "Flint Mouse",
+  "emoji": "🐭",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Flint Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Garnet Penguin",
+   "3": "Spectral Llama"
+  }
+ },
+ {
+  "id": "beryl-lynx",
+  "name": "Beryl Lynx",
+  "emoji": "🐈",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Beryl Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Petal Frog",
+   "3": "Zircon Pony"
+  }
+ },
+ {
+  "id": "umber-newt",
+  "name": "Umber Newt",
+  "emoji": "🦎",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Umber Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Flint Camel",
+   "3": "Glacier Possum"
+  }
+ },
+ {
+  "id": "coral-owl",
+  "name": "Coral Owl",
+  "emoji": "🦉",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Coral Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Dawn Bee",
+   "3": "Spectral Dolphin"
+  }
+ },
+ {
+  "id": "snow-stag",
+  "name": "Snow Stag",
+  "emoji": "🦌",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Snow Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Rust Penguin",
+   "3": "Zircon Ocelot"
+  }
+ },
+ {
+  "id": "flint-walrus",
+  "name": "Flint Walrus",
+  "emoji": "🦭",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Flint Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Polar Mole",
+   "3": "Garnet Vole"
+  }
+ },
+ {
+  "id": "quartz-mule",
+  "name": "Quartz Mule",
+  "emoji": "🫏",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Quartz Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Willow Stag",
+   "3": "Noble Otter"
+  }
+ },
+ {
+  "id": "lucent-parrot",
+  "name": "Lucent Parrot",
+  "emoji": "🦜",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Lucent Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Solar Vole",
+   "3": "Moss Rhino"
+  }
+ },
+ {
+  "id": "spirit-corgi",
+  "name": "Spirit Corgi",
+  "emoji": "🐕",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Spirit Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Spectral Duck",
+   "3": "Bramble Fish"
+  }
+ },
+ {
+  "id": "bramble-robin",
+  "name": "Bramble Robin",
+  "emoji": "🐦",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Bramble Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Solar Puppy",
+   "3": "Citrine Panda"
+  }
+ },
+ {
+  "id": "kelpie-calf",
+  "name": "Kelpie Calf",
+  "emoji": "🐄",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Kelpie Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Amber Raven",
+   "3": "Garnet Koala"
+  }
+ },
+ {
+  "id": "crystal-bear",
+  "name": "Crystal Bear",
+  "emoji": "🐻",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Crystal Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Vesper Hamster",
+   "3": "Aurora Pigeon"
+  }
+ },
+ {
+  "id": "thistle-stoat",
+  "name": "Thistle Stoat",
+  "emoji": "🦡",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Thistle Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Pyre Moose",
+   "3": "Citrine Bear"
+  }
+ },
+ {
+  "id": "spirit-jaguar",
+  "name": "Spirit Jaguar",
+  "emoji": "🐆",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Spirit Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Zenith Goat",
+   "3": "Cloud Bear"
+  }
+ },
+ {
+  "id": "bramble-shark",
+  "name": "Bramble Shark",
+  "emoji": "🦈",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Bramble Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Topaz Ram",
+   "3": "Moon Seal"
+  }
+ },
+ {
+  "id": "quartz-boar",
+  "name": "Quartz Boar",
+  "emoji": "🐗",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Quartz Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Ember Stag",
+   "3": "Verdant Bison"
+  }
+ },
+ {
+  "id": "glimmer-meerkat",
+  "name": "Glimmer Meerkat",
+  "emoji": "🦫",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Glimmer Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Lucent Piglet",
+   "3": "Mist Colt"
+  }
+ },
+ {
+  "id": "prism-colt",
+  "name": "Prism Colt",
+  "emoji": "🐎",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Prism Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Onyx Piglet",
+   "3": "Willow Lobster"
+  }
+ },
+ {
+  "id": "aurel-shrimp",
+  "name": "Aurel Shrimp",
+  "emoji": "🦐",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Aurel Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Rust Llama",
+   "3": "Wild Turtle"
+  }
+ },
+ {
+  "id": "dawn-pony",
+  "name": "Dawn Pony",
+  "emoji": "🐴",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Dawn Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Gloam Eagle",
+   "3": "Shade Camel"
+  }
+ },
+ {
+  "id": "haze-raven",
+  "name": "Haze Raven",
+  "emoji": "🐦‍⬛",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Haze Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Star Marmot",
+   "3": "Rust Squid"
+  }
+ },
+ {
+  "id": "garnet-stoat",
+  "name": "Garnet Stoat",
+  "emoji": "🦡",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Garnet Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Ivory Koala",
+   "3": "Shade Ram"
+  }
+ },
+ {
+  "id": "jade-panda",
+  "name": "Jade Panda",
+  "emoji": "🐼",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Jade Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Scarlet Stoat",
+   "3": "Mire Hippo"
+  }
+ },
+ {
+  "id": "echo-foal",
+  "name": "Echo Foal",
+  "emoji": "🐴",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Echo Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Umber Zebra",
+   "3": "Soothe Fox"
+  }
+ },
+ {
+  "id": "jasper-bunny",
+  "name": "Jasper Bunny",
+  "emoji": "🐰",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Jasper Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Wren Corgi",
+   "3": "Umber Bison"
+  }
+ },
+ {
+  "id": "lunar-stag",
+  "name": "Lunar Stag",
+  "emoji": "🦌",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Lunar Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Obsidian Marten",
+   "3": "Sage Piglet"
+  }
+ },
+ {
+  "id": "ash-crab",
+  "name": "Ash Crab",
+  "emoji": "🦀",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Ash Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Ember Ocelot",
+   "3": "Pyre Possum"
+  }
+ },
+ {
+  "id": "coral-seal",
+  "name": "Coral Seal",
+  "emoji": "🦭",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Coral Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Pyre Bat",
+   "3": "Indigo Ram"
+  }
+ },
+ {
+  "id": "aurel-stag",
+  "name": "Aurel Stag",
+  "emoji": "🦌",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Aurel Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Fern Parrot",
+   "3": "Elder Frog"
+  }
+ },
+ {
+  "id": "spruce-jaguar",
+  "name": "Spruce Jaguar",
+  "emoji": "🐆",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Spruce Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Haze Swan",
+   "3": "Scarlet Colt"
+  }
+ },
+ {
+  "id": "willow-swan",
+  "name": "Willow Swan",
+  "emoji": "🦢",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Willow Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Zephyr Calf",
+   "3": "Gale Koala"
+  }
+ },
+ {
+  "id": "ochre-penguin",
+  "name": "Ochre Penguin",
+  "emoji": "🐧",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Ochre Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Thorn Marten",
+   "3": "Radiant Marmot"
+  }
+ },
+ {
+  "id": "pearl-bear",
+  "name": "Pearl Bear",
+  "emoji": "🐻",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Pearl Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Glacier Mule",
+   "3": "Dune Meerkat"
+  }
+ },
+ {
+  "id": "solar-marten",
+  "name": "Solar Marten",
+  "emoji": "🦡",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Solar Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Magma Rhino",
+   "3": "Zenith Crane"
+  }
+ },
+ {
+  "id": "soothe-frog",
+  "name": "Soothe Frog",
+  "emoji": "🐸",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Soothe Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Jade Squid",
+   "3": "Star Joey"
+  }
+ },
+ {
+  "id": "hollow-robin",
+  "name": "Hollow Robin",
+  "emoji": "🐦",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Hollow Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Petal Crab",
+   "3": "Zircon Puppy"
+  }
+ },
+ {
+  "id": "velvet-squid",
+  "name": "Velvet Squid",
+  "emoji": "🦑",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Velvet Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Bloom Marmot",
+   "3": "Rain Meerkat"
+  }
+ },
+ {
+  "id": "wisp-mole",
+  "name": "Wisp Mole",
+  "emoji": "🦫",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Wisp Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Thorn Falcon",
+   "3": "Glimmer Robin"
+  }
+ },
+ {
+  "id": "thistle-jaguar",
+  "name": "Thistle Jaguar",
+  "emoji": "🐆",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Thistle Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Soothe Corgi",
+   "3": "Ash Panda"
+  }
+ },
+ {
+  "id": "polar-shark",
+  "name": "Polar Shark",
+  "emoji": "🦈",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Polar Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Rain Panda",
+   "3": "Cinder Ferret"
+  }
+ },
+ {
+  "id": "jasper-raven",
+  "name": "Jasper Raven",
+  "emoji": "🐦‍⬛",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Jasper Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Noble Owl",
+   "3": "Drift Lamb"
+  }
+ },
+ {
+  "id": "solar-foal",
+  "name": "Solar Foal",
+  "emoji": "🐴",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Solar Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Crest Joey",
+   "3": "Ember Fish"
+  }
+ },
+ {
+  "id": "dawn-giraffe",
+  "name": "Dawn Giraffe",
+  "emoji": "🦒",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Dawn Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Ivory Octopus",
+   "3": "Lucent Duck"
+  }
+ },
+ {
+  "id": "gale-heron",
+  "name": "Gale Heron",
+  "emoji": "🦩",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Gale Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Opal Crab",
+   "3": "Spruce Fox"
+  }
+ },
+ {
+  "id": "cloud-marten",
+  "name": "Cloud Marten",
+  "emoji": "🦡",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Cloud Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Frost Octopus",
+   "3": "Opal Hedgehog"
+  }
+ },
+ {
+  "id": "hollow-firefly",
+  "name": "Hollow Firefly",
+  "emoji": "🪲",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Hollow Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Pyre Squid",
+   "3": "Aurora Robin"
+  }
+ },
+ {
+  "id": "fern-bee",
+  "name": "Fern Bee",
+  "emoji": "🐝",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Fern Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Rain Mule",
+   "3": "Lotus Heron"
+  }
+ },
+ {
+  "id": "sable-boar",
+  "name": "Sable Boar",
+  "emoji": "🐗",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Sable Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Vale Bear",
+   "3": "Rune Chick"
+  }
+ },
+ {
+  "id": "frost-shark",
+  "name": "Frost Shark",
+  "emoji": "🦈",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Frost Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Rust Tapir",
+   "3": "Rune Shrimp"
+  }
+ },
+ {
+  "id": "storm-marmot",
+  "name": "Storm Marmot",
+  "emoji": "🐿️",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Storm Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Coral Panda",
+   "3": "Wild Swan"
+  }
+ },
+ {
+  "id": "snow-jaguar",
+  "name": "Snow Jaguar",
+  "emoji": "🐆",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Snow Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Saffron Tapir",
+   "3": "Gloam Hippo"
+  }
+ },
+ {
+  "id": "ivory-swan",
+  "name": "Ivory Swan",
+  "emoji": "🦢",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Ivory Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Noble Lynx",
+   "3": "Fern Foal"
+  }
+ },
+ {
+  "id": "lunar-wren",
+  "name": "Lunar Wren",
+  "emoji": "🐦",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Lunar Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Haze Lamb",
+   "3": "Solar Squirrel"
+  }
+ },
+ {
+  "id": "thorn-tiger",
+  "name": "Thorn Tiger",
+  "emoji": "🐯",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Thorn Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Pyre Giraffe",
+   "3": "Jasper Penguin"
+  }
+ },
+ {
+  "id": "umber-lamb",
+  "name": "Umber Lamb",
+  "emoji": "🐑",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Umber Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Drift Boar",
+   "3": "Petal Wren"
+  }
+ },
+ {
+  "id": "garnet-duck",
+  "name": "Garnet Duck",
+  "emoji": "🦆",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Garnet Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Sun Heron",
+   "3": "Bloom Frog"
+  }
+ },
+ {
+  "id": "echo-lamb",
+  "name": "Echo Lamb",
+  "emoji": "🐑",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Echo Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Titan Falcon",
+   "3": "Elder Swan"
+  }
+ },
+ {
+  "id": "zephyr-sheep",
+  "name": "Zephyr Sheep",
+  "emoji": "🐑",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Zephyr Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Kelpie Camel",
+   "3": "Shade Octopus"
+  }
+ },
+ {
+  "id": "prism-crab",
+  "name": "Prism Crab",
+  "emoji": "🦀",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Prism Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Star Tapir",
+   "3": "Obsidian Bunny"
+  }
+ },
+ {
+  "id": "violet-lynx",
+  "name": "Violet Lynx",
+  "emoji": "🐈",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Violet Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Drift Crab",
+   "3": "Titan Otter"
+  }
+ },
+ {
+  "id": "hollow-otter",
+  "name": "Hollow Otter",
+  "emoji": "🦦",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Hollow Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Zephyr Hippo",
+   "3": "Indigo Stoat"
+  }
+ },
+ {
+  "id": "cinder-goat",
+  "name": "Cinder Goat",
+  "emoji": "🐐",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Cinder Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Rain Raven",
+   "3": "Jasper Bat"
+  }
+ },
+ {
+  "id": "cloud-hen",
+  "name": "Cloud Hen",
+  "emoji": "🐔",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Cloud Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Kelpie Snail",
+   "3": "Beryl Owl"
+  }
+ },
+ {
+  "id": "gilded-vole",
+  "name": "Gilded Vole",
+  "emoji": "🐁",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Gilded Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Bramble Bee",
+   "3": "Fern Stoat"
+  }
+ },
+ {
+  "id": "moss-duck",
+  "name": "Moss Duck",
+  "emoji": "🦆",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Moss Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Wren Seal",
+   "3": "Haze Leopard"
+  }
+ },
+ {
+  "id": "soothe-snail",
+  "name": "Soothe Snail",
+  "emoji": "🐌",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Soothe Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Rust Sheep",
+   "3": "Glacier Fish"
+  }
+ },
+ {
+  "id": "thorn-gecko",
+  "name": "Thorn Gecko",
+  "emoji": "🦎",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Thorn Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Violet Panther",
+   "3": "Tide Wolf"
+  }
+ },
+ {
+  "id": "dune-calf",
+  "name": "Dune Calf",
+  "emoji": "🐄",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Dune Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Glacier Lion",
+   "3": "Moon Corgi"
+  }
+ },
+ {
+  "id": "flint-platypus",
+  "name": "Flint Platypus",
+  "emoji": "🦆",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Flint Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Storm Owl",
+   "3": "Saffron Walrus"
+  }
+ },
+ {
+  "id": "vesper-lion",
+  "name": "Vesper Lion",
+  "emoji": "🦁",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Vesper Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Spruce Squid",
+   "3": "Shade Piglet"
+  }
+ },
+ {
+  "id": "glacier-vole",
+  "name": "Glacier Vole",
+  "emoji": "🐁",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Glacier Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Mist Piglet",
+   "3": "Fern Koala"
+  }
+ },
+ {
+  "id": "sage-meerkat",
+  "name": "Sage Meerkat",
+  "emoji": "🦫",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Sage Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Zircon Hippo",
+   "3": "Petal Sheep"
+  }
+ },
+ {
+  "id": "shade-colt",
+  "name": "Shade Colt",
+  "emoji": "🐎",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Shade Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Sable Ferret",
+   "3": "Violet Ocelot"
+  }
+ },
+ {
+  "id": "flint-hamster",
+  "name": "Flint Hamster",
+  "emoji": "🐹",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Flint Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Quartz Pigeon",
+   "3": "Garnet Corgi"
+  }
+ },
+ {
+  "id": "opal-joey",
+  "name": "Opal Joey",
+  "emoji": "🦘",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Opal Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Aurel Bat",
+   "3": "Rune Parrot"
+  }
+ },
+ {
+  "id": "echo-stoat",
+  "name": "Echo Stoat",
+  "emoji": "🦡",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Echo Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Beryl Gecko",
+   "3": "Obsidian Stag"
+  }
+ },
+ {
+  "id": "gilded-possum",
+  "name": "Gilded Possum",
+  "emoji": "🐁",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Gilded Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Haze Ocelot",
+   "3": "Nimbus Platypus"
+  }
+ },
+ {
+  "id": "pyre-goat",
+  "name": "Pyre Goat",
+  "emoji": "🐐",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Pyre Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Rune Robin",
+   "3": "Silver Sheep"
+  }
+ },
+ {
+  "id": "flint-swan",
+  "name": "Flint Swan",
+  "emoji": "🦢",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Flint Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Rose Piglet",
+   "3": "Mire Crane"
+  }
+ },
+ {
+  "id": "jade-seal",
+  "name": "Jade Seal",
+  "emoji": "🦭",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Jade Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Coral Eagle",
+   "3": "Verdant Hippo"
+  }
+ },
+ {
+  "id": "wild-colt",
+  "name": "Wild Colt",
+  "emoji": "🐎",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Wild Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Prism Meerkat",
+   "3": "Rust Lobster"
+  }
+ },
+ {
+  "id": "spruce-frog",
+  "name": "Spruce Frog",
+  "emoji": "🐸",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Spruce Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Echo Wolf",
+   "3": "Fern Whale"
+  }
+ },
+ {
+  "id": "pyre-mule",
+  "name": "Pyre Mule",
+  "emoji": "🫏",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Pyre Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Petal Swan",
+   "3": "Scarlet Hippo"
+  }
+ },
+ {
+  "id": "cinder-penguin",
+  "name": "Cinder Penguin",
+  "emoji": "🐧",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Cinder Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Rime Octopus",
+   "3": "Velvet Gecko"
+  }
+ },
+ {
+  "id": "pyre-squirrel",
+  "name": "Pyre Squirrel",
+  "emoji": "🐿️",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Pyre Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Verdant Puppy",
+   "3": "Citrine Tiger"
+  }
+ },
+ {
+  "id": "wren-panther",
+  "name": "Wren Panther",
+  "emoji": "🐈‍⬛",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Wren Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Magma Llama",
+   "3": "Obsidian Puppy"
+  }
+ },
+ {
+  "id": "wisp-cheetah",
+  "name": "Wisp Cheetah",
+  "emoji": "🐆",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Wisp Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Gale Seal",
+   "3": "Spirit Wren"
+  }
+ },
+ {
+  "id": "nectar-hedgehog",
+  "name": "Nectar Hedgehog",
+  "emoji": "🦔",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Nectar Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Soothe Seal",
+   "3": "Nimbus Meerkat"
+  }
+ },
+ {
+  "id": "wren-giraffe",
+  "name": "Wren Giraffe",
+  "emoji": "🦒",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Wren Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Citrine Newt",
+   "3": "Crystal Vole"
+  }
+ },
+ {
+  "id": "pyre-bear",
+  "name": "Pyre Bear",
+  "emoji": "🐻",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Pyre Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Wisp Marmot",
+   "3": "Pearl Fish"
+  }
+ },
+ {
+  "id": "ochre-wren",
+  "name": "Ochre Wren",
+  "emoji": "🐦",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Ochre Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Quartz Swan",
+   "3": "Rime Piglet"
+  }
+ },
+ {
+  "id": "lucent-pigeon",
+  "name": "Lucent Pigeon",
+  "emoji": "🐦",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Lucent Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Prism Eagle",
+   "3": "Bramble Corgi"
+  }
+ },
+ {
+  "id": "topaz-koala",
+  "name": "Topaz Koala",
+  "emoji": "🐨",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Topaz Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Wren Parrot",
+   "3": "Saffron Robin"
+  }
+ },
+ {
+  "id": "snow-fox",
+  "name": "Snow Fox",
+  "emoji": "🦊",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Snow Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Tide Ocelot",
+   "3": "Tide Whale"
+  }
+ },
+ {
+  "id": "soothe-vole",
+  "name": "Soothe Vole",
+  "emoji": "🐁",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Soothe Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Lunar Mouse",
+   "3": "Ivory Snail"
+  }
+ },
+ {
+  "id": "lucent-hamster",
+  "name": "Lucent Hamster",
+  "emoji": "🐹",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Lucent Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Aurora Tiger",
+   "3": "Blaze Lamb"
+  }
+ },
+ {
+  "id": "silver-falcon",
+  "name": "Silver Falcon",
+  "emoji": "🦅",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Silver Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Jasper Mule",
+   "3": "Topaz Bear"
+  }
+ },
+ {
+  "id": "vale-moose",
+  "name": "Vale Moose",
+  "emoji": "🫎",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Vale Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Twilight Lynx",
+   "3": "Sable Toucan"
+  }
+ },
+ {
+  "id": "sun-swan",
+  "name": "Sun Swan",
+  "emoji": "🦢",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Sun Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Beryl Falcon",
+   "3": "Dune Corgi"
+  }
+ },
+ {
+  "id": "polar-hamster",
+  "name": "Polar Hamster",
+  "emoji": "🐹",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Polar Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Mist Shark",
+   "3": "Indigo Mouse"
+  }
+ },
+ {
+  "id": "nectar-pony",
+  "name": "Nectar Pony",
+  "emoji": "🐴",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Nectar Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Shade Donkey",
+   "3": "Pearl Marten"
+  }
+ },
+ {
+  "id": "lucent-hen",
+  "name": "Lucent Hen",
+  "emoji": "🐔",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Lucent Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Snow Lobster",
+   "3": "Ember Chick"
+  }
+ },
+ {
+  "id": "nimbus-giraffe",
+  "name": "Nimbus Giraffe",
+  "emoji": "🦒",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Nimbus Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Storm Shrimp",
+   "3": "Opal Penguin"
+  }
+ },
+ {
+  "id": "blaze-bat",
+  "name": "Blaze Bat",
+  "emoji": "🦇",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Blaze Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Zircon Mouse",
+   "3": "Bramble Piglet"
+  }
+ },
+ {
+  "id": "onyx-squirrel",
+  "name": "Onyx Squirrel",
+  "emoji": "🐿️",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Onyx Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Radiant Donkey",
+   "3": "Topaz Bee"
+  }
+ },
+ {
+  "id": "silver-piglet",
+  "name": "Silver Piglet",
+  "emoji": "🐷",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Silver Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Titan Boar",
+   "3": "Garnet Crab"
+  }
+ },
+ {
+  "id": "velvet-bat",
+  "name": "Velvet Bat",
+  "emoji": "🦇",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Velvet Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Beryl Squirrel",
+   "3": "Bramble Firefly"
+  }
+ },
+ {
+  "id": "opal-raven",
+  "name": "Opal Raven",
+  "emoji": "🐦‍⬛",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Opal Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Pearl Bee",
+   "3": "Mist Mule"
+  }
+ },
+ {
+  "id": "titan-raven",
+  "name": "Titan Raven",
+  "emoji": "🐦‍⬛",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Titan Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Rose Penguin",
+   "3": "Mist Wolf"
+  }
+ },
+ {
+  "id": "vale-corgi",
+  "name": "Vale Corgi",
+  "emoji": "🐕",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Vale Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Cloud Firefly",
+   "3": "Sage Possum"
+  }
+ },
+ {
+  "id": "obsidian-whale",
+  "name": "Obsidian Whale",
+  "emoji": "🐋",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Obsidian Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Blaze Panda",
+   "3": "Titan Octopus"
+  }
+ },
+ {
+  "id": "moon-frog",
+  "name": "Moon Frog",
+  "emoji": "🐸",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Moon Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Star Walrus",
+   "3": "Vale Tiger"
+  }
+ },
+ {
+  "id": "crystal-raven",
+  "name": "Crystal Raven",
+  "emoji": "🐦‍⬛",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Crystal Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Wisp Marten",
+   "3": "Ember Sloth"
+  }
+ },
+ {
+  "id": "indigo-snail",
+  "name": "Indigo Snail",
+  "emoji": "🐌",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Indigo Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Ochre Rhino",
+   "3": "Rune Piglet"
+  }
+ },
+ {
+  "id": "blaze-mule",
+  "name": "Blaze Mule",
+  "emoji": "🫏",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Blaze Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Gloam Wolf",
+   "3": "Nimbus Walrus"
+  }
+ },
+ {
+  "id": "saffron-badger",
+  "name": "Saffron Badger",
+  "emoji": "🦡",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Saffron Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Titan Lamb",
+   "3": "Spruce Moose"
+  }
+ },
+ {
+  "id": "solar-shrimp",
+  "name": "Solar Shrimp",
+  "emoji": "🦐",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Solar Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Zephyr Rhino",
+   "3": "Soothe Bunny"
+  }
+ },
+ {
+  "id": "radiant-pigeon",
+  "name": "Radiant Pigeon",
+  "emoji": "🐦",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Radiant Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Flint Hedgehog",
+   "3": "Dawn Rhino"
+  }
+ },
+ {
+  "id": "star-robin",
+  "name": "Star Robin",
+  "emoji": "🐦",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Star Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Haze Gecko",
+   "3": "Indigo Tiger"
+  }
+ },
+ {
+  "id": "glimmer-parrot",
+  "name": "Glimmer Parrot",
+  "emoji": "🦜",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Glimmer Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Petal Hedgehog",
+   "3": "Titan Cheetah"
+  }
+ },
+ {
+  "id": "garnet-zebra",
+  "name": "Garnet Zebra",
+  "emoji": "🦓",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Garnet Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Ash Whale",
+   "3": "Amber Shark"
+  }
+ },
+ {
+  "id": "gloam-owl",
+  "name": "Gloam Owl",
+  "emoji": "🦉",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Gloam Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Zircon Leopard",
+   "3": "Shade Hedgehog"
+  }
+ },
+ {
+  "id": "pearl-tiger",
+  "name": "Pearl Tiger",
+  "emoji": "🐯",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Pearl Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Lucent Shrimp",
+   "3": "Gilded Moose"
+  }
+ },
+ {
+  "id": "sable-possum",
+  "name": "Sable Possum",
+  "emoji": "🐁",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Sable Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Lucent Ferret",
+   "3": "Beryl Frog"
+  }
+ },
+ {
+  "id": "spruce-owl",
+  "name": "Spruce Owl",
+  "emoji": "🦉",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Spruce Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Wild Wren",
+   "3": "Crest Shark"
+  }
+ },
+ {
+  "id": "thorn-whale",
+  "name": "Thorn Whale",
+  "emoji": "🐋",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Thorn Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Prism Mouse",
+   "3": "Titan Marten"
+  }
+ },
+ {
+  "id": "storm-pigeon",
+  "name": "Storm Pigeon",
+  "emoji": "🐦",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Storm Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Sable Puppy",
+   "3": "Aurel Badger"
+  }
+ },
+ {
+  "id": "echo-heron",
+  "name": "Echo Heron",
+  "emoji": "🦩",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Echo Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Jade Koala",
+   "3": "Crest Lobster"
+  }
+ },
+ {
+  "id": "kelpie-chick",
+  "name": "Kelpie Chick",
+  "emoji": "🐤",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Kelpie Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Onyx Bison",
+   "3": "Gloam Giraffe"
+  }
+ },
+ {
+  "id": "onyx-firefly",
+  "name": "Onyx Firefly",
+  "emoji": "🪲",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Onyx Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Zephyr Whale",
+   "3": "Jasper Newt"
+  }
+ },
+ {
+  "id": "hollow-badger",
+  "name": "Hollow Badger",
+  "emoji": "🦡",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Hollow Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Sable Tapir",
+   "3": "Spirit Swan"
+  }
+ },
+ {
+  "id": "lucent-goat",
+  "name": "Lucent Goat",
+  "emoji": "🐐",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Lucent Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Cloud Crab",
+   "3": "Titan Seal"
+  }
+ },
+ {
+  "id": "crystal-stoat",
+  "name": "Crystal Stoat",
+  "emoji": "🦡",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Crystal Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Nectar Crane",
+   "3": "Storm Corgi"
+  }
+ },
+ {
+  "id": "glacier-stag",
+  "name": "Glacier Stag",
+  "emoji": "🦌",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Glacier Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Quartz Calf",
+   "3": "Radiant Crab"
+  }
+ },
+ {
+  "id": "ash-octopus",
+  "name": "Ash Octopus",
+  "emoji": "🐙",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Ash Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Spirit Bunny",
+   "3": "Mist Mouse"
+  }
+ },
+ {
+  "id": "titan-moose",
+  "name": "Titan Moose",
+  "emoji": "🫎",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Titan Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Opal Camel",
+   "3": "Star Mole"
+  }
+ },
+ {
+  "id": "zephyr-lamb",
+  "name": "Zephyr Lamb",
+  "emoji": "🐑",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Zephyr Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Obsidian Lobster",
+   "3": "Cloud Puppy"
+  }
+ },
+ {
+  "id": "glimmer-llama",
+  "name": "Glimmer Llama",
+  "emoji": "🦙",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Glimmer Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Titan Marmot",
+   "3": "Aurora Meerkat"
+  }
+ },
+ {
+  "id": "crest-calf",
+  "name": "Crest Calf",
+  "emoji": "🐄",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Crest Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Wild Lamb",
+   "3": "Bramble Penguin"
+  }
+ },
+ {
+  "id": "jade-ram",
+  "name": "Jade Ram",
+  "emoji": "🐏",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Jade Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Zephyr Possum",
+   "3": "Indigo Ocelot"
+  }
+ },
+ {
+  "id": "umber-hippo",
+  "name": "Umber Hippo",
+  "emoji": "🦛",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Umber Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Pearl Camel",
+   "3": "Crest Raven"
+  }
+ },
+ {
+  "id": "silver-chick",
+  "name": "Silver Chick",
+  "emoji": "🐤",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Silver Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Saffron Sloth",
+   "3": "Garnet Sloth"
+  }
+ },
+ {
+  "id": "violet-pony",
+  "name": "Violet Pony",
+  "emoji": "🐴",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Violet Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Mist Stoat",
+   "3": "Lotus Marten"
+  }
+ },
+ {
+  "id": "rust-foal",
+  "name": "Rust Foal",
+  "emoji": "🐴",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Rust Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Flint Corgi",
+   "3": "Gilded Donkey"
+  }
+ },
+ {
+  "id": "shade-swan",
+  "name": "Shade Swan",
+  "emoji": "🦢",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Shade Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Gale Bunny",
+   "3": "Wren Hamster"
+  }
+ },
+ {
+  "id": "elder-pony",
+  "name": "Elder Pony",
+  "emoji": "🐴",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Elder Pounce",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Aurora Turtle",
+   "3": "Quartz Lobster"
+  }
+ },
+ {
+  "id": "sage-parrot",
+  "name": "Sage Parrot",
+  "emoji": "🦜",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Sage Snap",
+   "type": "boost",
+   "value": 2,
+   "text": "Next attack deals +2 damage."
+  },
+  "evolved": {
+   "2": "Umber Turtle",
+   "3": "Dawn Walrus"
+  }
+ },
+ {
+  "id": "moss-firefly",
+  "name": "Moss Firefly",
+  "emoji": "🪲",
+  "rarity": "common",
+  "attack": 6,
+  "health": 22,
+  "ability": {
+   "name": "Moss Nudge",
+   "type": "shield",
+   "value": 2,
+   "text": "Gain 2 shield."
+  },
+  "evolved": {
+   "2": "Jasper Giraffe",
+   "3": "Rime Jaguar"
+  }
+ },
+ {
+  "id": "sun-ocelot",
+  "name": "Sun Ocelot",
+  "emoji": "🐆",
+  "rarity": "common",
+  "attack": 7,
+  "health": 21,
+  "ability": {
+   "name": "Sun Puff",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Zenith Penguin",
+   "3": "Haze Toucan"
+  }
+ },
+ {
+  "id": "topaz-sloth",
+  "name": "Topaz Sloth",
+  "emoji": "🦥",
+  "rarity": "common",
+  "attack": 6,
+  "health": 21,
+  "ability": {
+   "name": "Topaz Dew",
+   "type": "drain",
+   "value": 1,
+   "text": "Deal 1 damage and heal 1 HP."
+  },
+  "evolved": {
+   "2": "Sable Tiger",
+   "3": "Dune Stag"
+  }
+ },
+ {
+  "id": "topaz-platypus",
+  "name": "Topaz Platypus",
+  "emoji": "🦆",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Topaz Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Moon Squid",
+   "3": "Willow Bear"
+  }
+ },
+ {
+  "id": "glacier-squirrel",
+  "name": "Glacier Squirrel",
+  "emoji": "🐿️",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Glacier Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Spirit Fox",
+   "3": "Gloam Moose"
+  }
+ },
+ {
+  "id": "jasper-sheep",
+  "name": "Jasper Sheep",
+  "emoji": "🐑",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Jasper Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Sage Calf",
+   "3": "Jade Raven"
+  }
+ },
+ {
+  "id": "haze-hen",
+  "name": "Haze Hen",
+  "emoji": "🐔",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Haze Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Dune Robin",
+   "3": "Obsidian Penguin"
+  }
+ },
+ {
+  "id": "aurel-panda",
+  "name": "Aurel Panda",
+  "emoji": "🐼",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Aurel Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Gilded Jaguar",
+   "3": "Fern Vole"
+  }
+ },
+ {
+  "id": "indigo-eagle",
+  "name": "Indigo Eagle",
+  "emoji": "🦅",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Indigo Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Magma Foal",
+   "3": "Zephyr Crab"
+  }
+ },
+ {
+  "id": "thorn-ferret",
+  "name": "Thorn Ferret",
+  "emoji": "🦦",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Thorn Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Wren Octopus",
+   "3": "Glimmer Firefly"
+  }
+ },
+ {
+  "id": "moon-gecko",
+  "name": "Moon Gecko",
+  "emoji": "🦎",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Moon Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Wren Chick",
+   "3": "Solar Falcon"
+  }
+ },
+ {
+  "id": "fern-falcon",
+  "name": "Fern Falcon",
+  "emoji": "🦅",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Fern Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Crystal Heron",
+   "3": "Wren Goat"
+  }
+ },
+ {
+  "id": "prism-goat",
+  "name": "Prism Goat",
+  "emoji": "🐐",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Prism Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Soothe Ferret",
+   "3": "Garnet Snail"
+  }
+ },
+ {
+  "id": "jade-llama",
+  "name": "Jade Llama",
+  "emoji": "🦙",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Jade Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Moon Lamb",
+   "3": "Citrine Crane"
+  }
+ },
+ {
+  "id": "aurora-foal",
+  "name": "Aurora Foal",
+  "emoji": "🐴",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Aurora Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Spruce Falcon",
+   "3": "Ash Robin"
+  }
+ },
+ {
+  "id": "wisp-leopard",
+  "name": "Wisp Leopard",
+  "emoji": "🐆",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Wisp Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Pearl Wolf",
+   "3": "Soothe Jaguar"
+  }
+ },
+ {
+  "id": "verdant-bear",
+  "name": "Verdant Bear",
+  "emoji": "🐻",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Verdant Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Scarlet Wolf",
+   "3": "Sapphire Fox"
+  }
+ },
+ {
+  "id": "obsidian-tiger",
+  "name": "Obsidian Tiger",
+  "emoji": "🐯",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Obsidian Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Scarlet Vole",
+   "3": "Cloud Seal"
+  }
+ },
+ {
+  "id": "jade-shark",
+  "name": "Jade Shark",
+  "emoji": "🦈",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Jade Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Obsidian Wren",
+   "3": "Haze Foal"
+  }
+ },
+ {
+  "id": "topaz-whale",
+  "name": "Topaz Whale",
+  "emoji": "🐋",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Topaz Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Twilight Marten",
+   "3": "Haze Hedgehog"
+  }
+ },
+ {
+  "id": "ochre-firefly",
+  "name": "Ochre Firefly",
+  "emoji": "🪲",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Ochre Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Spectral Rhino",
+   "3": "Sage Raven"
+  }
+ },
+ {
+  "id": "verdant-sloth",
+  "name": "Verdant Sloth",
+  "emoji": "🦥",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Verdant Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Wisp Shrimp",
+   "3": "Amber Hedgehog"
+  }
+ },
+ {
+  "id": "cloud-mole",
+  "name": "Cloud Mole",
+  "emoji": "🦫",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Cloud Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Flint Pony",
+   "3": "Echo Octopus"
+  }
+ },
+ {
+  "id": "citrine-bat",
+  "name": "Citrine Bat",
+  "emoji": "🦇",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Citrine Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Rain Pigeon",
+   "3": "Jade Chick"
+  }
+ },
+ {
+  "id": "prism-tapir",
+  "name": "Prism Tapir",
+  "emoji": "🐗",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Prism Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Spirit Camel",
+   "3": "Violet Mule"
+  }
+ },
+ {
+  "id": "tide-hen",
+  "name": "Tide Hen",
+  "emoji": "🐔",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Tide Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Frost Robin",
+   "3": "Violet Raven"
+  }
+ },
+ {
+  "id": "rune-fish",
+  "name": "Rune Fish",
+  "emoji": "🐠",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Rune Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Glacier Camel",
+   "3": "Sable Wren"
+  }
+ },
+ {
+  "id": "shade-shark",
+  "name": "Shade Shark",
+  "emoji": "🦈",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Shade Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Quartz Meerkat",
+   "3": "Onyx Hen"
+  }
+ },
+ {
+  "id": "dune-whale",
+  "name": "Dune Whale",
+  "emoji": "🐋",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Dune Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Gale Goat",
+   "3": "Radiant Calf"
+  }
+ },
+ {
+  "id": "bloom-lion",
+  "name": "Bloom Lion",
+  "emoji": "🦁",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Bloom Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Rime Lamb",
+   "3": "Glimmer Ocelot"
+  }
+ },
+ {
+  "id": "velvet-foal",
+  "name": "Velvet Foal",
+  "emoji": "🐴",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Velvet Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Aurora Panther",
+   "3": "Zircon Stoat"
+  }
+ },
+ {
+  "id": "radiant-colt",
+  "name": "Radiant Colt",
+  "emoji": "🐎",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Radiant Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Aurel Meerkat",
+   "3": "Cloud Hamster"
+  }
+ },
+ {
+  "id": "velvet-meerkat",
+  "name": "Velvet Meerkat",
+  "emoji": "🦫",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Velvet Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Frost Panther",
+   "3": "Dusk Koala"
+  }
+ },
+ {
+  "id": "willow-llama",
+  "name": "Willow Llama",
+  "emoji": "🦙",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Willow Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Snow Bat",
+   "3": "Rain Tiger"
+  }
+ },
+ {
+  "id": "spectral-seal",
+  "name": "Spectral Seal",
+  "emoji": "🦭",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Spectral Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Saffron Toucan",
+   "3": "Willow Eagle"
+  }
+ },
+ {
+  "id": "moss-calf",
+  "name": "Moss Calf",
+  "emoji": "🐄",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Moss Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Lunar Tiger",
+   "3": "Ember Ram"
+  }
+ },
+ {
+  "id": "storm-ferret",
+  "name": "Storm Ferret",
+  "emoji": "🦦",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Storm Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Zircon Raven",
+   "3": "Soothe Piglet"
+  }
+ },
+ {
+  "id": "star-ocelot",
+  "name": "Star Ocelot",
+  "emoji": "🐆",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Star Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Rain Crab",
+   "3": "Storm Penguin"
+  }
+ },
+ {
+  "id": "onyx-robin",
+  "name": "Onyx Robin",
+  "emoji": "🐦",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Onyx Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Gloam Pony",
+   "3": "Gloam Camel"
+  }
+ },
+ {
+  "id": "onyx-ocelot",
+  "name": "Onyx Ocelot",
+  "emoji": "🐆",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Onyx Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Dune Piglet",
+   "3": "Glimmer Bunny"
+  }
+ },
+ {
+  "id": "sable-gecko",
+  "name": "Sable Gecko",
+  "emoji": "🦎",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Sable Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Radiant Mole",
+   "3": "Dune Turtle"
+  }
+ },
+ {
+  "id": "onyx-bear",
+  "name": "Onyx Bear",
+  "emoji": "🐻",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Onyx Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Coral Frog",
+   "3": "Beryl Shrimp"
+  }
+ },
+ {
+  "id": "haze-rhino",
+  "name": "Haze Rhino",
+  "emoji": "🦏",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Haze Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Bramble Frog",
+   "3": "Hollow Hedgehog"
+  }
+ },
+ {
+  "id": "magma-wolf",
+  "name": "Magma Wolf",
+  "emoji": "🐺",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Magma Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Solar Panda",
+   "3": "Onyx Fish"
+  }
+ },
+ {
+  "id": "lunar-snail",
+  "name": "Lunar Snail",
+  "emoji": "🐌",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Lunar Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Echo Eagle",
+   "3": "Ochre Bison"
+  }
+ },
+ {
+  "id": "radiant-badger",
+  "name": "Radiant Badger",
+  "emoji": "🦡",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Radiant Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Quartz Hedgehog",
+   "3": "Lotus Joey"
+  }
+ },
+ {
+  "id": "obsidian-wolf",
+  "name": "Obsidian Wolf",
+  "emoji": "🐺",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Obsidian Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Gilded Koala",
+   "3": "Rose Lamb"
+  }
+ },
+ {
+  "id": "rime-foal",
+  "name": "Rime Foal",
+  "emoji": "🐴",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Rime Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Garnet Ram",
+   "3": "Ochre Toucan"
+  }
+ },
+ {
+  "id": "moon-fish",
+  "name": "Moon Fish",
+  "emoji": "🐠",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Moon Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Onyx Boar",
+   "3": "Crystal Foal"
+  }
+ },
+ {
+  "id": "jasper-jaguar",
+  "name": "Jasper Jaguar",
+  "emoji": "🐆",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Jasper Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Zephyr Bear",
+   "3": "Vesper Parrot"
+  }
+ },
+ {
+  "id": "opal-firefly",
+  "name": "Opal Firefly",
+  "emoji": "🪲",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Opal Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Moon Heron",
+   "3": "Bloom Bee"
+  }
+ },
+ {
+  "id": "umber-meerkat",
+  "name": "Umber Meerkat",
+  "emoji": "🦫",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Umber Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Lucent Marmot",
+   "3": "Mire Bee"
+  }
+ },
+ {
+  "id": "vesper-rhino",
+  "name": "Vesper Rhino",
+  "emoji": "🦏",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Vesper Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Titan Panda",
+   "3": "Sapphire Mule"
+  }
+ },
+ {
+  "id": "cloud-leopard",
+  "name": "Cloud Leopard",
+  "emoji": "🐆",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Cloud Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Silver Toucan",
+   "3": "Thorn Stag"
+  }
+ },
+ {
+  "id": "bramble-stag",
+  "name": "Bramble Stag",
+  "emoji": "🦌",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Bramble Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Zenith Dolphin",
+   "3": "Thistle Hippo"
+  }
+ },
+ {
+  "id": "cloud-wolf",
+  "name": "Cloud Wolf",
+  "emoji": "🐺",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Cloud Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Ash Marten",
+   "3": "Gilded Badger"
+  }
+ },
+ {
+  "id": "spectral-foal",
+  "name": "Spectral Foal",
+  "emoji": "🐴",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Spectral Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Ochre Corgi",
+   "3": "Willow Dolphin"
+  }
+ },
+ {
+  "id": "cloud-platypus",
+  "name": "Cloud Platypus",
+  "emoji": "🦆",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Cloud Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Bloom Tiger",
+   "3": "Ember Hippo"
+  }
+ },
+ {
+  "id": "pyre-lynx",
+  "name": "Pyre Lynx",
+  "emoji": "🐈",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Pyre Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Blaze Giraffe",
+   "3": "Petal Bee"
+  }
+ },
+ {
+  "id": "dune-stoat",
+  "name": "Dune Stoat",
+  "emoji": "🦡",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Dune Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Petal Panther",
+   "3": "Zenith Firefly"
+  }
+ },
+ {
+  "id": "indigo-crab",
+  "name": "Indigo Crab",
+  "emoji": "🦀",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Indigo Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Rain Foal",
+   "3": "Jasper Heron"
+  }
+ },
+ {
+  "id": "quartz-moose",
+  "name": "Quartz Moose",
+  "emoji": "🫎",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Quartz Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Snow Panther",
+   "3": "Moon Pigeon"
+  }
+ },
+ {
+  "id": "jasper-badger",
+  "name": "Jasper Badger",
+  "emoji": "🦡",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Jasper Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Zircon Frog",
+   "3": "Obsidian Mole"
+  }
+ },
+ {
+  "id": "mire-duck",
+  "name": "Mire Duck",
+  "emoji": "🦆",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Mire Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Spruce Koala",
+   "3": "Violet Whale"
+  }
+ },
+ {
+  "id": "violet-bee",
+  "name": "Violet Bee",
+  "emoji": "🐝",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Violet Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Snow Cheetah",
+   "3": "Gale Possum"
+  }
+ },
+ {
+  "id": "magma-mule",
+  "name": "Magma Mule",
+  "emoji": "🫏",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Magma Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Radiant Vole",
+   "3": "Gilded Crane"
+  }
+ },
+ {
+  "id": "moss-shark",
+  "name": "Moss Shark",
+  "emoji": "🦈",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Moss Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Ivory Donkey",
+   "3": "Glimmer Octopus"
+  }
+ },
+ {
+  "id": "zephyr-penguin",
+  "name": "Zephyr Penguin",
+  "emoji": "🐧",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Zephyr Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Sage Newt",
+   "3": "Moon Walrus"
+  }
+ },
+ {
+  "id": "cinder-bee",
+  "name": "Cinder Bee",
+  "emoji": "🐝",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Cinder Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Gale Dolphin",
+   "3": "Zephyr Piglet"
+  }
+ },
+ {
+  "id": "verdant-sheep",
+  "name": "Verdant Sheep",
+  "emoji": "🐑",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Verdant Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Sapphire Stoat",
+   "3": "Shade Koala"
+  }
+ },
+ {
+  "id": "ochre-marten",
+  "name": "Ochre Marten",
+  "emoji": "🦡",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Ochre Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Rust Boar",
+   "3": "Zircon Whale"
+  }
+ },
+ {
+  "id": "echo-owl",
+  "name": "Echo Owl",
+  "emoji": "🦉",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Echo Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Rust Lynx",
+   "3": "Verdant Newt"
+  }
+ },
+ {
+  "id": "mist-raven",
+  "name": "Mist Raven",
+  "emoji": "🐦‍⬛",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Mist Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Topaz Firefly",
+   "3": "Topaz Mule"
+  }
+ },
+ {
+  "id": "haze-goat",
+  "name": "Haze Goat",
+  "emoji": "🐐",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Haze Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Willow Calf",
+   "3": "Onyx Mouse"
+  }
+ },
+ {
+  "id": "gilded-llama",
+  "name": "Gilded Llama",
+  "emoji": "🦙",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Gilded Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Dusk Giraffe",
+   "3": "Storm Hamster"
+  }
+ },
+ {
+  "id": "blaze-octopus",
+  "name": "Blaze Octopus",
+  "emoji": "🐙",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Blaze Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Titan Crane",
+   "3": "Solar Firefly"
+  }
+ },
+ {
+  "id": "lunar-sloth",
+  "name": "Lunar Sloth",
+  "emoji": "🦥",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Lunar Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Vale Ferret",
+   "3": "Opal Pigeon"
+  }
+ },
+ {
+  "id": "mire-camel",
+  "name": "Mire Camel",
+  "emoji": "🐫",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Mire Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Rune Cheetah",
+   "3": "Coral Lamb"
+  }
+ },
+ {
+  "id": "magma-corgi",
+  "name": "Magma Corgi",
+  "emoji": "🐕",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Magma Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Onyx Dolphin",
+   "3": "Soothe Pigeon"
+  }
+ },
+ {
+  "id": "titan-mole",
+  "name": "Titan Mole",
+  "emoji": "🦫",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Titan Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Nectar Fish",
+   "3": "Verdant Crane"
+  }
+ },
+ {
+  "id": "cloud-ferret",
+  "name": "Cloud Ferret",
+  "emoji": "🦦",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Cloud Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Aurora Hedgehog",
+   "3": "Rose Bunny"
+  }
+ },
+ {
+  "id": "umber-fox",
+  "name": "Umber Fox",
+  "emoji": "🦊",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Umber Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Coral Hamster",
+   "3": "Ivory Calf"
+  }
+ },
+ {
+  "id": "mire-frog",
+  "name": "Mire Frog",
+  "emoji": "🐸",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Mire Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Wren Mule",
+   "3": "Wisp Crab"
+  }
+ },
+ {
+  "id": "nimbus-lamb",
+  "name": "Nimbus Lamb",
+  "emoji": "🐑",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Nimbus Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Violet Possum",
+   "3": "Titan Walrus"
+  }
+ },
+ {
+  "id": "petal-camel",
+  "name": "Petal Camel",
+  "emoji": "🐫",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Petal Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Glimmer Frog",
+   "3": "Rose Hippo"
+  }
+ },
+ {
+  "id": "zephyr-pigeon",
+  "name": "Zephyr Pigeon",
+  "emoji": "🐦",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Zephyr Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Kelpie Swan",
+   "3": "Amber Meerkat"
+  }
+ },
+ {
+  "id": "spirit-heron",
+  "name": "Spirit Heron",
+  "emoji": "🦩",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Spirit Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Echo Puppy",
+   "3": "Twilight Puppy"
+  }
+ },
+ {
+  "id": "ochre-panther",
+  "name": "Ochre Panther",
+  "emoji": "🐈‍⬛",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Ochre Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Coral Wren",
+   "3": "Dawn Ocelot"
+  }
+ },
+ {
+  "id": "sapphire-frog",
+  "name": "Sapphire Frog",
+  "emoji": "🐸",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Sapphire Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Zenith Pony",
+   "3": "Zenith Moose"
+  }
+ },
+ {
+  "id": "echo-crane",
+  "name": "Echo Crane",
+  "emoji": "🦩",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Echo Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Kelpie Falcon",
+   "3": "Titan Frog"
+  }
+ },
+ {
+  "id": "velvet-dolphin",
+  "name": "Velvet Dolphin",
+  "emoji": "🐬",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Velvet Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Polar Raven",
+   "3": "Prism Hamster"
+  }
+ },
+ {
+  "id": "ember-joey",
+  "name": "Ember Joey",
+  "emoji": "🦘",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Ember Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Snow Llama",
+   "3": "Velvet Swan"
+  }
+ },
+ {
+  "id": "radiant-mouse",
+  "name": "Radiant Mouse",
+  "emoji": "🐭",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Radiant Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Haze Sloth",
+   "3": "Moon Marmot"
+  }
+ },
+ {
+  "id": "obsidian-zebra",
+  "name": "Obsidian Zebra",
+  "emoji": "🦓",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Obsidian Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Rain Ram",
+   "3": "Sage Snail"
+  }
+ },
+ {
+  "id": "gloam-bunny",
+  "name": "Gloam Bunny",
+  "emoji": "🐰",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Gloam Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Tide Shrimp",
+   "3": "Moon Hedgehog"
+  }
+ },
+ {
+  "id": "zircon-parrot",
+  "name": "Zircon Parrot",
+  "emoji": "🦜",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Zircon Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Tide Ferret",
+   "3": "Nectar Boar"
+  }
+ },
+ {
+  "id": "drift-corgi",
+  "name": "Drift Corgi",
+  "emoji": "🐕",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Drift Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Saffron Ocelot",
+   "3": "Spectral Walrus"
+  }
+ },
+ {
+  "id": "sun-stag",
+  "name": "Sun Stag",
+  "emoji": "🦌",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Sun Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Pyre Hedgehog",
+   "3": "Moss Pigeon"
+  }
+ },
+ {
+  "id": "gale-lion",
+  "name": "Gale Lion",
+  "emoji": "🦁",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Gale Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Shade Walrus",
+   "3": "Storm Fox"
+  }
+ },
+ {
+  "id": "nimbus-turtle",
+  "name": "Nimbus Turtle",
+  "emoji": "🐢",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Nimbus Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Amber Piglet",
+   "3": "Jade Crane"
+  }
+ },
+ {
+  "id": "umber-marmot",
+  "name": "Umber Marmot",
+  "emoji": "🐿️",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Umber Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Radiant Squid",
+   "3": "Prism Vole"
+  }
+ },
+ {
+  "id": "indigo-meerkat",
+  "name": "Indigo Meerkat",
+  "emoji": "🦫",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Indigo Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Prism Hippo",
+   "3": "Topaz Frog"
+  }
+ },
+ {
+  "id": "quartz-toucan",
+  "name": "Quartz Toucan",
+  "emoji": "🦜",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Quartz Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Dusk Swan",
+   "3": "Rust Koala"
+  }
+ },
+ {
+  "id": "coral-wolf",
+  "name": "Coral Wolf",
+  "emoji": "🐺",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Coral Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Ivory Lynx",
+   "3": "Gloam Mole"
+  }
+ },
+ {
+  "id": "thistle-otter",
+  "name": "Thistle Otter",
+  "emoji": "🦦",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Thistle Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Obsidian Newt",
+   "3": "Zircon Wolf"
+  }
+ },
+ {
+  "id": "titan-newt",
+  "name": "Titan Newt",
+  "emoji": "🦎",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Titan Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Star Ferret",
+   "3": "Soothe Rhino"
+  }
+ },
+ {
+  "id": "sage-wren",
+  "name": "Sage Wren",
+  "emoji": "🐦",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Sage Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Spectral Goat",
+   "3": "Star Cheetah"
+  }
+ },
+ {
+  "id": "mist-hedgehog",
+  "name": "Mist Hedgehog",
+  "emoji": "🦔",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Mist Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Shade Bear",
+   "3": "Lunar Bison"
+  }
+ },
+ {
+  "id": "petal-ferret",
+  "name": "Petal Ferret",
+  "emoji": "🦦",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Petal Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Sable Bat",
+   "3": "Quartz Dolphin"
+  }
+ },
+ {
+  "id": "opal-swan",
+  "name": "Opal Swan",
+  "emoji": "🦢",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Opal Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Star Hamster",
+   "3": "Twilight Ferret"
+  }
+ },
+ {
+  "id": "blaze-meerkat",
+  "name": "Blaze Meerkat",
+  "emoji": "🦫",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Blaze Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Elder Firefly",
+   "3": "Mist Owl"
+  }
+ },
+ {
+  "id": "ochre-platypus",
+  "name": "Ochre Platypus",
+  "emoji": "🦆",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Ochre Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Amber Hippo",
+   "3": "Spectral Mouse"
+  }
+ },
+ {
+  "id": "rime-mouse",
+  "name": "Rime Mouse",
+  "emoji": "🐭",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Rime Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Velvet Penguin",
+   "3": "Star Bee"
+  }
+ },
+ {
+  "id": "spirit-eagle",
+  "name": "Spirit Eagle",
+  "emoji": "🦅",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Spirit Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Wren Piglet",
+   "3": "Frost Bison"
+  }
+ },
+ {
+  "id": "garnet-dolphin",
+  "name": "Garnet Dolphin",
+  "emoji": "🐬",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Garnet Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Obsidian Llama",
+   "3": "Mire Possum"
+  }
+ },
+ {
+  "id": "rust-walrus",
+  "name": "Rust Walrus",
+  "emoji": "🦭",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Rust Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Rose Squid",
+   "3": "Flint Heron"
+  }
+ },
+ {
+  "id": "onyx-lamb",
+  "name": "Onyx Lamb",
+  "emoji": "🐑",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Onyx Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Rust Stoat",
+   "3": "Vale Vole"
+  }
+ },
+ {
+  "id": "flint-shark",
+  "name": "Flint Shark",
+  "emoji": "🦈",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Flint Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Sapphire Chick",
+   "3": "Crest Bison"
+  }
+ },
+ {
+  "id": "sapphire-snail",
+  "name": "Sapphire Snail",
+  "emoji": "🐌",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Sapphire Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Glacier Bee",
+   "3": "Elder Dolphin"
+  }
+ },
+ {
+  "id": "crystal-firefly",
+  "name": "Crystal Firefly",
+  "emoji": "🪲",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Crystal Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Moss Cheetah",
+   "3": "Thorn Crab"
+  }
+ },
+ {
+  "id": "rose-calf",
+  "name": "Rose Calf",
+  "emoji": "🐄",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Rose Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Cloud Dolphin",
+   "3": "Haze Piglet"
+  }
+ },
+ {
+  "id": "moss-fox",
+  "name": "Moss Fox",
+  "emoji": "🦊",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Moss Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Rune Colt",
+   "3": "Ochre Bear"
+  }
+ },
+ {
+  "id": "zircon-platypus",
+  "name": "Zircon Platypus",
+  "emoji": "🦆",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Zircon Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Cloud Camel",
+   "3": "Garnet Meerkat"
+  }
+ },
+ {
+  "id": "sapphire-boar",
+  "name": "Sapphire Boar",
+  "emoji": "🐗",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Sapphire Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Prism Walrus",
+   "3": "Sage Squirrel"
+  }
+ },
+ {
+  "id": "gloam-puppy",
+  "name": "Gloam Puppy",
+  "emoji": "🐶",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Gloam Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Magma Joey",
+   "3": "Saffron Tiger"
+  }
+ },
+ {
+  "id": "elder-octopus",
+  "name": "Elder Octopus",
+  "emoji": "🐙",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Elder Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Willow Zebra",
+   "3": "Lotus Puppy"
+  }
+ },
+ {
+  "id": "magma-marten",
+  "name": "Magma Marten",
+  "emoji": "🦡",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Magma Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Thistle Donkey",
+   "3": "Frost Giraffe"
+  }
+ },
+ {
+  "id": "rose-crane",
+  "name": "Rose Crane",
+  "emoji": "🦩",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Rose Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Bramble Shrimp",
+   "3": "Sable Octopus"
+  }
+ },
+ {
+  "id": "fern-fish",
+  "name": "Fern Fish",
+  "emoji": "🐠",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Fern Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Ember Lamb",
+   "3": "Tide Stag"
+  }
+ },
+ {
+  "id": "beryl-stag",
+  "name": "Beryl Stag",
+  "emoji": "🦌",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Beryl Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Mire Mule",
+   "3": "Glimmer Koala"
+  }
+ },
+ {
+  "id": "saffron-panda",
+  "name": "Saffron Panda",
+  "emoji": "🐼",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Saffron Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Beryl Jaguar",
+   "3": "Rose Shrimp"
+  }
+ },
+ {
+  "id": "flint-bunny",
+  "name": "Flint Bunny",
+  "emoji": "🐰",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Flint Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Umber Gecko",
+   "3": "Lotus Tapir"
+  }
+ },
+ {
+  "id": "flint-mole",
+  "name": "Flint Mole",
+  "emoji": "🦫",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Flint Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Saffron Panther",
+   "3": "Ash Dolphin"
+  }
+ },
+ {
+  "id": "jasper-dolphin",
+  "name": "Jasper Dolphin",
+  "emoji": "🐬",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Jasper Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Gloam Sloth",
+   "3": "Silver Marten"
+  }
+ },
+ {
+  "id": "star-ram",
+  "name": "Star Ram",
+  "emoji": "🐏",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Star Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Amber Ocelot",
+   "3": "Petal Giraffe"
+  }
+ },
+ {
+  "id": "zenith-piglet",
+  "name": "Zenith Piglet",
+  "emoji": "🐷",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Zenith Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Nectar Newt",
+   "3": "Spectral Donkey"
+  }
+ },
+ {
+  "id": "mire-fox",
+  "name": "Mire Fox",
+  "emoji": "🦊",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Mire Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Soothe Colt",
+   "3": "Ochre Koala"
+  }
+ },
+ {
+  "id": "coral-piglet",
+  "name": "Coral Piglet",
+  "emoji": "🐷",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Coral Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Pearl Lobster",
+   "3": "Echo Boar"
+  }
+ },
+ {
+  "id": "elder-raven",
+  "name": "Elder Raven",
+  "emoji": "🐦‍⬛",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Elder Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Sun Colt",
+   "3": "Spirit Pigeon"
+  }
+ },
+ {
+  "id": "sun-tiger",
+  "name": "Sun Tiger",
+  "emoji": "🐯",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Sun Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Kelpie Firefly",
+   "3": "Velvet Marmot"
+  }
+ },
+ {
+  "id": "gilded-shrimp",
+  "name": "Gilded Shrimp",
+  "emoji": "🦐",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Gilded Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Soothe Bison",
+   "3": "Coral Snail"
+  }
+ },
+ {
+  "id": "jade-fox",
+  "name": "Jade Fox",
+  "emoji": "🦊",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Jade Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Radiant Koala",
+   "3": "Titan Corgi"
+  }
+ },
+ {
+  "id": "polar-cheetah",
+  "name": "Polar Cheetah",
+  "emoji": "🐆",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Polar Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Sapphire Giraffe",
+   "3": "Zenith Chick"
+  }
+ },
+ {
+  "id": "velvet-stoat",
+  "name": "Velvet Stoat",
+  "emoji": "🦡",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Velvet Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Star Hedgehog",
+   "3": "Glimmer Otter"
+  }
+ },
+ {
+  "id": "zircon-meerkat",
+  "name": "Zircon Meerkat",
+  "emoji": "🦫",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Zircon Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Shade Boar",
+   "3": "Crest Gecko"
+  }
+ },
+ {
+  "id": "pearl-octopus",
+  "name": "Pearl Octopus",
+  "emoji": "🐙",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Pearl Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Wild Panda",
+   "3": "Bramble Boar"
+  }
+ },
+ {
+  "id": "gloam-newt",
+  "name": "Gloam Newt",
+  "emoji": "🦎",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Gloam Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Rust Swan",
+   "3": "Ember Bee"
+  }
+ },
+ {
+  "id": "mire-eagle",
+  "name": "Mire Eagle",
+  "emoji": "🦅",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Mire Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Vale Wren",
+   "3": "Blaze Whale"
+  }
+ },
+ {
+  "id": "rust-parrot",
+  "name": "Rust Parrot",
+  "emoji": "🦜",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Rust Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Lotus Moose",
+   "3": "Silver Frog"
+  }
+ },
+ {
+  "id": "nectar-pigeon",
+  "name": "Nectar Pigeon",
+  "emoji": "🐦",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Nectar Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Umber Mouse",
+   "3": "Vale Squid"
+  }
+ },
+ {
+  "id": "storm-boar",
+  "name": "Storm Boar",
+  "emoji": "🐗",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Storm Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Crystal Bison",
+   "3": "Aurora Lynx"
+  }
+ },
+ {
+  "id": "rust-whale",
+  "name": "Rust Whale",
+  "emoji": "🐋",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Rust Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Dusk Dolphin",
+   "3": "Star Otter"
+  }
+ },
+ {
+  "id": "mist-panther",
+  "name": "Mist Panther",
+  "emoji": "🐈‍⬛",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Mist Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Solar Frog",
+   "3": "Wren Moose"
+  }
+ },
+ {
+  "id": "vesper-otter",
+  "name": "Vesper Otter",
+  "emoji": "🦦",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Vesper Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Thistle Penguin",
+   "3": "Spirit Calf"
+  }
+ },
+ {
+  "id": "drift-foal",
+  "name": "Drift Foal",
+  "emoji": "🐴",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Drift Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Solar Bison",
+   "3": "Petal Goat"
+  }
+ },
+ {
+  "id": "spectral-lynx",
+  "name": "Spectral Lynx",
+  "emoji": "🐈",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Spectral Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Sun Tapir",
+   "3": "Ivory Joey"
+  }
+ },
+ {
+  "id": "noble-joey",
+  "name": "Noble Joey",
+  "emoji": "🦘",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Noble Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Dusk Newt",
+   "3": "Saffron Lobster"
+  }
+ },
+ {
+  "id": "silver-swan",
+  "name": "Silver Swan",
+  "emoji": "🦢",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Silver Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Jade Joey",
+   "3": "Pearl Colt"
+  }
+ },
+ {
+  "id": "fern-colt",
+  "name": "Fern Colt",
+  "emoji": "🐎",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Fern Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Tide Meerkat",
+   "3": "Snow Tapir"
+  }
+ },
+ {
+  "id": "onyx-pigeon",
+  "name": "Onyx Pigeon",
+  "emoji": "🐦",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Onyx Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Lucent Robin",
+   "3": "Velvet Pony"
+  }
+ },
+ {
+  "id": "obsidian-marmot",
+  "name": "Obsidian Marmot",
+  "emoji": "🐿️",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Obsidian Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Indigo Turtle",
+   "3": "Tide Hamster"
+  }
+ },
+ {
+  "id": "ember-mule",
+  "name": "Ember Mule",
+  "emoji": "🫏",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Ember Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Haze Marmot",
+   "3": "Hollow Stag"
+  }
+ },
+ {
+  "id": "ember-snail",
+  "name": "Ember Snail",
+  "emoji": "🐌",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Ember Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Frost Otter",
+   "3": "Crest Hen"
+  }
+ },
+ {
+  "id": "crystal-hen",
+  "name": "Crystal Hen",
+  "emoji": "🐔",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Crystal Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Bloom Platypus",
+   "3": "Cinder Tapir"
+  }
+ },
+ {
+  "id": "prism-calf",
+  "name": "Prism Calf",
+  "emoji": "🐄",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Prism Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Amber Possum",
+   "3": "Beryl Wolf"
+  }
+ },
+ {
+  "id": "rime-parrot",
+  "name": "Rime Parrot",
+  "emoji": "🦜",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Rime Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Radiant Hamster",
+   "3": "Lunar Lion"
+  }
+ },
+ {
+  "id": "violet-calf",
+  "name": "Violet Calf",
+  "emoji": "🐄",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Violet Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Spruce Lion",
+   "3": "Dune Lobster"
+  }
+ },
+ {
+  "id": "vale-mole",
+  "name": "Vale Mole",
+  "emoji": "🦫",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Vale Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Flint Marmot",
+   "3": "Bloom Parrot"
+  }
+ },
+ {
+  "id": "violet-duck",
+  "name": "Violet Duck",
+  "emoji": "🦆",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Violet Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Petal Cheetah",
+   "3": "Lotus Lobster"
+  }
+ },
+ {
+  "id": "haze-possum",
+  "name": "Haze Possum",
+  "emoji": "🐁",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Haze Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Shade Tapir",
+   "3": "Pearl Panther"
+  }
+ },
+ {
+  "id": "lucent-dolphin",
+  "name": "Lucent Dolphin",
+  "emoji": "🐬",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Lucent Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Polar Vole",
+   "3": "Blaze Parrot"
+  }
+ },
+ {
+  "id": "ivory-hen",
+  "name": "Ivory Hen",
+  "emoji": "🐔",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Ivory Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Vale Mule",
+   "3": "Coral Zebra"
+  }
+ },
+ {
+  "id": "star-seal",
+  "name": "Star Seal",
+  "emoji": "🦭",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Star Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Saffron Shrimp",
+   "3": "Hollow Mole"
+  }
+ },
+ {
+  "id": "moss-mouse",
+  "name": "Moss Mouse",
+  "emoji": "🐭",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Moss Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Topaz Turtle",
+   "3": "Silver Crab"
+  }
+ },
+ {
+  "id": "jasper-vole",
+  "name": "Jasper Vole",
+  "emoji": "🐁",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Jasper Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Gilded Squid",
+   "3": "Pyre Whale"
+  }
+ },
+ {
+  "id": "rime-vole",
+  "name": "Rime Vole",
+  "emoji": "🐁",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Rime Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Echo Giraffe",
+   "3": "Zephyr Bat"
+  }
+ },
+ {
+  "id": "willow-moose",
+  "name": "Willow Moose",
+  "emoji": "🫎",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Willow Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Bloom Lynx",
+   "3": "Rime Walrus"
+  }
+ },
+ {
+  "id": "blaze-hamster",
+  "name": "Blaze Hamster",
+  "emoji": "🐹",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Blaze Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Wren Sheep",
+   "3": "Spruce Bunny"
+  }
+ },
+ {
+  "id": "garnet-fox",
+  "name": "Garnet Fox",
+  "emoji": "🦊",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Garnet Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Thorn Meerkat",
+   "3": "Gilded Swan"
+  }
+ },
+ {
+  "id": "petal-zebra",
+  "name": "Petal Zebra",
+  "emoji": "🦓",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Petal Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Coral Falcon",
+   "3": "Glimmer Seal"
+  }
+ },
+ {
+  "id": "dusk-sloth",
+  "name": "Dusk Sloth",
+  "emoji": "🦥",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Dusk Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Wild Firefly",
+   "3": "Obsidian Pigeon"
+  }
+ },
+ {
+  "id": "fern-calf",
+  "name": "Fern Calf",
+  "emoji": "🐄",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Fern Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Pearl Penguin",
+   "3": "Sage Hen"
+  }
+ },
+ {
+  "id": "twilight-panda",
+  "name": "Twilight Panda",
+  "emoji": "🐼",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Twilight Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Storm Mule",
+   "3": "Noble Stoat"
+  }
+ },
+ {
+  "id": "sun-parrot",
+  "name": "Sun Parrot",
+  "emoji": "🦜",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Sun Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Jasper Fish",
+   "3": "Garnet Lion"
+  }
+ },
+ {
+  "id": "gale-marten",
+  "name": "Gale Marten",
+  "emoji": "🦡",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Gale Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Bramble Badger",
+   "3": "Lunar Rhino"
+  }
+ },
+ {
+  "id": "obsidian-bison",
+  "name": "Obsidian Bison",
+  "emoji": "🦬",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Obsidian Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Rime Otter",
+   "3": "Pearl Mule"
+  }
+ },
+ {
+  "id": "cinder-foal",
+  "name": "Cinder Foal",
+  "emoji": "🐴",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Cinder Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Aurora Squid",
+   "3": "Scarlet Mole"
+  }
+ },
+ {
+  "id": "velvet-otter",
+  "name": "Velvet Otter",
+  "emoji": "🦦",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Velvet Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Echo Bat",
+   "3": "Elder Ocelot"
+  }
+ },
+ {
+  "id": "bloom-sheep",
+  "name": "Bloom Sheep",
+  "emoji": "🐑",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Bloom Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Pearl Jaguar",
+   "3": "Spruce Newt"
+  }
+ },
+ {
+  "id": "glacier-zebra",
+  "name": "Glacier Zebra",
+  "emoji": "🦓",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Glacier Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Sun Falcon",
+   "3": "Sage Cheetah"
+  }
+ },
+ {
+  "id": "lunar-turtle",
+  "name": "Lunar Turtle",
+  "emoji": "🐢",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Lunar Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Zenith Wren",
+   "3": "Velvet Wolf"
+  }
+ },
+ {
+  "id": "polar-tapir",
+  "name": "Polar Tapir",
+  "emoji": "🐗",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Polar Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Dune Newt",
+   "3": "Prism Camel"
+  }
+ },
+ {
+  "id": "fern-sheep",
+  "name": "Fern Sheep",
+  "emoji": "🐑",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Fern Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Mist Goat",
+   "3": "Thistle Mule"
+  }
+ },
+ {
+  "id": "umber-parrot",
+  "name": "Umber Parrot",
+  "emoji": "🦜",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Umber Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Ember Shrimp",
+   "3": "Gale Turtle"
+  }
+ },
+ {
+  "id": "pearl-badger",
+  "name": "Pearl Badger",
+  "emoji": "🦡",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Pearl Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Spirit Otter",
+   "3": "Saffron Raven"
+  }
+ },
+ {
+  "id": "moon-falcon",
+  "name": "Moon Falcon",
+  "emoji": "🦅",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Moon Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Ember Squirrel",
+   "3": "Thistle Wolf"
+  }
+ },
+ {
+  "id": "violet-moose",
+  "name": "Violet Moose",
+  "emoji": "🫎",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Violet Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Fern Duck",
+   "3": "Nimbus Bee"
+  }
+ },
+ {
+  "id": "moon-zebra",
+  "name": "Moon Zebra",
+  "emoji": "🦓",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Moon Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Lunar Robin",
+   "3": "Cinder Pigeon"
+  }
+ },
+ {
+  "id": "ash-fox",
+  "name": "Ash Fox",
+  "emoji": "🦊",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Ash Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Thistle Crab",
+   "3": "Indigo Panther"
+  }
+ },
+ {
+  "id": "wren-tiger",
+  "name": "Wren Tiger",
+  "emoji": "🐯",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Wren Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Zircon Piglet",
+   "3": "Pearl Llama"
+  }
+ },
+ {
+  "id": "wisp-rhino",
+  "name": "Wisp Rhino",
+  "emoji": "🦏",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Wisp Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Gloam Boar",
+   "3": "Moon Colt"
+  }
+ },
+ {
+  "id": "ivory-hamster",
+  "name": "Ivory Hamster",
+  "emoji": "🐹",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Ivory Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Glimmer Pigeon",
+   "3": "Lotus Fish"
+  }
+ },
+ {
+  "id": "spruce-goat",
+  "name": "Spruce Goat",
+  "emoji": "🐐",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Spruce Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Hollow Lobster",
+   "3": "Zephyr Cheetah"
+  }
+ },
+ {
+  "id": "sun-hedgehog",
+  "name": "Sun Hedgehog",
+  "emoji": "🦔",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Sun Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Crystal Corgi",
+   "3": "Nectar Marten"
+  }
+ },
+ {
+  "id": "glacier-meerkat",
+  "name": "Glacier Meerkat",
+  "emoji": "🦫",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Glacier Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Pearl Moose",
+   "3": "Gale Bear"
+  }
+ },
+ {
+  "id": "zircon-goat",
+  "name": "Zircon Goat",
+  "emoji": "🐐",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Zircon Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Spectral Colt",
+   "3": "Rust Mole"
+  }
+ },
+ {
+  "id": "rose-sheep",
+  "name": "Rose Sheep",
+  "emoji": "🐑",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Rose Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Wisp Meerkat",
+   "3": "Sable Shrimp"
+  }
+ },
+ {
+  "id": "thistle-cheetah",
+  "name": "Thistle Cheetah",
+  "emoji": "🐆",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Thistle Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Wisp Possum",
+   "3": "Violet Leopard"
+  }
+ },
+ {
+  "id": "amber-crab",
+  "name": "Amber Crab",
+  "emoji": "🦀",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Amber Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Garnet Heron",
+   "3": "Shade Penguin"
+  }
+ },
+ {
+  "id": "titan-stag",
+  "name": "Titan Stag",
+  "emoji": "🦌",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Titan Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Quartz Mole",
+   "3": "Thorn Koala"
+  }
+ },
+ {
+  "id": "opal-eagle",
+  "name": "Opal Eagle",
+  "emoji": "🦅",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Opal Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Fern Sloth",
+   "3": "Spruce Toucan"
+  }
+ },
+ {
+  "id": "saffron-bison",
+  "name": "Saffron Bison",
+  "emoji": "🦬",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Saffron Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Mist Leopard",
+   "3": "Jade Whale"
+  }
+ },
+ {
+  "id": "garnet-seal",
+  "name": "Garnet Seal",
+  "emoji": "🦭",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Garnet Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Zircon Penguin",
+   "3": "Citrine Turtle"
+  }
+ },
+ {
+  "id": "umber-ram",
+  "name": "Umber Ram",
+  "emoji": "🐏",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Umber Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Wren Bunny",
+   "3": "Beryl Zebra"
+  }
+ },
+ {
+  "id": "solar-rhino",
+  "name": "Solar Rhino",
+  "emoji": "🦏",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Solar Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Nectar Ferret",
+   "3": "Rust Newt"
+  }
+ },
+ {
+  "id": "ash-fish",
+  "name": "Ash Fish",
+  "emoji": "🐠",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Ash Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Glimmer Ram",
+   "3": "Mist Lamb"
+  }
+ },
+ {
+  "id": "zenith-robin",
+  "name": "Zenith Robin",
+  "emoji": "🐦",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Zenith Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Prism Platypus",
+   "3": "Aurora Zebra"
+  }
+ },
+ {
+  "id": "crest-moose",
+  "name": "Crest Moose",
+  "emoji": "🫎",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Crest Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Crystal Boar",
+   "3": "Aurora Crab"
+  }
+ },
+ {
+  "id": "shade-rhino",
+  "name": "Shade Rhino",
+  "emoji": "🦏",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Shade Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Cloud Panda",
+   "3": "Nimbus Tapir"
+  }
+ },
+ {
+  "id": "zenith-zebra",
+  "name": "Zenith Zebra",
+  "emoji": "🦓",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Zenith Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Mire Turtle",
+   "3": "Saffron Marten"
+  }
+ },
+ {
+  "id": "pyre-octopus",
+  "name": "Pyre Octopus",
+  "emoji": "🐙",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Pyre Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Bloom Panther",
+   "3": "Rust Meerkat"
+  }
+ },
+ {
+  "id": "bramble-lamb",
+  "name": "Bramble Lamb",
+  "emoji": "🐑",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Bramble Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Coral Tiger",
+   "3": "Opal Squid"
+  }
+ },
+ {
+  "id": "sun-possum",
+  "name": "Sun Possum",
+  "emoji": "🐁",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Sun Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Violet Squirrel",
+   "3": "Verdant Marmot"
+  }
+ },
+ {
+  "id": "ochre-hippo",
+  "name": "Ochre Hippo",
+  "emoji": "🦛",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Ochre Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Blaze Camel",
+   "3": "Glimmer Wren"
+  }
+ },
+ {
+  "id": "wisp-zebra",
+  "name": "Wisp Zebra",
+  "emoji": "🦓",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Wisp Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Ember Colt",
+   "3": "Aurel Panther"
+  }
+ },
+ {
+  "id": "kelpie-walrus",
+  "name": "Kelpie Walrus",
+  "emoji": "🦭",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Kelpie Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Spectral Pony",
+   "3": "Twilight Squirrel"
+  }
+ },
+ {
+  "id": "umber-walrus",
+  "name": "Umber Walrus",
+  "emoji": "🦭",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Umber Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Crest Goat",
+   "3": "Cinder Corgi"
+  }
+ },
+ {
+  "id": "petal-calf",
+  "name": "Petal Calf",
+  "emoji": "🐄",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Petal Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Twilight Giraffe",
+   "3": "Spruce Llama"
+  }
+ },
+ {
+  "id": "aurora-platypus",
+  "name": "Aurora Platypus",
+  "emoji": "🦆",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Aurora Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Crystal Seal",
+   "3": "Beryl Rhino"
+  }
+ },
+ {
+  "id": "spectral-heron",
+  "name": "Spectral Heron",
+  "emoji": "🦩",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Spectral Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Scarlet Boar",
+   "3": "Crest Puppy"
+  }
+ },
+ {
+  "id": "ivory-corgi",
+  "name": "Ivory Corgi",
+  "emoji": "🐕",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Ivory Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Mire Falcon",
+   "3": "Cinder Lynx"
+  }
+ },
+ {
+  "id": "haze-bear",
+  "name": "Haze Bear",
+  "emoji": "🐻",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Haze Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Prism Llama",
+   "3": "Mist Wren"
+  }
+ },
+ {
+  "id": "dusk-panther",
+  "name": "Dusk Panther",
+  "emoji": "🐈‍⬛",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Dusk Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Fern Puppy",
+   "3": "Saffron Eagle"
+  }
+ },
+ {
+  "id": "tide-gecko",
+  "name": "Tide Gecko",
+  "emoji": "🦎",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Tide Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Pyre Panther",
+   "3": "Pearl Dolphin"
+  }
+ },
+ {
+  "id": "radiant-fox",
+  "name": "Radiant Fox",
+  "emoji": "🦊",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Radiant Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Petal Mule",
+   "3": "Glimmer Lynx"
+  }
+ },
+ {
+  "id": "obsidian-sheep",
+  "name": "Obsidian Sheep",
+  "emoji": "🐑",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Obsidian Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Drift Firefly",
+   "3": "Rose Leopard"
+  }
+ },
+ {
+  "id": "kelpie-joey",
+  "name": "Kelpie Joey",
+  "emoji": "🦘",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Kelpie Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Ochre Pigeon",
+   "3": "Wild Ferret"
+  }
+ },
+ {
+  "id": "thorn-toucan",
+  "name": "Thorn Toucan",
+  "emoji": "🦜",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Thorn Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Crest Foal",
+   "3": "Polar Hen"
+  }
+ },
+ {
+  "id": "indigo-ferret",
+  "name": "Indigo Ferret",
+  "emoji": "🦦",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Indigo Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Moss Lion",
+   "3": "Moon Lion"
+  }
+ },
+ {
+  "id": "velvet-mule",
+  "name": "Velvet Mule",
+  "emoji": "🫏",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Velvet Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Ash Ram",
+   "3": "Crest Giraffe"
+  }
+ },
+ {
+  "id": "polar-seal",
+  "name": "Polar Seal",
+  "emoji": "🦭",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Polar Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Vesper Toucan",
+   "3": "Dawn Stoat"
+  }
+ },
+ {
+  "id": "nimbus-llama",
+  "name": "Nimbus Llama",
+  "emoji": "🦙",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Nimbus Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Pearl Squirrel",
+   "3": "Quartz Firefly"
+  }
+ },
+ {
+  "id": "rime-llama",
+  "name": "Rime Llama",
+  "emoji": "🦙",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Rime Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Sapphire Bat",
+   "3": "Spruce Octopus"
+  }
+ },
+ {
+  "id": "wild-jaguar",
+  "name": "Wild Jaguar",
+  "emoji": "🐆",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Wild Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Echo Meerkat",
+   "3": "Sage Seal"
+  }
+ },
+ {
+  "id": "beryl-cheetah",
+  "name": "Beryl Cheetah",
+  "emoji": "🐆",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Beryl Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Ochre Shark",
+   "3": "Glimmer Colt"
+  }
+ },
+ {
+  "id": "tide-badger",
+  "name": "Tide Badger",
+  "emoji": "🦡",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Tide Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Coral Colt",
+   "3": "Hollow Vole"
+  }
+ },
+ {
+  "id": "glacier-eagle",
+  "name": "Glacier Eagle",
+  "emoji": "🦅",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Glacier Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Sage Colt",
+   "3": "Drift Penguin"
+  }
+ },
+ {
+  "id": "crystal-stag",
+  "name": "Crystal Stag",
+  "emoji": "🦌",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Crystal Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Twilight Koala",
+   "3": "Amber Pigeon"
+  }
+ },
+ {
+  "id": "gale-joey",
+  "name": "Gale Joey",
+  "emoji": "🦘",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 23,
+  "ability": {
+   "name": "Gale Gust",
+   "type": "heal",
+   "value": 3,
+   "text": "Heal 3 HP."
+  },
+  "evolved": {
+   "2": "Wisp Robin",
+   "3": "Lotus Camel"
+  }
+ },
+ {
+  "id": "prism-panda",
+  "name": "Prism Panda",
+  "emoji": "🐼",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 24,
+  "ability": {
+   "name": "Prism Dazzle",
+   "type": "boost",
+   "value": 3,
+   "text": "Next attack deals +3 damage."
+  },
+  "evolved": {
+   "2": "Polar Meerkat",
+   "3": "Soothe Leopard"
+  }
+ },
+ {
+  "id": "jasper-snail",
+  "name": "Jasper Snail",
+  "emoji": "🐌",
+  "rarity": "rare",
+  "attack": 8,
+  "health": 25,
+  "ability": {
+   "name": "Jasper Flash",
+   "type": "shield",
+   "value": 3,
+   "text": "Gain 3 shield."
+  },
+  "evolved": {
+   "2": "Blaze Toucan",
+   "3": "Ash Llama"
+  }
+ },
+ {
+  "id": "noble-toucan",
+  "name": "Noble Toucan",
+  "emoji": "🦜",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 23,
+  "ability": {
+   "name": "Noble Bind",
+   "type": "stun",
+   "value": 0,
+   "text": "The enemy skips their next turn."
+  },
+  "evolved": {
+   "2": "Twilight Frog",
+   "3": "Scarlet Joey"
+  }
+ },
+ {
+  "id": "glimmer-marten",
+  "name": "Glimmer Marten",
+  "emoji": "🦡",
+  "rarity": "rare",
+  "attack": 9,
+  "health": 24,
+  "ability": {
+   "name": "Glimmer Spell",
+   "type": "drain",
+   "value": 2,
+   "text": "Deal 2 damage and heal 2 HP."
+  },
+  "evolved": {
+   "2": "Crystal Ferret",
+   "3": "Elder Vole"
+  }
+ }
+]

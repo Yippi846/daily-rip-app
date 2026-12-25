@@ -72,8 +72,8 @@ test('four new tiers sit above Legendary in order with clear flat colours', () =
 });
 
 test('80 new normal cards: 20 per new tier, own art and valid IDs', () => {
-  assert.equal(NORMAL_CARDS.length, 580);
-  assert.equal(CARDS.length, 586);
+  assert.equal(NORMAL_CARDS.length, 1080);
+  assert.equal(CARDS.length, 1086);
   const ids = new Set();
   for (const tier of NEW_TIERS) {
     const list = NORMAL_CARDS.filter((card) => card.rarity === tier);
@@ -88,8 +88,8 @@ test('80 new normal cards: 20 per new tier, own art and valid IDs', () => {
     }
   }
   assert.equal(ids.size, 80);
-  assert.equal(BINDER_TOTAL, 580);
-  assert.equal(TOTAL_CARDS, 580);
+  assert.equal(BINDER_TOTAL, 1080);
+  assert.equal(TOTAL_CARDS, 1080);
 });
 
 test('new tiers have capped stat jumps, high power and no one-hit battles', () => {
@@ -251,17 +251,17 @@ test('new tiers follow normal trade and gift rules; only Sushi and the Queen car
   assert.ok(server.includes('card_not_tradable') && server.includes('card_not_giftable'), 'special card trade/gift errors stay');
 });
 
-test('binder shows x of 580 owned and filters each new rarity', () => {
+test('binder shows x of 1080 owned and filters each new rarity', () => {
   const sample = Object.fromEntries(NEW_TIERS.map((tier) => [NORMAL_CARDS.find((c) => c.rarity === tier).id, 1]));
   const profile = { ...defaultProfile(), collection: sample };
   const all = binderSummary(profile);
-  assert.equal(all.total, 580);
+  assert.equal(all.total, 1080);
   assert.equal(all.ownedCount, 4);
-  assert.equal(all.shown, 580);
-  assert.equal(binderNumber(NORMAL_CARDS[579]), '#580');
+  assert.equal(all.shown, 1080);
+  assert.equal(binderNumber(NORMAL_CARDS[1079]), '#1080');
   for (const tier of NEW_TIERS) {
     const rows = binderSummary(profile, { rarity: tier });
-    assert.equal(rows.total, 580, 'total stays 580 when filtered');
+    assert.equal(rows.total, 1080, 'total stays 1080 when filtered');
     assert.equal(rows.rows.length, 20, `${tier} filter shows 20 cards`);
     assert.ok(rows.rows.every((row) => row.card.rarity === tier));
     assert.equal(rows.rows.filter((row) => row.owned).length, 1);
@@ -269,7 +269,7 @@ test('binder shows x of 580 owned and filters each new rarity', () => {
   }
 });
 
-test('achievements include new tier pull badges and the 580 binder target', () => {
+test('achievements include new tier pull badges and the 1080 binder target', () => {
   assert.equal(ACHIEVEMENTS.length, 26);
   for (const id of ['mythic-pull', 'celestial-pull', 'divine-pull']) {
     const badge = ACHIEVEMENTS.find((a) => a.id === id);
@@ -277,8 +277,8 @@ test('achievements include new tier pull badges and the 580 binder target', () =
     assert.equal(badge.target, 1);
   }
   const allBinder = ACHIEVEMENTS.find((a) => a.id === 'cards-500');
-  assert.equal(allBinder.target, 580);
-  assert.match(allBinder.description, /580/);
+  assert.equal(allBinder.target, 1080);
+  assert.match(allBinder.description, /1080/);
   const sample = Object.fromEntries(NEW_TIERS.map((tier) => [NORMAL_CARDS.find((c) => c.rarity === tier).id, 1]));
   const values = achievementValues({ ...defaultProfile(), collection: sample });
   assert.equal(values.mythic, 1);
