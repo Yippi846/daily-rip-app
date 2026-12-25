@@ -1,0 +1,46 @@
+name: Trade test cleanup
+
+on: workflow_dispatch
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Point wrangler at the live D1 database
+        run: node scripts/cf-create-db.mjs
+      - name: Delete the four throwaway accounts and all their data
+        run: |
+          KEYS="'trdagzrgdq','trdbgzrgdq','trdahsi49s','trdbhsi49s'"
+          SQL="DELETE FROM trade_offers WHERE from_key IN ($KEYS) OR to_key IN ($KEYS);
+          DELETE FROM friends WHERE name_key IN ($KEYS) OR friend_key IN ($KEYS);
+          DELETE FROM invites WHERE to_key IN ($KEYS);
+          DELETE FROM presence WHERE name_key IN ($KEYS);
+          DELETE FROM sessions WHERE name_key IN ($KEYS);
+          DELETE FROM progress WHERE name_key IN ($KEYS);
+          DELETE FROM credentials WHERE name_key IN ($KEYS);
+          DELETE FROM usernames WHERE name_key IN ($KEYS);"
+          npx --yes wrangler@4 d1 execute daily-rip-online --remote --command "$SQL" --yes
+      - name: Check that no rows remain for those accounts
+        run: |
+          KEYS="'trdagzrgdq','trdbgzrgdq','trdahsi49s','trdbhsi49s'"
+          SQL="SELECT
+            (SELECT COUNT(*) FROM usernames WHERE name_key IN ($KEYS)) AS usernames,
+            (SELECT COUNT(*) FROM credentials WHERE name_key IN ($KEYS)) AS credentials,
+            (SELECT COUNT(*) FROM sessions WHERE name_key IN ($KEYS)) AS sessions,
+            (SELECT COUNT(*) FROM progress WHERE name_key IN ($KEYS)) AS progress,
+            (SELECT COUNT(*) FROM presence WHERE name_key IN ($KEYS)) AS presence,
+            (SELECT COUNT(*) FROM friends WHERE name_key IN ($KEYS) OR friend_key IN ($KEYS)) AS friends,
+            (SELECT COUNT(*) FROM invites WHERE to_key IN ($KEYS)) AS invites,
+            (SELECT COUNT(*) FROM trade_offers WHERE from_key IN ($KEYS) OR to_key IN ($KEYS)) AS trade_offers"
+          OUT=$(npx --yes wrangler@4 d1 execute daily-rip-online --remote --json --command "$SQL" --yes)
+          echo "$OUT"
+          echo "$OUT" > /tmp/cleanup-check.json
+          node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync('/tmp/cleanup-check.json','utf8'));const r=(Array.isArray(j)?j[0]:j).results[0];const bad=Object.entries(r).filter(([k,v])=>Number(v)!==0);if(bad.length){console.error('Rows remain:',bad);process.exit(1);}console.log('All counts are zero:',r);"
