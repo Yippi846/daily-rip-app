@@ -1,0 +1,135 @@
+group1 usernames/credentials/sessions/progress/friends:
+[
+  {
+    "results": [
+      {
+        "t": "usernames",
+        "n": 0
+      },
+      {
+        "t": "credentials",
+        "n": 0
+      },
+      {
+        "t": "sessions",
+        "n": 0
+      },
+      {
+        "t": "progress",
+        "n": 0
+      },
+      {
+        "t": "friends",
+        "n": 0
+      }
+    ],
+    "success": true,
+    "meta": {
+      "served_by": "v3-prod",
+      "served_by_region": "WNAM",
+      "served_by_colo": "SJC",
+      "served_by_primary": true,
+      "timings": {
+        "sql_duration_ms": 0.2175
+      },
+      "duration": 0.2175,
+      "changes": 0,
+      "last_row_id": 0,
+      "changed_db": false,
+      "size_after": 176128,
+      "rows_read": 5,
+      "rows_written": 0,
+      "total_attempts": 1
+    }
+  }
+]
+group2 presence/invites/signin_attempts/trade_offers/daily_quests:
+[
+  {
+    "results": [
+      {
+        "t": "presence",
+        "n": 0
+      },
+      {
+        "t": "invites",
+        "n": 0
+      },
+      {
+        "t": "signin_attempts",
+        "n": 0
+      },
+      {
+        "t": "trade_offers",
+        "n": 0
+      },
+      {
+        "t": "daily_quests",
+        "n": 0
+      }
+    ],
+    "success": true,
+    "meta": {
+      "served_by": "v3-prod",
+      "served_by_region": "WNAM",
+      "served_by_colo": "SJC",
+      "served_by_primary": true,
+      "timings": {
+        "sql_duration_ms": 0.1947
+      },
+      "duration": 0.1947,
+      "changes": 0,
+      "last_row_id": 0,
+      "changed_db": false,
+      "size_after": 176128,
+      "rows_read": 5,
+      "rows_written": 0,
+      "total_attempts": 1
+    }
+  }
+]
+group3 login_streaks/shop_purchases/achievements/gifts/rooms:
+[
+  {
+    "results": [
+      {
+        "t": "login_streaks",
+        "n": 0
+      },
+      {
+        "t": "shop_purchases",
+        "n": 0
+      },
+      {
+        "t": "achievements",
+        "n": 0
+      },
+      {
+        "t": "gifts",
+        "n": 0
+      },
+      {
+        "t": "rooms",
+        "n": 0
+      }
+    ],
+    "success": true,
+    "meta": {
+      "served_by": "v3-prod",
+      "served_by_region": "WNAM",
+      "served_by_colo": "SJC",
+      "served_by_primary": true,
+      "timings": {
+        "sql_duration_ms": 0.2081
+      },
+      "duration": 0.2081,
+      "changes": 0,
+      "last_row_id": 0,
+      "changed_db": false,
+      "size_after": 176128,
+      "rows_read": 5,
+      "rows_written": 0,
+      "total_attempts": 1
+    }
+  }
+]
