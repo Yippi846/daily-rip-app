@@ -1,0 +1,25 @@
+release	Publish the GitHub Release	﻿2026-12-25T09:04:07.9294897Z ##[group]Run VERSION=$(node -p "require('./app/version.json').version")
+release	Publish the GitHub Release	2026-12-25T09:04:07.9295618Z ^[[36;1mVERSION=$(node -p "require('./app/version.json').version")^[[0m
+release	Publish the GitHub Release	2026-12-25T09:04:07.9295949Z ^[[36;1mTAG="v$VERSION"^[[0m
+release	Publish the GitHub Release	2026-12-25T09:04:07.9296244Z ^[[36;1mif gh release view "$TAG" >/dev/null 2>&1; then^[[0m
+release	Publish the GitHub Release	2026-12-25T09:04:07.9296730Z ^[[36;1m  gh release upload "$TAG" dist/DailyRip-Windows-x64.zip dist/DailyRip-Android.apk dist/version.json --clobber^[[0m
+release	Publish the GitHub Release	2026-12-25T09:04:07.9297208Z ^[[36;1m  gh release edit "$TAG" --latest^[[0m
+release	Publish the GitHub Release	2026-12-25T09:04:07.9297470Z ^[[36;1melse^[[0m
+release	Publish the GitHub Release	2026-12-25T09:04:07.9297695Z ^[[36;1m  gh release create "$TAG" \^[[0m
+release	Publish the GitHub Release	2026-12-25T09:04:07.9297994Z ^[[36;1m    dist/DailyRip-Windows-x64.zip \^[[0m
+release	Publish the GitHub Release	2026-12-25T09:04:07.9298275Z ^[[36;1m    dist/DailyRip-Android.apk \^[[0m
+release	Publish the GitHub Release	2026-12-25T09:04:07.9298552Z ^[[36;1m    dist/version.json \^[[0m
+release	Publish the GitHub Release	2026-12-25T09:04:07.9298806Z ^[[36;1m    --title "Daily Rip $TAG" \^[[0m
+release	Publish the GitHub Release	2026-12-25T09:04:07.9299072Z ^[[36;1m    --notes-file dist/release-notes.md \^[[0m
+release	Publish the GitHub Release	2026-12-25T09:04:07.9299485Z ^[[36;1m    --target "$GITHUB_SHA" \^[[0m
+release	Publish the GitHub Release	2026-12-25T09:04:07.9299702Z ^[[36;1m    --latest^[[0m
+release	Publish the GitHub Release	2026-12-25T09:04:07.9299975Z ^[[36;1mfi^[[0m
+release	Publish the GitHub Release	2026-12-25T09:04:07.9320559Z shell: /usr/bin/bash -e {0}
+release	Publish the GitHub Release	2026-12-25T09:04:07.9320844Z env:
+release	Publish the GitHub Release	2026-12-25T09:04:07.9321148Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+release	Publish the GitHub Release	2026-12-25T09:04:07.9321585Z   JAVA_HOME_21_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64
+release	Publish the GitHub Release	2026-12-25T09:04:07.9321940Z   ANDROID_HOME: /usr/local/lib/android/sdk
+release	Publish the GitHub Release	2026-12-25T09:04:07.9323995Z   GH_TOKEN: ***
+release	Publish the GitHub Release	2026-12-25T09:04:07.9324220Z ##[endgroup]
+release	Publish the GitHub Release	2026-12-25T09:04:08.9413950Z HTTP 403: Resource not accessible by integration (https://api.github.com/repos/Yippi846/daily-rip-app/releases)
+release	Publish the GitHub Release	2026-12-25T09:04:08.9443146Z ##[error]Process completed with exit code 1.
