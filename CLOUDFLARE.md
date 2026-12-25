@@ -25,6 +25,10 @@ credit card and no R2 file storage are needed.
   sign out, export, and the SQL import.
 - The Freebuff Sites production deploy stays as a backup. It will be retried after
   the daily limit resets (about 11:00 Melbourne time on 25 December).
+- The old QA and test accounts (`QA1131a`, `QA1131b`, `QA1132`, `QA1133`, `qa_150_check`,
+  and other `qa_*` or `test_*` names) were removed from the Cloudflare database, the
+  Freebuff backup database and the backup preview database. Do not reuse QA or test
+  names for real accounts.
 
 ## What Ani must do (phone, with GitHub)
 
