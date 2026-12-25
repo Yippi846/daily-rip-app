@@ -1,0 +1,60 @@
+name: Cleanup 123b
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Inspect leftover achievements
+        run: |
+          npx --yes wrangler@4 d1 execute daily-rip-online --remote --yes --json --command "SELECT name_key, achievement_id FROM achievements WHERE lower(name_key) LIKE '%ascend%'"
+      - name: Delete all throwaway rows (case-insensitive)
+        run: |
+          cat > /tmp/clean.sql <<'SQL'
+          DELETE FROM usernames WHERE lower(name_key) LIKE '%ascendtest_1230%';
+          DELETE FROM credentials WHERE lower(name_key) LIKE '%ascendtest_1230%';
+          DELETE FROM sessions WHERE lower(name_key) LIKE '%ascendtest_1230%';
+          DELETE FROM progress WHERE lower(name_key) LIKE '%ascendtest_1230%';
+          DELETE FROM friends WHERE lower(name_key) LIKE '%ascendtest_1230%' OR lower(friend_key) LIKE '%ascendtest_1230%';
+          DELETE FROM presence WHERE lower(name_key) LIKE '%ascendtest_1230%';
+          DELETE FROM invites WHERE lower(to_key) LIKE '%ascendtest_1230%';
+          DELETE FROM signin_attempts WHERE lower(limit_key) LIKE '%ascendtest_1230%';
+          DELETE FROM trade_offers WHERE lower(from_key) LIKE '%ascendtest_1230%' OR lower(to_key) LIKE '%ascendtest_1230%';
+          DELETE FROM daily_quests WHERE lower(name_key) LIKE '%ascendtest_1230%';
+          DELETE FROM login_streaks WHERE lower(name_key) LIKE '%ascendtest_1230%';
+          DELETE FROM shop_purchases WHERE lower(name_key) LIKE '%ascendtest_1230%';
+          DELETE FROM achievements WHERE lower(name_key) LIKE '%ascendtest_1230%';
+          DELETE FROM gifts WHERE lower(sender_key) LIKE '%ascendtest_1230%' OR lower(receiver_key) LIKE '%ascendtest_1230%';
+          DELETE FROM rooms WHERE lower(data) LIKE '%ascendtest_1230%';
+          SQL
+          npx --yes wrangler@4 d1 execute daily-rip-online --remote --file=/tmp/clean.sql --yes
+      - name: Count remaining rows (case-insensitive)
+        run: |
+          : > counts2.txt
+          echo 'group1 usernames/credentials/sessions/progress/friends:' >> counts2.txt
+          npx --yes wrangler@4 d1 execute daily-rip-online --remote --yes --json --command "SELECT 'usernames' AS t, count(*) AS n FROM usernames WHERE lower(name_key) LIKE '%ascendtest_1230%' UNION ALL SELECT 'credentials', count(*) FROM credentials WHERE lower(name_key) LIKE '%ascendtest_1230%' UNION ALL SELECT 'sessions', count(*) FROM sessions WHERE lower(name_key) LIKE '%ascendtest_1230%' UNION ALL SELECT 'progress', count(*) FROM progress WHERE lower(name_key) LIKE '%ascendtest_1230%' UNION ALL SELECT 'friends', count(*) FROM friends WHERE lower(name_key) LIKE '%ascendtest_1230%' OR lower(friend_key) LIKE '%ascendtest_1230%'" >> counts2.txt
+          echo 'group2 presence/invites/signin_attempts/trade_offers/daily_quests:' >> counts2.txt
+          npx --yes wrangler@4 d1 execute daily-rip-online --remote --yes --json --command "SELECT 'presence' AS t, count(*) AS n FROM presence WHERE lower(name_key) LIKE '%ascendtest_1230%' UNION ALL SELECT 'invites', count(*) FROM invites WHERE lower(to_key) LIKE '%ascendtest_1230%' UNION ALL SELECT 'signin_attempts', count(*) FROM signin_attempts WHERE lower(limit_key) LIKE '%ascendtest_1230%' UNION ALL SELECT 'trade_offers', count(*) FROM trade_offers WHERE lower(from_key) LIKE '%ascendtest_1230%' OR lower(to_key) LIKE '%ascendtest_1230%' UNION ALL SELECT 'daily_quests', count(*) FROM daily_quests WHERE lower(name_key) LIKE '%ascendtest_1230%'" >> counts2.txt
+          echo 'group3 login_streaks/shop_purchases/achievements/gifts/rooms:' >> counts2.txt
+          npx --yes wrangler@4 d1 execute daily-rip-online --remote --yes --json --command "SELECT 'login_streaks' AS t, count(*) AS n FROM login_streaks WHERE lower(name_key) LIKE '%ascendtest_1230%' UNION ALL SELECT 'shop_purchases', count(*) FROM shop_purchases WHERE lower(name_key) LIKE '%ascendtest_1230%' UNION ALL SELECT 'achievements', count(*) FROM achievements WHERE lower(name_key) LIKE '%ascendtest_1230%' UNION ALL SELECT 'gifts', count(*) FROM gifts WHERE lower(sender_key) LIKE '%ascendtest_1230%' OR lower(receiver_key) LIKE '%ascendtest_1230%' UNION ALL SELECT 'rooms', count(*) FROM rooms WHERE lower(data) LIKE '%ascendtest_1230%'" >> counts2.txt
+          cat counts2.txt
+      - name: Commit counts
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add counts2.txt
+          git commit -m "Add cleanup pass 2 counts [skip ci]"
+          git push origin HEAD:main
