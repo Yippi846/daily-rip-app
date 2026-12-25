@@ -71,8 +71,10 @@ test('giftCard moves one copy and carries level and evolved stage to a new owner
   assert.equal(first.receiver.evolved[GIVE], 3, 'the stage moves with the card');
   assert.equal(first.receiver.levels[GIVE], 4, 'the level moves with the card');
   assert.equal(first.receiver.collection[WANT], 1, 'the receiver keeps their own cards');
-  assert.equal(first.sender.traded[GIVE], first.receiver.traded[GIVE], 'both accounts share one gift stamp');
-  assert.ok(first.sender.traded[GIVE] >= T0 + 10 && first.receiver.traded[GIVE] >= T0 + 10);
+  assert.equal(first.sender.gifted[GIVE], first.receiver.gifted[GIVE], 'both accounts share one gift stamp');
+  assert.ok(first.sender.gifted[GIVE] >= T0 + 10 && first.receiver.gifted[GIVE] >= T0 + 10);
+  assert.equal(first.sender.traded[GIVE], undefined, 'a gift is not a trade');
+  assert.equal(first.receiver.traded[GIVE], undefined, 'a gift is not a trade');
   assert.equal(first.sender.coins, sender.coins);
   assert.equal(first.receiver.coins, receiver.coins);
 
@@ -235,7 +237,13 @@ test('a gift arrives at once and both players see it in gift history', async () 
   assert.equal(bobAfter.collection[GIVE], 1);
   assert.equal(bobAfter.collection[WANT], 2);
   assert.equal(bobAfter.collection[OTHER], 1);
-  assert.equal(bobAfter.traded[GIVE], sent.progress.traded[GIVE]);
+  assert.equal(bobAfter.gifted[GIVE], sent.progress.gifted[GIVE]);
+  assert.equal(bobAfter.traded[GIVE], undefined, 'a gift is not a trade');
+  // A gift does not earn the First Trade badge.
+  const saved = await saveAccountProgress(store, { token: ani.token, progress: sent.progress, now: T0 + 13 });
+  assert.equal(saved.ok, true);
+  assert.ok(!(saved.newAchievements || []).includes('first-trade'), 'gifting does not grant First Trade');
+  assert.ok(!(saved.achievements || []).some((item) => item.id === 'first-trade'));
 
   const bobGifts = await getGifts(store, { token: bob.token, now: T0 + 12 });
   assert.equal(bobGifts.ok, true);
@@ -385,12 +393,12 @@ test('a stale save from another device cannot undo a gift', async () => {
   const aniSaved = await saveAccountProgress(store, { token: ani.token, progress: aniStale, now: T0 + 30 });
   assert.equal(aniSaved.ok, true);
   assert.equal(aniSaved.progress.collection[GIVE], 2, 'the stale sender save cannot restore the gift copy');
-  assert.equal(aniSaved.progress.traded[GIVE], aniServer.traded[GIVE]);
+  assert.equal(aniSaved.progress.gifted[GIVE], aniServer.gifted[GIVE]);
   // The old receiver save tries to remove the gift it never saw.
   const bobSaved = await saveAccountProgress(store, { token: bob.token, progress: bobStale, now: T0 + 31 });
   assert.equal(bobSaved.ok, true);
   assert.equal(bobSaved.progress.collection[GIVE], 1, 'the stale receiver save cannot remove the gift');
-  assert.equal(bobSaved.progress.traded[GIVE], bobServer.traded[GIVE]);
+  assert.equal(bobSaved.progress.gifted[GIVE], bobServer.gifted[GIVE]);
   // Both new saves still carry the gift on the server.
   assert.equal((await getAccountProgress(store, { token: ani.token, now: T0 + 32 })).progress.collection[GIVE], 2);
   assert.equal((await getAccountProgress(store, { token: bob.token, now: T0 + 32 })).progress.collection[GIVE], 1);

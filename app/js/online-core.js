@@ -2043,7 +2043,13 @@ export function swapTradeCards(giverRaw, receiverRaw, giveCardId, wantCardId, no
   const giverTraded = { ...giver.traded };
   const receiverTraded = { ...receiver.traded };
   for (const cardId of new Set([giveCardId, wantCardId])) {
-    const stamp = Math.max(now, (giverTraded[cardId] ?? 0) + 1, (receiverTraded[cardId] ?? 0) + 1);
+    const stamp = Math.max(
+      now,
+      (giverTraded[cardId] ?? 0) + 1,
+      (receiverTraded[cardId] ?? 0) + 1,
+      (giver.gifted[cardId] ?? 0) + 1,
+      (receiver.gifted[cardId] ?? 0) + 1,
+    );
     giverTraded[cardId] = stamp;
     receiverTraded[cardId] = stamp;
   }
@@ -2096,11 +2102,17 @@ export function giftCard(senderRaw, receiverRaw, cardId, now = Date.now()) {
   }
   moveUpgrade(receiverLevels, receiverEvolved, cardId, sentLevel, sentStage);
 
-  const senderTraded = { ...sender.traded };
-  const receiverTraded = { ...receiver.traded };
-  const stamp = Math.max(now, (senderTraded[cardId] ?? 0) + 1, (receiverTraded[cardId] ?? 0) + 1);
-  senderTraded[cardId] = stamp;
-  receiverTraded[cardId] = stamp;
+  const senderGifted = { ...sender.gifted };
+  const receiverGifted = { ...receiver.gifted };
+  const stamp = Math.max(
+    now,
+    (senderGifted[cardId] ?? 0) + 1,
+    (receiverGifted[cardId] ?? 0) + 1,
+    (sender.traded[cardId] ?? 0) + 1,
+    (receiver.traded[cardId] ?? 0) + 1,
+  );
+  senderGifted[cardId] = stamp;
+  receiverGifted[cardId] = stamp;
 
   return {
     sender: normalizeProfile({
@@ -2108,14 +2120,14 @@ export function giftCard(senderRaw, receiverRaw, cardId, now = Date.now()) {
       collection: senderCollection,
       levels: senderLevels,
       evolved: senderEvolved,
-      traded: senderTraded,
+      gifted: senderGifted,
     }),
     receiver: normalizeProfile({
       ...receiver,
       collection: receiverCollection,
       levels: receiverLevels,
       evolved: receiverEvolved,
-      traded: receiverTraded,
+      gifted: receiverGifted,
     }),
   };
 }
