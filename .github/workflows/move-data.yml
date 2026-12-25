@@ -46,23 +46,21 @@ jobs:
           import { readFileSync } from 'node:fs';
           import { execFileSync } from 'node:child_process';
           const data = JSON.parse(readFileSync(`${process.env.RUNNER_TEMP}/d1-export.json`, 'utf8'));
-          const oldCounts = Object.fromEntries(data.tables.map((t) => [t.name, t.rows.length]));
-          const union = data.tables
-            .map((t) => `SELECT '${t.name.replace(/'/g, "''")}' AS name, COUNT(*) AS count FROM "${t.name.replace(/"/g, '""')}"`)
-            .join(' UNION ALL ');
-          const raw = execFileSync(
-            'npx',
-            ['--yes', 'wrangler@4', 'd1', 'execute', 'daily-rip-online', '--remote', '--json', '--command', union],
-            { encoding: 'utf8', env: process.env, maxBuffer: 16 * 1024 * 1024 },
-          );
-          const parsed = JSON.parse(raw.slice(raw.indexOf('[')));
-          const rows = Array.isArray(parsed) ? parsed.flatMap((p) => p.results || []) : parsed.results || [];
-          const newCounts = Object.fromEntries(rows.map((r) => [r.name, r.count]));
           let ok = true;
-          for (const [name, count] of Object.entries(oldCounts)) {
-            const got = newCounts[name];
-            if (got !== count) ok = false;
-            console.log(`${got === count ? 'OK      ' : 'MISMATCH'} ${name}: old ${count}, new ${got}`);
+          for (const table of data.tables) {
+            const name = table.name;
+            const sql = `SELECT COUNT(*) AS count FROM "${name.replace(/"/g, '""')}"`;
+            const raw = execFileSync(
+              'npx',
+              ['--yes', 'wrangler@4', 'd1', 'execute', 'daily-rip-online', '--remote', '--json', '--command', sql],
+              { encoding: 'utf8', env: process.env, maxBuffer: 16 * 1024 * 1024 },
+            );
+            const parsed = JSON.parse(raw.slice(raw.indexOf('[')));
+            const rows = Array.isArray(parsed) ? parsed.flatMap((p) => p.results || []) : parsed.results || [];
+            const got = rows.length > 0 ? Number(rows[0].count) : NaN;
+            const want = table.rows.length;
+            if (got !== want) ok = false;
+            console.log(`${got === want ? 'OK      ' : 'MISMATCH'} ${name}: old ${want}, new ${got}`);
           }
           if (!ok) {
             console.error('Row counts do not match.');
