@@ -18,7 +18,7 @@ jobs:
       - name: Decode and apply the patch
         run: |
           set -euo pipefail
-          sed 's/^DATA://' .daily-patch/gift121c.00 | base64 -d | gunzip > /tmp/gift121c.patch
+          sed 's/^DATA://; s/==$//' .daily-patch/gift121c.00 | base64 -d | gunzip > /tmp/gift121c.patch
           patch -p1 --batch --forward < /tmp/gift121c.patch
           grep -q 'color: #4a5a66' app/styles.css
       - name: Install packages and run tests
