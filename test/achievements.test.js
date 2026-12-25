@@ -37,7 +37,7 @@ function profileWith(overrides = {}) {
 }
 
 test('achievements list has 25 badges with plain names, descriptions, icons and coverage', () => {
-  assert.ok(ACHIEVEMENTS.length >= 20 && ACHIEVEMENTS.length <= 25);
+  assert.ok(ACHIEVEMENTS.length >= 20 && ACHIEVEMENTS.length <= 26);
   const ids = ACHIEVEMENTS.map((item) => item.id);
   assert.equal(new Set(ids).size, ids.length, 'ids are unique');
   for (const item of ACHIEVEMENTS) {
@@ -275,7 +275,7 @@ test('schema, cache and profile UI hooks are present', () => {
   const server = readFileSync(path.join(root, 'app', 'js', 'online-core.js'), 'utf8');
   assert.ok(schema.includes('CREATE TABLE IF NOT EXISTS achievements'));
   assert.ok(sw.includes("'js/achievements.js'"));
-  assert.ok(sw.includes('daily-rip-web-v33'));
+  assert.ok(sw.includes('daily-rip-web-v34'));
   assert.ok(main.includes('achievementRows') && main.includes('ach-card'));
   assert.ok(css.includes('.ach-card') && css.includes('.ach-progress-text'));
   assert.ok(profileSrc.includes('ripAllUsed') && profileSrc.includes('onlineWins'));

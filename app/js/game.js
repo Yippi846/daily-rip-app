@@ -113,9 +113,21 @@ function opponentOf(battle, userId) {
   return battle.players[id];
 }
 
-/** Apply damage to a side. Shield soaks damage first and is used up. */
-function hit(target, rawDamage) {
-  const raw = Number.isFinite(rawDamage) ? Math.max(0, Math.floor(rawDamage)) : 0;
+/**
+ * Apply damage to a side. Shield soaks damage first and is used up.
+ * Ascended cards hit hard, but one hit must never end a battle from full
+ * health: when a hit would deal at least the target's full max HP to a
+ * full-health card, it leaves 1 HP instead. The next hit can finish it.
+ */
+function hit(target, rawDamage, attackerCard = null) {
+  let raw = Number.isFinite(rawDamage) ? Math.max(0, Math.floor(rawDamage)) : 0;
+  const maxHp = Number.isFinite(target.max_hp) ? target.max_hp : 0;
+  // The special Untouchable band cards keep their one-hit moves (3939 attack).
+  // Normal cards (including Ascended) cannot end a battle in one hit from full health.
+  const specialAttacker = Boolean(attackerCard && attackerCard.rarity === 'untouchable');
+  if (!specialAttacker && maxHp >= 2 && target.hp >= maxHp && raw >= maxHp) {
+    raw = Math.ceil(maxHp) - 1;
+  }
   const shielded = Number.isFinite(target.shield) ? Math.max(0, target.shield) : 0;
   const blocked = Math.min(shielded, raw);
   target.shield = shielded - blocked;
@@ -189,7 +201,7 @@ export function applyAction(battle, userId, action) {
         `${card.emoji} ${me.name} attacks with ${card.name} for ${raw} damage. ${foe.name} is Untouchable and takes no damage. ${foe.name} has ${foe.hp} HP left.`,
       );
     } else {
-      const { dealt, blocked } = hit(foe, raw);
+      const { dealt, blocked } = hit(foe, raw, card);
       let line = `${card.emoji} ${me.name} attacks with ${card.name} for ${dealt} damage`;
       if (hadBoost > 0) line += ` (includes +${hadBoost} boost)`;
       if (blocked > 0) line += ` (${blocked} blocked by shield)`;
@@ -257,7 +269,7 @@ export function applyAction(battle, userId, action) {
             `${card.emoji} ${me.name} uses ${ability.name}. ${foe.name} is Untouchable and takes no damage. ${me.name} heals ${me.hp - before} HP. ${foe.name} has ${foe.hp} HP left.`,
           );
         } else {
-          const { dealt, blocked } = hit(foe, ability.value);
+          const { dealt, blocked } = hit(foe, ability.value, card);
           let line = `${card.emoji} ${me.name} uses ${ability.name} for ${dealt} damage`;
           if (blocked > 0) line += ` (${blocked} blocked by shield)`;
           line += ` and heals ${me.hp - before} HP. ${foe.name} has ${foe.hp} HP left.`;
@@ -298,7 +310,7 @@ export function applyAction(battle, userId, action) {
           `${card.emoji} ${me.name} uses ${move.name} for ${raw} damage. ${foe.name} is Untouchable and takes no damage. ${foe.name} has ${foe.hp} HP left.`,
         );
       } else {
-        const { dealt, blocked } = hit(foe, raw);
+        const { dealt, blocked } = hit(foe, raw, card);
         let line = `${card.emoji} ${me.name} uses ${move.name} with ${card.name} for ${dealt} damage`;
         if (hadBoost > 0) line += ` (includes +${hadBoost} boost)`;
         if (bonus > 0) line += ` (includes +${bonus} move bonus)`;

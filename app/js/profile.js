@@ -3,7 +3,7 @@
 
 import { CARDS, NORMAL_CARDS, RARITIES, SPECIAL_RARITY, getCard } from './cards.js';
 import { BATTLE_REWARD, DEFAULT_USER, openRip, ripStatus } from './game.js';
-import { mergeUpgrades, normalizeUpgrades, upgradeSpend } from './upgrade.js';
+import { mergeUpgrades, normalizeUpgrades, statsAt, upgradeSpend, upgradesFor } from './upgrade.js';
 import { normalizeVariantStyle, variantRank } from './shop.js';
 
 function normalizeVariants(raw) {
@@ -511,18 +511,24 @@ export function catalogRows(profile) {
   ).map((card) => ({ card, quantity: current.collection[card.id] ?? 0 }));
 }
 
-/** Sort owned cards from strongest to weakest. */
+/** Sort owned cards from strongest to weakest, using real level and stage stats. */
 export function ownedCardsByPower(profile) {
   const current = normalizeProfile(profile);
   return Object.keys(current.collection)
     .map((id) => getCard(id))
     .filter(Boolean)
+    .map((card) => {
+      const { level, stage } = upgradesFor(current, card.id);
+      const stats = statsAt(card, level, stage);
+      return { card, power: stats.attack + stats.health, attack: stats.attack };
+    })
     .sort(
       (a, b) =>
-        b.attack + b.health - (a.attack + a.health) ||
+        b.power - a.power ||
         b.attack - a.attack ||
-        a.name.localeCompare(b.name),
-    );
+        a.card.name.localeCompare(b.card.name),
+    )
+    .map((row) => row.card);
 }
 
 /** The strongest owned card, or null when the collection is empty. */

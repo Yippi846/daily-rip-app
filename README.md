@@ -89,8 +89,8 @@ This project is a port of the rules and the original 19 cards from the Discord b
   for a variant, ignores variants sent by a device save, and uses a compare-and-set update
   so two buys cannot spend the same coins twice.
 - **Leaderboard** – the **Ranks** tab shows three all-time boards: **Wins** (most battle wins, with W-L), **Cards** (unique normal cards out of 580) and **Power** (attack + health of each card you own, with upgrades and evolutions). Each board shows the top 20 with rank, username and number. Your own row is highlighted, also when you are outside the top 20. Special cards (Sushi the Loser and the four band cards) never count in cards or power. Only signed-in players can read it, and the reply has no passwords, sessions, emails or saves. The server builds the numbers from the saved `progress` rows in D1 and caches them in memory for 30 seconds; it stores no second copy. Works on web, Windows and Android with the same account data.
-- **Card binder** – the **Cards** tab is a binder of all 580 normal cards. It shows a count at the top like `142 of 580 owned`, a search box for card names, and filters for rarity, owned / not owned, stage (Base, Evolved 1, Evolved 2) and Evolved / Not evolved. Each tile shows the card number (`#001` to `#580`), name, rarity colour, copies (`×3`) and highest stage reached. Tapping a tile opens the usual card detail window. Special cards (Sushi the Loser and the four Queen cards) appear in the binder only when this player owns them, and never add to the 580 ready count. The binder works from the saved state on the device: no new server calls and no save format change. Checks are in `test/binder.test.js`.
-- **Achievements** – the **Profile** tab has 25 badges to earn and keep. Each badge shows an icon, a short name, a one-line description, locked or earned state, the date earned, and progress like `37 / 100 wins`. They cover wins (10, 50, 100, 500), 50 battles played, first rip, Rip all used, 7-day and 30-day streaks, first evolved card, stage 3 card, level 5 card, 2,500 coins earned, cards owned (50, 150, 300, all 580), first trade, first online battle win, all 3 daily quests in one day, a Legendary pull, Mythic pull, Celestial pull, Divine pull, and a funny one for 100 losses. The server checks them on each account save and stores earned rows in the D1 `achievements` table, so each badge is granted once and a device save cannot mark it earned. Old saves still load; the save gains two small fields (`ripAllUsed` and `onlineWins`). Checks are in `test/achievements.test.js`.
+- **Card binder** – the **Cards** tab is a binder of all 580 normal cards. It shows a count at the top like `142 of 580 owned`, a search box for card names, and filters for rarity, owned / not owned, stage (Base, Evolved 1, Evolved 2, Ascended) and Evolved / Not evolved. Each tile shows the card number (`#001` to `#580`), name, rarity colour, copies (`×3`) and highest stage reached. Tapping a tile opens the usual card detail window. Special cards (Sushi the Loser and the four Queen cards) appear in the binder only when this player owns them, and never add to the 580 ready count. The binder works from the saved state on the device: no new server calls and no save format change. Checks are in `test/binder.test.js`.
+- **Achievements** – the **Profile** tab has 26 badges to earn and keep. Each badge shows an icon, a short name, a one-line description, locked or earned state, the date earned, and progress like `37 / 100 wins`. They cover wins (10, 50, 100, 500), 50 battles played, first rip, Rip all used, 7-day and 30-day streaks, first evolved card, stage 3 card, level 5 card, 2,500 coins earned, cards owned (50, 150, 300, all 580), first trade, first online battle win, all 3 daily quests in one day, a Legendary pull, Mythic pull, Celestial pull, Divine pull, the first Ascended card, and a funny one for 100 losses. The server checks them on each account save and stores earned rows in the D1 `achievements` table, so each badge is granted once and a device save cannot mark it earned. Old saves still load; the save gains two small fields (`ripAllUsed` and `onlineWins`). Checks are in `test/achievements.test.js`.
 - **Rip all** – when you have more than one rip (free rip plus extra rips), a **Rip all**
   button opens every rip you have right now. It uses the free rip first, then your extra
   rips, and never gives rips. One summary shows every card pulled (NEW or DUPLICATE, with
@@ -144,9 +144,19 @@ This project is a port of the rules and the original 19 cards from the Discord b
   picture: 580 stage 2 pictures in `app/images/evolved/` and 580 stage 3 pictures in
   `app/images/evolved3/` (1,160 evolved pictures in total). Evolved cards show **★ Evolved**
   and their stage number (Stage 2 or Stage 3) in the collection, card detail and battles.
-  Stage 3 is the final stage. Old saves with evolved cards load as stage 2. The Untouchable
-  band cards and the Sushi card cannot be upgraded or evolved. Stage 3 battles still last
-  3 to 9 turns.
+  Since 1.23.0 every normal card can also **Ascend** above Stage 3. Combine **3 copies of the
+  same Stage 3 card** and coins into **1 Ascended card** (Stage 4); the 3 copies are used up.
+  Ascend costs **200 / 300 / 400 / 600 / 1500 / 2200 / 3000 / 4500 coins**
+  (Common/Rare/Epic/Legendary/Mythic/Ancient/Celestial/Divine). Base Ascended stats
+  (attack/health, before level bonus) are Common 70/90, Rare 76/100, Epic 82/112,
+  Legendary 90/126, Mythic 99/142, Ancient 108/160, Celestial 118/180, Divine 130/205;
+  levels still add +1/+1. Each Ascended card has its own name (`Stage 3 name, Ascended`),
+  its own picture in `app/images/ascended/` (the Stage 3 art with a warm gold/white aura,
+  bright ring and sparkles) and a **✦ ASCENDED** marker. Old saves with evolved cards load
+  as stage 2. The Untouchable band cards and the Sushi card cannot be upgraded, evolved or
+  ascended. Stage 3 battles still last 3 to 9 turns. Ascended cards win fast, usually in
+  2 hits. A normal hit cannot knock out a full-health card: it leaves 1 HP instead, so no
+  battle ends on the first move (the special band cards keep their one-hit moves).
 - **Collection** – all 580 normal cards, owned and locked, with a card detail screen. The
   Untouchable band cards are shown in the collection only when you own them.
 - **Battles** – Attack / Use ability (once per battle) / Pass. First card at 0 HP loses.
@@ -449,7 +459,7 @@ app/                  The game (shared by all platforms)
   styles.css
   js/
     cards.js          Card catalog (580 normal cards + 4 special band cards), rarity odds, pack rolling
-    upgrade.js        Levels, 3-stage evolution rules, costs, stage stats and 1,160 evolved names
+    upgrade.js        Levels, 3-stage evolution and Ascended rules, costs, stats, 1,160 evolved names and Ascended names
     game.js           Pure rules: daily rip limit, battle turns, win condition
     ai.js             Computer opponent for Easy / Normal / Hard
     profile.js        Player profile: rip, collection, rewards, record
@@ -461,7 +471,8 @@ app/                  The game (shared by all platforms)
   images/cards/       One 256x256 JPEG picture per card (<id>.jpg)
   images/evolved/     Stage 2 pictures for the 580 normal cards (<id>.jpg)
   images/evolved3/    Stage 3 pictures for the 580 normal cards (<id>.jpg)
-  sw.js               Offline cache for the web app (caches all base and evolved pictures)
+  images/ascended/    Ascended (Stage 4) pictures for the 580 normal cards (<id>.jpg)
+  sw.js               Offline cache for the web app (caches all base, evolved and ascended pictures)
   manifest.webmanifest  Web app manifest (name, icons, full-screen mode)
   version.json        App version (checked against version.js by a test)
 electron/             Windows desktop shell (main, preload, updater)
@@ -658,6 +669,11 @@ npm test
   battles last 3 to 9 turns, upgrade/evolve spend, merge across devices and stages, account
   save and online battle cards use the real stage 2 or stage 3 form, and the 480 newer cards
   evolve through both stages.
+- `test/ascend.test.js` – Ascended (Stage 4) rules: 3 Stage 3 copies plus coins become one
+  card with the tier's attack/health, 580 unique `..., Ascended` names and distinct JPEG art,
+  special cards cannot ascend, errors, binder filter/search and 580 count, leaderboard power,
+  the Ascended achievement, trading, gifting, save/merge and account service, old saves,
+  online battle form, the no-one-hit-KO cap and fast Ascended battles.
 - `test/trade.test.js` – card trading between friends: one card for one card, copies and
   duplicates stay right, evolved forms and levels move with the card, only friends can trade,
   only owned cards can be offered, Sushi the Loser and the four band cards are refused,

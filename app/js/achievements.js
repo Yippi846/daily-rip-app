@@ -107,6 +107,15 @@ export const ACHIEVEMENTS = [
     unit: 'card',
   },
   {
+    id: 'ascended',
+    name: 'Ascended',
+    description: 'Ascend a Stage 3 card to Ascended.',
+    icon: '🌟',
+    metric: 'ascended',
+    target: 1,
+    unit: 'card',
+  },
+  {
     id: 'level-5',
     name: 'Max Level',
     description: 'Get a card to level 5.',
@@ -264,10 +273,12 @@ export function achievementValues(profile, facts = {}) {
   }
   let evolved = 0;
   let stage3 = 0;
+  let ascended = 0;
   for (const value of Object.values(p.evolved && typeof p.evolved === 'object' ? p.evolved : {})) {
     const stage = Number(value) || 0;
     if (stage > 1) evolved = 1;
     if (stage >= 3) stage3 = 1;
+    if (stage >= 4) ascended = 1;
   }
   const record = p.record && typeof p.record === 'object' ? p.record : {};
   const wins = Math.max(0, Math.floor(Number(record.wins) || 0));
@@ -282,6 +293,7 @@ export function achievementValues(profile, facts = {}) {
     streak: Math.max(0, Math.floor(Number(facts.streak) || 0)),
     evolved,
     stage3,
+    ascended,
     level5,
     coins: Math.max(0, Math.floor(Number(p.coinsEarned) || 0)),
     cards,

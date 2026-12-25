@@ -270,7 +270,7 @@ test('binder shows x of 580 owned and filters each new rarity', () => {
 });
 
 test('achievements include new tier pull badges and the 580 binder target', () => {
-  assert.equal(ACHIEVEMENTS.length, 25);
+  assert.equal(ACHIEVEMENTS.length, 26);
   for (const id of ['mythic-pull', 'celestial-pull', 'divine-pull']) {
     const badge = ACHIEVEMENTS.find((a) => a.id === id);
     assert.ok(badge, `${id} exists`);

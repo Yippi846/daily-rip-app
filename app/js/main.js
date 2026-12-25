@@ -40,7 +40,11 @@ import {
   EVOLVE_COPIES,
   EVOLVE_STAGE_GAIN,
   EVOLVE_STAGES,
+  ASCEND_COST,
+  ASCEND_STATS,
+  ASCEND_STAGE,
   MAX_STAGE,
+  ascendCard,
   cardProgress,
   effectiveCard,
   evolveCard,
@@ -612,10 +616,13 @@ const shownHealth = (card) => (isLoserCard(card) ? 9999 : card.health);
 const shownName = (card) => (isLoserCard(card) ? 'Sushi the Loser 🤡 LOSER LOSER' : card.name);
 const formLabel = (level = 1, stage = 1) => {
   const s = Number(stage) || 1;
+  if (s === ASCEND_STAGE) return `Lv ${Number(level) || 1} ✦ Ascended`;
   return `Lv ${Number(level) || 1}${s > 1 ? ` ★ Evolved · Stage ${s}` : ''}`;
 };
 const hasForm = (card) =>
-  Boolean(card) && ((Number(card.level) || 1) > 1 || Number(card.stage) > 1 || card.evolved === true);
+  Boolean(card) && ((Number(card.level) || 1) > 1 || Number(card.stage) > 1 || card.evolved === true || card.ascended === true);
+const isAscendedCard = (card) => Boolean(card) && (card.ascended === true || Number(card.stage) === ASCEND_STAGE);
+const tradeStageLabel = (stage) => (Number(stage) === ASCEND_STAGE ? '✦ Ascended' : `Stage ${Number(stage) || 1}`);
 function displayCard(cardId) {
   const base = getCard(cardId);
   if (!base) return undefined;
@@ -628,22 +635,30 @@ function upgradeErrorText(result) {
     return `Not enough coins. Need ${Math.max(0, (result.cost || 0) - profile.coins)} more.`;
   }
   if (result.error === 'not_enough_copies') {
-    const need = Math.max(1, result.needed || EVOLVE_COPIES - (result.copies || 0));
-    return `Need ${need} more ${need === 1 ? 'copy' : 'copies'} of this card to evolve. You have ${result.copies || 0} of ${EVOLVE_COPIES}.`;
+    const need = Math.max(1, result.needed || (result.ascend ? 3 : EVOLVE_COPIES) - (result.copies || 0));
+    const total = result.ascend ? 3 : EVOLVE_COPIES;
+    const verb = result.ascend ? 'ascend' : 'evolve';
+    return `Need ${need} more ${need === 1 ? 'copy' : 'copies'} of this card to ${verb}. You have ${result.copies || 0} of ${total}.`;
   }
+  if (result.error === 'not_stage3') return 'Ascend needs a Stage 3 card. Evolve it to Stage 3 first.';
   if (result.error === 'max_level') return `This card is already at level ${MAX_LEVEL}.`;
   if (result.error === 'max_stage' || result.error === 'already_evolved') {
-    return `This card is already at its final stage (Stage ${MAX_STAGE}).`;
+    return `This card is already at its final stage (Stage ${MAX_STAGE}: Ascended).`;
   }
-  if (result.error === 'cannot_upgrade' || result.error === 'cannot_evolve') {
-    return 'This card cannot be upgraded or evolved.';
+  if (result.error === 'cannot_upgrade' || result.error === 'cannot_evolve' || result.error === 'cannot_ascend') {
+    return 'This card cannot be upgraded, evolved or ascended.';
   }
   return 'That did not work. Try again.';
 }
 
-// One place for the Upgrade and Evolve buttons, in the card detail overlay.
+// One place for the Upgrade, Evolve and Ascend buttons, in the card detail overlay.
 function runUpgradeAction(action, cardId) {
-  const result = action === 'upgrade' ? upgradeCard(profile, cardId) : evolveCard(profile, cardId);
+  const result =
+    action === 'upgrade'
+      ? upgradeCard(profile, cardId)
+      : action === 'ascend'
+        ? ascendCard(profile, cardId)
+        : evolveCard(profile, cardId);
   if (!result.ok) {
     toast(upgradeErrorText(result));
     return;
@@ -653,6 +668,9 @@ function runUpgradeAction(action, cardId) {
   if (action === 'upgrade') {
     reportDailyEvent('upgrade', 1);
     toast(`⬆️ Upgraded to level ${result.level}!`);
+  } else if (action === 'ascend') {
+    reportDailyEvent('upgrade', 1);
+    toast(`✦ Ascended into ${result.name}!`);
   } else toast(`★ Evolved into ${result.name} (Stage ${result.stage})!`);
   render();
   openCardDetail(cardId);
@@ -666,12 +684,15 @@ function cardFaceHtml(card, { isNew = false, variant = null } = {}) {
   const ability = card.ability;
   const loser = isLoserCard(card);
   const style = normalizeVariantStyle(variant);
+  const ascended = isAscendedCard(card);
   const marker = hasForm(card) ? `<span class="badge lvl cf-lvl">${formLabel(card.level, card.stage)}</span>` : '';
   const loserTag = loser ? '<span class="badge new cf-new">🤡 LOSER</span>' : '';
+  const ascendedTag = ascended ? '<span class="badge ascended-badge cf-ascended">✦ ASCENDED</span>' : '';
   return `
-    <div class="card-face r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${loser ? 'loser-card' : ''} ${style ? `v-${style}` : ''}">
+    <div class="card-face r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${style ? `v-${style}` : ''}">
       ${isNew ? '<span class="badge new cf-new">NEW!</span>' : ''}
       ${loserTag}
+      ${ascendedTag}
       ${marker}
       <div class="cf-art"><img src="${esc(card.image)}" alt="${esc(card.name)}" loading="lazy" decoding="async"></div>
       <div class="cf-name">${esc(loser ? shownName(card) : card.name)} ${loser ? '🤡🤡🤡' : ''}</div>
@@ -683,10 +704,12 @@ function cardFaceHtml(card, { isNew = false, variant = null } = {}) {
 
 function pickCardHtml(card, attrs = '') {
   const loser = isLoserCard(card);
+  const ascended = isAscendedCard(card);
   return `
-          <button type="button" class="pick-card r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${loser ? 'loser-card' : ''} ${attrs.includes('selected') ? 'selected' : ''}" ${attrs}>
+          <button type="button" class="pick-card r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${attrs.includes('selected') ? 'selected' : ''}" ${attrs}>
             <img class="pc-art" src="${esc(card.image)}" alt="" loading="lazy" decoding="async">
             <span class="pc-name">${esc(loser ? shownName(card) : card.name)}</span>
+            ${ascended ? '<span class="pc-level ascended-pill">✦ ASCENDED</span>' : ''}
             ${hasForm(card) ? `<span class="pc-level">${formLabel(card.level, card.stage)}</span>` : ''}
             <span class="pc-stats ${bigNum(shownAttack(card), shownHealth(card)) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">⚔️ ${shownAttack(card)} · ❤️ ${shownHealth(card)}</span>
           </button>`;
@@ -1263,6 +1286,7 @@ function renderCollection(keepSearchFocus = false) {
           ${chip('stage', '1', 'Base', collectionState.stage)}
           ${chip('stage', '2', 'Evolved 1', collectionState.stage)}
           ${chip('stage', '3', 'Evolved 2', collectionState.stage)}
+          ${chip('stage', '4', 'Ascended', collectionState.stage)}
         </div>
       </div>
       <div class="binder-filter">
@@ -1278,20 +1302,20 @@ function renderCollection(keepSearchFocus = false) {
       ? '<div class="empty-state binder-empty"><div class="es-emoji">🔎</div><h2>No cards</h2><p>Try another name or filter.</p></div>'
       : `<div class="binder-grid">
       ${summary.rows
-        .map(({ card, quantity, owned, number, stage, evolved }) => {
+        .map(({ card, quantity, owned, number, stage, evolved, ascended }) => {
           const disp = owned ? displayCard(card.id) || card : card;
           const loser = isLoserCard(disp);
           const variant = owned ? normalizeVariantStyle(profile.variants[card.id]) : null;
           const rarityName = card.rarity === SPECIAL_RARITY ? 'Special' : card.rarity === SUSHI_RARITY ? 'Loser' : rarityLabel(card.rarity);
           return `
-          <button type="button" class="card-tile binder-tile r-${card.rarity} ${owned ? '' : 'unowned'} ${evolved ? 'evolved' : ''} ${loser ? 'loser-card' : ''} ${variant ? `v-${variant}` : ''}"
+          <button type="button" class="card-tile binder-tile r-${card.rarity} ${owned ? '' : 'unowned'} ${evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${variant ? `v-${variant}` : ''}"
             data-action="detail" data-card="${card.id}">
             <span class="ct-num">${number}</span>
             <span class="ct-qty">×${quantity}</span>
             <span class="ct-art"><img src="${esc(disp.image)}" alt="" loading="lazy" decoding="async"></span>
             <span class="ct-name">${esc(loser ? shownName(disp) : disp.name)}</span>
             <span class="ct-rarity rarity-text r-${card.rarity}">${esc(rarityName)}</span>
-            <span class="ct-stage ${evolved ? 'is-evolved' : ''}">${evolved ? '★ ' : ''}Stage ${stage}</span>
+            <span class="ct-stage ${ascended ? 'is-ascended' : evolved ? 'is-evolved' : ''}">${ascended ? '✦ Ascended' : `${evolved ? '★ ' : ''}Stage ${stage}`}</span>
           </button>`;
         })
         .join('')}
@@ -1322,6 +1346,10 @@ function openCardDetail(cardId) {
   const variantInfo = getShopVariant(variant);
   const attackText = loser ? shownAttack(card) : info ? info.attack : card.attack;
   const healthText = loser ? shownHealth(card) : info ? info.health : card.health;
+  const ascendRule = ASCEND_STATS[card.rarity];
+  const ascendWarning =
+    '⚠️ <b>Warning:</b> an Ascended card has 70+ attack and wins most battles fast, usually in 2 hits. ' +
+    'A single hit cannot knock out a full-health card; it leaves 1 HP, so no battle ends on the first move.';
   let upgradeHtml = '';
   if (owned && info && info.upgradable) {
     const canUpgradeNow = info.level < MAX_LEVEL && profile.coins >= info.upgradeCost;
@@ -1338,21 +1366,57 @@ function openCardDetail(cardId) {
     ]
       .filter(Boolean)
       .join(' · ');
+    const ascendReady = info.stage === ASCEND_STAGE - 1;
+    const ascendCopies = info.ascendCopies || 3;
+    const missingAscendCopies = Math.max(0, ascendCopies - info.copies);
+    const missingAscendCoins = info.ascendCost ? Math.max(0, info.ascendCost - profile.coins) : 0;
+    const canAscendNow =
+      ascendReady && info.copies >= ascendCopies && profile.coins >= info.ascendCost;
+    const ascendShort = [
+      missingAscendCopies > 0
+        ? `need ${missingAscendCopies} more ${missingAscendCopies === 1 ? 'copy' : 'copies'}`
+        : '',
+      missingAscendCoins > 0 ? 'not enough coins' : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const stageOf = `Stage ${info.stage} of ${MAX_STAGE}${info.ascended ? ' · ✦ Ascended' : ''}`;
     upgradeHtml = `
-          <div class="detail-ability upgrade-box" style="margin-bottom:10px">
-            <h3>⬆️ ${formLabel(info.level, info.stage)} <span class="muted" style="font-weight:600;font-size:12px">· Stage ${info.stage} of ${EVOLVE_STAGES} · max level ${MAX_LEVEL}</span></h3>
-            ${info.evolved ? `<p>Evolved form: <b>${esc(info.name)}</b> (Stage ${info.stage}). +${stageBonus} attack and +${stageBonus} health over its level.</p>` : ''}
-            ${info.level < MAX_LEVEL ? `<p>Next level: ⚔️ +1 attack and ❤️ +1 health.</p>
+          <div class="detail-ability upgrade-box ${info.ascended ? 'ascended-box' : ''}" style="margin-bottom:10px">
+            <h3>⬆️ ${formLabel(info.level, info.stage)} <span class="muted" style="font-weight:600;font-size:12px">· ${stageOf} · max level ${MAX_LEVEL}</span></h3>
+            ${info.ascended
+              ? `<p><b>✦ Ascended form:</b> <b>${esc(info.name)}</b> (Stage ${info.stage} of ${MAX_STAGE}). Base Ascended stats for ${rarityLabel(card.rarity)}: ⚔️ ${ascendRule.attack} attack and ❤️ ${ascendRule.health} health, plus +1/+1 per level above Lv 1.</p>
+            <p class="ascend-warning">${ascendWarning}</p>`
+              : info.evolved
+                ? `<p>Evolved form: <b>${esc(info.name)}</b> (Stage ${info.stage}). +${stageBonus} attack and +${stageBonus} health over its level.</p>`
+                : ''}
+            ${info.level < MAX_LEVEL
+              ? `<p>Next level: ⚔️ +1 attack and ❤️ +1 health.</p>
               <button type="button" class="btn ${canUpgradeNow ? 'primary' : ''} big" data-action="upgrade" data-card="${card.id}">
                 Upgrade to Lv ${info.level + 1} · ${info.upgradeCost} 🪙 ${canUpgradeNow ? '' : '(not enough coins)'}
-              </button>` : ''}
-            ${nextStage ? `<p style="margin-top:8px">Evolve into <b>${esc(info.evolveName)}</b> (Stage ${nextStage}): takes ${EVOLVE_COPIES} copies and turns them into 1 Stage ${nextStage} card. New name, new art, +${EVOLVE_STAGE_GAIN} attack and +${EVOLVE_STAGE_GAIN} health. Keeps its moves and its level.</p>
+              </button>`
+              : ''}
+            ${nextStage
+              ? `<p style="margin-top:8px">Evolve into <b>${esc(info.evolveName)}</b> (Stage ${nextStage}): takes ${EVOLVE_COPIES} copies and turns them into 1 Stage ${nextStage} card. New name, new art, +${EVOLVE_STAGE_GAIN} attack and +${EVOLVE_STAGE_GAIN} health. Keeps its moves and its level.</p>
               <p class="evolve-copies"><b>${EVOLVE_COPIES} copies needed (you have ${info.copies})</b>${
                 missingCopies > 0 ? ` — need ${missingCopies} more ${missingCopies === 1 ? 'copy' : 'copies'} to evolve.` : ' — copies ready.'
               }${missingCopies === 0 && missingCoins > 0 ? ` Need ${missingCoins} more coins to evolve.` : ''}</p>
               <button type="button" class="btn ${canEvolveNow ? 'primary' : ''} big" data-action="evolve" data-card="${card.id}">
                 ★ Evolve to Stage ${nextStage} · ${info.evolveCost} 🪙 ${evolveShort ? `(${evolveShort})` : ''}
-              </button>` : `<p class="evolve-copies"><b>Stage ${MAX_STAGE} of ${MAX_STAGE} · final stage</b> — this card is fully evolved.</p>`}
+              </button>`
+              : ''}
+            ${ascendReady
+              ? `<p style="margin-top:8px"><b>✦ Ascend to Ascended:</b> combine <b>${ascendCopies} copies of this Stage 3 card</b> and coins into <b>${esc(info.ascendName)}</b>. New name, new ascended art, and base stats of ⚔️ ${ascendRule.attack} attack and ❤️ ${ascendRule.health} health (at Lv ${info.level}: ⚔️ ${info.ascendAttack} / ❤️ ${info.ascendHealth}). Keeps its moves and its level.</p>
+              <p class="evolve-copies"><b>${ascendCopies} copies needed (you have ${info.copies})</b>${
+                missingAscendCopies > 0 ? ` — need ${missingAscendCopies} more ${missingAscendCopies === 1 ? 'copy' : 'copies'} to ascend.` : ' — copies ready.'
+              }${missingAscendCopies === 0 && missingAscendCoins > 0 ? ` Need ${missingAscendCoins} more coins to ascend.` : ''}</p>
+              <p class="ascend-warning">${ascendWarning}</p>
+              <button type="button" class="btn ${canAscendNow ? 'primary' : ''} big ascend-btn" data-action="ascend" data-card="${card.id}">
+                ✦ Ascend · ${info.ascendCost} 🪙 ${ascendShort ? `(${ascendShort})` : ''}
+              </button>`
+              : info.ascended
+                ? `<p class="evolve-copies"><b>✦ Ascended · final form</b> — this card is fully Ascended.</p>`
+                : ''}
           </div>`;
   }
   overlay.className = 'overlay';
@@ -1365,7 +1429,7 @@ function openCardDetail(cardId) {
             <div class="stat-box"><div class="sb-label">Attack</div><div class="sb-value ${bigNum(attackText) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">⚔️ ${attackText}</div></div>
             <div class="stat-box"><div class="sb-label">Health</div><div class="sb-value ${bigNum(healthText) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">❤️ ${healthText}</div></div>
             <div class="stat-box"><div class="sb-label">Rarity</div><div class="sb-value rarity-text r-${card.rarity}" style="font-size:17px">${rarityLabel(card.rarity)}</div></div>
-            <div class="stat-box"><div class="sb-label">Stage</div><div class="sb-value">${info && info.upgradable ? `${info.stage} / ${EVOLVE_STAGES}` : '—'}</div></div>
+            <div class="stat-box"><div class="sb-label">Stage</div><div class="sb-value">${info && info.upgradable ? `${info.stage} / ${MAX_STAGE}${info.ascended ? ' ✦' : ''}` : '—'}</div></div>
             <div class="stat-box"><div class="sb-label">You own</div><div class="sb-value">${qty > 0 ? `×${qty}` : '—'}</div></div>
           </div>
           <div class="detail-ability" style="margin-bottom:10px">
@@ -2857,7 +2921,7 @@ function renderOnline() {
         const special = isSpecialCard(card);
         const selected = gift.card === card.id;
         return `
-          <button type="button" class="card-tile r-${card.rarity} ${selected ? 'selected' : ''} ${special ? 'trade-special' : ''}"
+          <button type="button" class="card-tile r-${card.rarity} ${selected ? 'selected' : ''} ${disp.ascended ? 'ascended' : disp.evolved ? 'evolved' : ''} ${special ? 'trade-special' : ''}"
             data-action="gift-pick" data-card="${card.id}">
             <span class="ct-art"><img src="${esc(disp.image)}" alt="" loading="lazy" decoding="async"></span>
             <span class="ct-name">${esc(isLoserCard(card) ? shownName(card) : disp.name)}</span>
@@ -2905,7 +2969,7 @@ function renderOnline() {
         const special = isSpecialCard(card);
         const selected = trade.giveCard === card.id;
         return `
-          <button type="button" class="card-tile r-${card.rarity} ${selected ? 'selected' : ''} ${special ? 'trade-special' : ''}"
+          <button type="button" class="card-tile r-${card.rarity} ${selected ? 'selected' : ''} ${disp.ascended ? 'ascended' : disp.evolved ? 'evolved' : ''} ${special ? 'trade-special' : ''}"
             data-action="trade-pick-give" data-card="${card.id}">
             <span class="ct-art"><img src="${esc(disp.image)}" alt="" loading="lazy" decoding="async"></span>
             <span class="ct-name">${esc(isLoserCard(card) ? shownName(card) : disp.name)}</span>
@@ -2922,11 +2986,11 @@ function renderOnline() {
         const special = item.tradable === false || isSpecialCard(card);
         const stage = Number(item.stage) || 1;
         return `
-          <button type="button" class="card-tile r-${card.rarity} ${selected ? 'selected' : ''} ${special ? 'trade-special' : ''}"
+          <button type="button" class="card-tile r-${card.rarity} ${selected ? 'selected' : ''} ${stage === ASCEND_STAGE ? 'ascended' : stage > 1 ? 'evolved' : ''} ${special ? 'trade-special' : ''}"
             data-action="trade-pick-want" data-card="${card.id}">
             <span class="ct-art"><img src="${esc(tradeCardImage(item.id, stage))}" alt="" loading="lazy" decoding="async"></span>
             <span class="ct-name">${esc(isLoserCard(card) ? shownName(card) : tradeCardName(item.id, stage))}</span>
-            ${stage > 1 ? `<span class="ct-level">Stage ${stage}</span>` : ''}
+            ${stage > 1 ? `<span class="ct-level">${tradeStageLabel(stage)}</span>` : ''}
             <span class="ct-qty">${special ? 'Not tradable' : `×${item.quantity}`}</span>
           </button>`;
       })
@@ -3822,7 +3886,7 @@ function renderProfile() {
         <h3>⚔️ Battles</h3>
         <ul>
           <li>Each player fights with one card at full health. You move first.</li>
-          <li>Normal cards have more health now. Most battles last 3 to 9 moves, and no normal battle ends before move 3.</li>
+          <li>Normal cards have more health now. Most battles between normal and evolved cards last 3 to 9 moves. <b>Ascended cards have 70+ attack and win most battles fast, usually in 2 hits.</b> A single hit cannot knock out a full-health card: it leaves 1 HP, so no battle ends on the first move.</li>
           <li><b>Attack</b> deals your card's attack. <b>Pass</b> skips your move.</li>
           <li><b>Use ability</b> works once per battle: heal, boost, shield, stun or drain.</li>
           <li>Shield blocks damage first. A stunned card skips its next turn.</li>
@@ -3837,10 +3901,12 @@ function renderProfile() {
         <li>Use coins to level up any normal card from <b>level 1 to level ${MAX_LEVEL}</b>. Each level adds <b>+1 attack</b> and <b>+1 health</b>.</li>
         <li>The card keeps its level, its new stats and its new name in your collection and in battle. Online friend battles show your real level.</li>
         <li>Upgrade cost: base cost × the card's current level. Base cost: Common ${UPGRADE_COST.common}, Rare ${UPGRADE_COST.rare}, Epic ${UPGRADE_COST.epic}, Legendary ${UPGRADE_COST.legendary}, Mythic ${UPGRADE_COST.mythic}, Ancient ${UPGRADE_COST.ancient}, Celestial ${UPGRADE_COST.celestial}, Divine ${UPGRADE_COST.divine} coins. Total to level ${MAX_LEVEL}: Common ${UPGRADE_COST.common * 10}, Rare ${UPGRADE_COST.rare * 10}, Epic ${UPGRADE_COST.epic * 10}, Legendary ${UPGRADE_COST.legendary * 10}, Mythic ${UPGRADE_COST.mythic * 10}, Ancient ${UPGRADE_COST.ancient * 10}, Celestial ${UPGRADE_COST.celestial * 10}, Divine ${UPGRADE_COST.divine * 10} coins.</li>
-        <li>Every normal card has <b>${EVOLVE_STAGES} stages</b>: stage 1 is the base card, then stage 2 and stage 3. To evolve a card to the next stage you need <b>${EVOLVE_COPIES} copies</b> of it and coins. Copies stack in your collection, and any mix of levels works. A card can evolve at any level, not only level ${MAX_LEVEL}.</li>
+        <li>Every normal card has <b>3 evolution stages plus Ascended (Stage 4)</b>: stage 1 is the base card, then stage 2 and stage 3, then Ascended. To evolve a card to the next evolution stage you need <b>${EVOLVE_COPIES} copies</b> of it and coins. Copies stack in your collection, and any mix of levels works. A card can evolve at any level, not only level ${MAX_LEVEL}.</li>
         <li>Stage 1 → Stage 2 cost: <b>Common ${EVOLVE_COST.common}, Rare ${EVOLVE_COST.rare}, Epic ${EVOLVE_COST.epic}, Legendary ${EVOLVE_COST.legendary}, Mythic ${EVOLVE_COST.mythic}, Ancient ${EVOLVE_COST.ancient}, Celestial ${EVOLVE_COST.celestial}, Divine ${EVOLVE_COST.divine} coins</b>. Stage 2 → Stage 3 cost: <b>Common ${EVOLVE_STAGE3_COST.common}, Rare ${EVOLVE_STAGE3_COST.rare}, Epic ${EVOLVE_STAGE3_COST.epic}, Legendary ${EVOLVE_STAGE3_COST.legendary}, Mythic ${EVOLVE_STAGE3_COST.mythic}, Ancient ${EVOLVE_STAGE3_COST.ancient}, Celestial ${EVOLVE_STAGE3_COST.celestial}, Divine ${EVOLVE_STAGE3_COST.divine} coins</b>. Each step takes the ${EVOLVE_COPIES} copies and the coins and turns them into <b>1 card of the next stage</b>. It keeps its highest level and its moves.</li>
         <li>Each evolution stage adds <b>+${EVOLVE_STAGE_GAIN} attack</b> and <b>+${EVOLVE_STAGE_GAIN} health</b>. Stage 2 is +${EVOLVE_STAGE_GAIN}/+${EVOLVE_STAGE_GAIN} over the base card; stage 3 is +${EVOLVE_STAGE_GAIN * 2}/+${EVOLVE_STAGE_GAIN * 2} over the base card. Each stage has a new creature name, new art, the ★ Evolved marker and its stage number (Stage 2 or Stage 3). It keeps its ability and its moves.</li>
-        <li>Band cards (Freddie, Brian, Roger, John) and the Sushi card are special. They cannot be upgraded or evolved.</li>
+        <li><b>✦ Ascend (Stage 4):</b> combine <b>3 copies of the same Stage 3 card</b> and coins into <b>1 Ascended card</b>. The 3 copies are used up. Ascend cost: Common ${ASCEND_COST.common}, Rare ${ASCEND_COST.rare}, Epic ${ASCEND_COST.epic}, Legendary ${ASCEND_COST.legendary}, Mythic ${ASCEND_COST.mythic}, Ancient ${ASCEND_COST.ancient}, Celestial ${ASCEND_COST.celestial}, Divine ${ASCEND_COST.divine} coins. Each Ascended card has its own name ("..., Ascended"), ascended art with a gold aura and a ✦ ASCENDED marker. Base Ascended stats (before level bonus): Common ${ASCEND_STATS.common.attack}/${ASCEND_STATS.common.health}, Rare ${ASCEND_STATS.rare.attack}/${ASCEND_STATS.rare.health}, Epic ${ASCEND_STATS.epic.attack}/${ASCEND_STATS.epic.health}, Legendary ${ASCEND_STATS.legendary.attack}/${ASCEND_STATS.legendary.health}, Mythic ${ASCEND_STATS.mythic.attack}/${ASCEND_STATS.mythic.health}, Ancient ${ASCEND_STATS.ancient.attack}/${ASCEND_STATS.ancient.health}, Celestial ${ASCEND_STATS.celestial.attack}/${ASCEND_STATS.celestial.health}, Divine ${ASCEND_STATS.divine.attack}/${ASCEND_STATS.divine.health} attack/health. Levels still add +1 attack and +1 health each. It keeps its ability and its moves.</li>
+        <li><b>⚠️ Ascended warning:</b> an Ascended card with 70+ attack will win most battles fast, usually in 2 hits. A single hit cannot knock out a full-health card; it leaves 1 HP instead, so no battle ends on the first move. Ascended cards can be traded and gifted like other normal cards.</li>
+        <li>Band cards (Freddie, Brian, Roger, John) and the Sushi card are special. They cannot be upgraded, evolved or ascended.</li>
       </ul>
     </section>
 
@@ -3913,6 +3979,7 @@ function handleViewClick(event) {
       break;
     case 'upgrade':
     case 'evolve':
+    case 'ascend':
       runUpgradeAction(action, el.dataset.card);
       break;
     case 'mode':
@@ -4144,6 +4211,7 @@ async function handleOverlayClick(event) {
       break;
     case 'upgrade':
     case 'evolve':
+    case 'ascend':
       runUpgradeAction(action, el.dataset.card);
       break;
     case 'update-install':

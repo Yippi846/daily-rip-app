@@ -8,7 +8,7 @@ import {
   RARITIES,
 } from './cards.js';
 import { normalizeProfile } from './profile.js';
-import { evolvedName, upgradesFor } from './upgrade.js';
+import { ASCEND_STAGE, evolvedName, upgradesFor } from './upgrade.js';
 
 export const BINDER_TOTAL = NORMAL_CARDS.length;
 
@@ -74,6 +74,7 @@ export function binderSummary(profile, filters = {}) {
       number: binderNumber(card.id),
       stage,
       evolved: stage > 1,
+      ascended: stage === ASCEND_STAGE,
     });
   }
 

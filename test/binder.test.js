@@ -187,5 +187,5 @@ test('the binder uses saved profile data only: no network call, no server route,
   assert.ok(main.includes('data-action=\"detail\"') && main.includes('openCardDetail'));
   assert.ok(css.includes('.binder-grid') && css.includes('repeat(2, minmax(0, 1fr))'));
   assert.ok(sw.includes("'js/binder.js'"));
-  assert.ok(sw.includes('daily-rip-web-v33'));
+  assert.ok(sw.includes('daily-rip-web-v34'));
 });

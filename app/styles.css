@@ -941,3 +941,50 @@ h1, h2, h3, p { margin: 0; }
 @media (min-width: 700px) {
   .ach-list { grid-template-columns: 1fr 1fr; }
 }
+
+/* ---- 1.23.0: Ascended cards (Stage 4) ---- */
+.ascended-badge, .ascended-pill {
+  background: linear-gradient(135deg, #fff6c9, #ffd35a 55%, #ffb22e);
+  color: #2b1a00;
+  border: 1px solid #fff2b0;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  box-shadow: 0 0 10px rgba(255, 214, 100, 0.75);
+}
+.card-face .cf-ascended { position: absolute; top: 6px; left: 6px; padding: 2px 6px; font-size: 9px; z-index: 2; }
+.card-tile.ascended, .card-face.ascended, .pick-card.ascended,
+.f-art.ascended, .start-picked .sp-art.ascended {
+  border-color: #ffec9e !important;
+  box-shadow: 0 0 0 3px #fff1b0, 0 0 18px rgba(255, 214, 90, 0.95), 0 0 36px rgba(255, 190, 50, 0.55) !important;
+  animation: ascendedGlow 1.8s ease-in-out infinite alternate;
+}
+.card-face.ascended {
+  background-image: linear-gradient(180deg, #2a2410, var(--surface-2) 55%, #1c1a13);
+}
+.card-tile.ascended .ct-art img, .pick-card.ascended .pc-art, .card-face.ascended .cf-art img,
+.f-art.ascended img, .start-picked .sp-art.ascended { filter: saturate(1.18) contrast(1.06) brightness(1.03); }
+.binder-tile .ct-stage.is-ascended {
+  background: linear-gradient(135deg, #fff6c9, #ffd35a 55%, #ffb22e) !important;
+  border-color: #fff2b0 !important;
+  color: #2b1a00 !important;
+  box-shadow: 0 0 8px rgba(255, 214, 100, 0.7);
+}
+.card-tile.ascended .ct-name, .pick-card.ascended .pc-name { color: #fff3c4; text-shadow: 0 0 8px rgba(255, 210, 90, 0.6); }
+.ascended-pill { display: inline-block; margin-top: 3px; padding: 1px 6px; border-radius: 999px; font-size: 9px; }
+.ascend-warning {
+  margin-top: 8px !important;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #ffd35a;
+  background: #3a2e0d;
+  color: #ffe9a6 !important;
+  font-size: 13px !important;
+  font-weight: 600;
+}
+.ascended-box { border-color: #ffd35a !important; box-shadow: 0 0 14px rgba(255, 214, 90, 0.25); }
+.btn.ascend-btn { background: linear-gradient(135deg, #ffe38a, #ffbe3d); border-color: #fff2b0; color: #2b1a00; text-shadow: none; }
+.btn.ascend-btn:disabled { background: var(--surface-3); border-color: var(--border); color: var(--text); opacity: 0.6; }
+@keyframes ascendedGlow {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.08); }
+}

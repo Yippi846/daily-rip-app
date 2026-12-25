@@ -46,7 +46,7 @@ const RARITIES = ['common', 'rare', 'epic', 'legendary', 'mythic', 'ancient', 'c
 test('all 580 normal cards have 3 stages with unique fresh names and art; band cards and Sushi cannot evolve', () => {
   assert.equal(NORMAL_CARDS.length, 580);
   assert.equal(EVOLVE_STAGES, 3);
-  assert.equal(MAX_STAGE, 3);
+  assert.equal(MAX_STAGE, 4);
   const baseNames = new Set(NORMAL_CARDS.map((card) => card.name.toLowerCase()));
   const stageNames = [];
   for (const card of NORMAL_CARDS) {
@@ -123,7 +123,8 @@ test('stage numbers in saves are cleaned: bad values and special cards are dropp
   assert.equal(normalizeStage(true), 2);
   assert.equal(normalizeStage(2), 2);
   assert.equal(normalizeStage(3), 3);
-  assert.equal(normalizeStage(4), 3);
+  assert.equal(normalizeStage(4), 4);
+  assert.equal(normalizeStage(5), 4);
   assert.equal(normalizeStage(0), 1);
   assert.equal(normalizeStage('x'), 1);
   assert.equal(normalizeStage(null), 1);
@@ -175,6 +176,7 @@ test('stage costs and stat gains match the chosen rules', () => {
     assert.equal(i3.stage, 3);
     assert.equal(i3.evolveCost, null);
     assert.equal(i3.nextStage, null);
+    assert.equal(i3.ascendCost, { common: 200, rare: 300, epic: 400, legendary: 600, mythic: 1500, ancient: 2200, celestial: 3000, divine: 4500 }[rarity]);
     assert.equal(i3.image, `images/evolved3/${card.id}.jpg`);
     assert.equal(evolveCard({ ...e2.profile, collection: { [card.id]: 3 } }, card.id).error, 'max_stage');
   }
