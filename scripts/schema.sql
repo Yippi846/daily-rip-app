@@ -21,3 +21,4 @@ CREATE INDEX IF NOT EXISTS daily_quests_day ON daily_quests (day);
 CREATE TABLE IF NOT EXISTS login_streaks (name_key TEXT PRIMARY KEY, streak INTEGER NOT NULL, last_day TEXT NOT NULL, updated_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS shop_purchases (name_key TEXT NOT NULL, purchase_id TEXT NOT NULL, item TEXT NOT NULL, cost INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (name_key, purchase_id));
 CREATE INDEX IF NOT EXISTS shop_purchases_name ON shop_purchases (name_key);
+CREATE TABLE IF NOT EXISTS achievements (name_key TEXT NOT NULL, achievement_id TEXT NOT NULL, earned_at INTEGER NOT NULL, PRIMARY KEY (name_key, achievement_id));

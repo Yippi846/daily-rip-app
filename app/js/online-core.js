@@ -8,8 +8,8 @@
 //   POST /api/account/signin            { name, password }       -> { ok, name, token, granted? }
 //   GET  /api/account?token=..          -> { ok, name }           (checks a saved session)
 //   POST /api/account/signout           { token }                -> { ok }
-//   GET  /api/progress?token=..         -> { ok, name, progress, updatedAt }
-//   POST /api/progress                  { token, progress, reset? } -> { ok, name, progress, updatedAt }
+//   GET  /api/progress?token=..         -> { ok, name, progress, updatedAt, achievements }
+//   POST /api/progress                  { token, progress, reset? } -> { ok, name, progress, updatedAt, achievements, newAchievements }
 //   POST /api/username                  { name }                 -> { ok, name, granted? }  (older apps, no password)
 //   GET  /api/grant?name=..             -> { ok, cards }          (four band cards, Freddie_Mercury only)
 //   POST /api/rooms                     { name }                 -> { code, token, role }
@@ -53,7 +53,8 @@ import { BATTLE_REWARD, applyAction, createBattle, dayKey } from './game.js';
 import { chooseAiAction } from './ai.js';
 import { collectionRows, mergeProfiles, normalizeProfile } from './profile.js';
 import { MAX_LEVEL, MAX_STAGE, battleCard, canUpgrade, evolvedName } from './upgrade.js';
-import { nextStreak, questsForDay, questView } from './daily.js';
+import { DAILY_QUEST_COUNT, nextStreak, questsForDay, questView } from './daily.js';
+import { newlyEarned } from './achievements.js';
 import {
   SHOP_EXTRA_RIP_COST,
   getShopPack,
@@ -313,6 +314,7 @@ export function memoryStore() {
   const dailyQuests = new Map();
   const loginStreaks = new Map();
   const shopPurchases = new Map();
+  const achievements = new Map();
   const store = {
     usernames,
     rooms,
@@ -327,6 +329,7 @@ export function memoryStore() {
     dailyQuests,
     loginStreaks,
     shopPurchases,
+    achievements,
     async init() {},
     async claimUsername(key, name, now) {
       if (usernames.has(key)) return false;
@@ -511,6 +514,32 @@ export function memoryStore() {
       }
       return total;
     },
+    async getAchievementState(key, day) {
+      const streakRow = loginStreaks.get(key);
+      const prefix = `${key}\u0000${day}\u0000`;
+      let dailyClaimed = 0;
+      for (const [rowKey, row] of dailyQuests) {
+        if (rowKey.startsWith(prefix) && row.claimed) dailyClaimed += 1;
+      }
+      const mine = achievements.get(key);
+      const earned = mine ? [...mine.entries()].map(([id, earnedAt]) => ({ id, earnedAt })) : [];
+      return {
+        streak: streakRow ? Math.max(0, Math.floor(Number(streakRow.streak) || 0)) : 0,
+        dailyClaimed,
+        earned,
+      };
+    },
+    async grantAchievements(key, ids, now) {
+      let mine = achievements.get(key);
+      if (!mine) {
+        mine = new Map();
+        achievements.set(key, mine);
+      }
+      for (const id of ids) {
+        if (!mine.has(id)) mine.set(id, now);
+      }
+      return true;
+    },
     async getProgressRaw(key) {
       const row = progress.get(key);
       return row ? { data: JSON.stringify(row.profile), updatedAt: row.updatedAt } : null;
@@ -623,6 +652,11 @@ export function d1Store(db) {
         await db
           .prepare(
             'CREATE TABLE IF NOT EXISTS shop_purchases (name_key TEXT NOT NULL, purchase_id TEXT NOT NULL, item TEXT NOT NULL, cost INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (name_key, purchase_id))',
+          )
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS achievements (name_key TEXT NOT NULL, achievement_id TEXT NOT NULL, earned_at INTEGER NOT NULL, PRIMARY KEY (name_key, achievement_id))',
           )
           .run();
       })().catch((error) => {
@@ -790,6 +824,49 @@ export function d1Store(db) {
         .bind(key)
         .first();
       return row ? Number(row.total) || 0 : 0;
+    },
+    async getAchievementState(key, day) {
+      await ready();
+      // One small read: current streak, today's claimed quests, and earned badges.
+      const row = await db
+        .prepare(
+          "SELECT (SELECT streak FROM login_streaks WHERE name_key = ? LIMIT 1) AS streak, (SELECT COUNT(*) FROM daily_quests WHERE name_key = ? AND day = ? AND claimed = 1) AS daily_claimed, (SELECT GROUP_CONCAT(achievement_id || '|' || earned_at, ',') FROM achievements WHERE name_key = ?) AS earned",
+        )
+        .bind(key, key, day, key)
+        .first();
+      const earned = [];
+      const text = row && typeof row.earned === 'string' ? row.earned : '';
+      for (const part of text.split(',')) {
+        if (!part) continue;
+        const at = part.lastIndexOf('|');
+        if (at <= 0) continue;
+        const earnedAt = Math.floor(Number(part.slice(at + 1)));
+        if (Number.isFinite(earnedAt) && earnedAt > 0) {
+          earned.push({ id: part.slice(0, at), earnedAt });
+        }
+      }
+      return {
+        streak: row ? Math.max(0, Math.floor(Number(row.streak) || 0)) : 0,
+        dailyClaimed: row ? Math.max(0, Math.min(DAILY_QUEST_COUNT, Number(row.daily_claimed) || 0)) : 0,
+        earned,
+      };
+    },
+    async grantAchievements(key, ids, now) {
+      await ready();
+      if (!Array.isArray(ids) || ids.length === 0) return true;
+      const statements = ids.map((id) =>
+        db
+          .prepare('INSERT OR IGNORE INTO achievements (name_key, achievement_id, earned_at) VALUES (?, ?, ?)')
+          .bind(key, id, now),
+      );
+      if (typeof db.batch === 'function') await db.batch(statements);
+      else {
+        for (const statement of statements) {
+          // eslint-disable-next-line no-await-in-loop
+          await statement.run();
+        }
+      }
+      return true;
     },
     async leaderboardRows() {
       await ready();
@@ -1246,7 +1323,17 @@ export async function getAccountProgress(store, { token, now = Date.now() } = {}
   await store.touchPresence(key, now);
   const row = await store.getProgress(key);
   const progress = applySpecialCards(name, normalizeProfile(row ? row.profile : null));
-  return { ok: true, name, progress, updatedAt: row ? row.updatedAt : null };
+  const achievementState =
+    typeof store.getAchievementState === 'function'
+      ? await store.getAchievementState(key, dayKey(now))
+      : { earned: [] };
+  return {
+    ok: true,
+    name,
+    progress,
+    updatedAt: row ? row.updatedAt : null,
+    achievements: achievementState.earned,
+  };
 }
 
 /**
@@ -1282,7 +1369,23 @@ export async function saveAccountProgress(
   }
   next = applySpecialCards(name, next);
   await store.putProgress(key, next, now);
-  return { ok: true, name, progress: next, updatedAt: now };
+  // Achievements are checked here, on the server save. One small check reads
+  // the server streak, today's claimed dailies and the badges already earned.
+  const achievementState =
+    typeof store.getAchievementState === 'function'
+      ? await store.getAchievementState(key, dayKey(now))
+      : { streak: 0, dailyClaimed: 0, earned: [] };
+  const facts = { streak: achievementState.streak, dailyClaimed: achievementState.dailyClaimed };
+  const earnedRows = Array.isArray(achievementState.earned) ? achievementState.earned : [];
+  const newAchievements = newlyEarned(next, facts, earnedRows);
+  if (newAchievements.length > 0 && typeof store.grantAchievements === 'function') {
+    await store.grantAchievements(key, newAchievements, now);
+  }
+  const achievements = [
+    ...earnedRows,
+    ...newAchievements.map((id) => ({ id, earnedAt: now })),
+  ];
+  return { ok: true, name, progress: next, updatedAt: now, achievements, newAchievements };
 }
 
 // ---------------------------------------------------------------------------

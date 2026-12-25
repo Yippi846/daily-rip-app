@@ -301,7 +301,7 @@ test('pending progress helpers keep unsynced saves per username across sign out 
 });
 
 test('d1 store adapter keeps progress in the progress table', async () => {
-  const tables = { usernames: new Map(), credentials: new Map(), sessions: new Map(), progress: new Map(), presence: new Map() };
+  const tables = { usernames: new Map(), credentials: new Map(), sessions: new Map(), progress: new Map(), presence: new Map(), achievements: new Map() };
   const db = {
     prepare(sql) {
       const stmt = {
@@ -338,6 +338,13 @@ test('d1 store adapter keeps progress in the progress table', async () => {
             tables.progress.set(key, { data, updated });
             return { meta: { changes: 1 } };
           }
+          if (sql.startsWith('INSERT OR IGNORE INTO achievements')) {
+            const [key, id, earnedAt] = stmt.args;
+            const rowKey = `${key}|${id}`;
+            if (tables.achievements.has(rowKey)) return { meta: { changes: 0 } };
+            tables.achievements.set(rowKey, { earnedAt });
+            return { meta: { changes: 1 } };
+          }
           throw new Error(`Unexpected SQL: ${sql}`);
         },
         async first() {
@@ -365,6 +372,14 @@ test('d1 store adapter keeps progress in the progress table', async () => {
           }
           if (sql.startsWith('SELECT COALESCE(SUM(cost), 0) AS total FROM shop_purchases')) {
             return { total: 0 };
+          }
+          if (sql.includes('AS daily_claimed')) {
+            const key = stmt.args[0];
+            const earned = [...tables.achievements.entries()]
+              .filter(([rowKey]) => rowKey.startsWith(`${key}|`))
+              .map(([rowKey, row]) => `${rowKey.slice(key.length + 1)}|${row.earnedAt}`)
+              .join(',');
+            return { streak: null, daily_claimed: 0, earned: earned || null };
           }
           throw new Error(`Unexpected SQL: ${sql}`);
         },

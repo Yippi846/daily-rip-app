@@ -87,6 +87,7 @@ import {
 } from './shop.js';
 import { LEADERBOARD_BOARDS } from './leaderboard.js';
 import { BINDER_TOTAL, binderSummary } from './binder.js';
+import { ACHIEVEMENTS, achievementRows, earnedMap, formatEarnedDate } from './achievements.js';
 
 const PVP_P2 = 'p2';
 
@@ -174,6 +175,18 @@ const daily = {
 };
 let dailyAnnounceDone = false;
 let dailyDayCheck = null;
+
+// Achievements come from the server save. The device save does not hold them.
+const achievements = { loaded: false, earned: [] };
+function applyAchievements(rows) {
+  const next = [...earnedMap(rows).entries()]
+    .map(([id, earnedAt]) => ({ id, earnedAt }))
+    .sort((a, b) => a.earnedAt - b.earnedAt);
+  const changed = JSON.stringify(next) !== JSON.stringify(achievements.earned);
+  achievements.loaded = true;
+  achievements.earned = next;
+  return changed;
+}
 
 // Coin shop state.
 let shopBusy = false;
@@ -291,12 +304,19 @@ async function syncProgress({ quiet = false } = {}) {
   if (result && result.ok && result.progress) {
     const merged = mergeProfiles(profile, result.progress);
     const changed = JSON.stringify(merged) !== JSON.stringify(profile);
+    const achievementsChanged = Array.isArray(result.achievements)
+      ? applyAchievements(result.achievements)
+      : false;
     if (changed) {
       profile = merged;
       profileRev += 1;
       storage.setItem(STORAGE_KEY, JSON.stringify(profile));
-      refreshAfterSync();
     }
+    if (Array.isArray(result.newAchievements) && result.newAchievements.length > 0) {
+      const first = ACHIEVEMENTS.find((item) => item.id === result.newAchievements[0]);
+      if (first) toast(`🏅 Achievement earned: ${first.name}`);
+    }
+    if (changed || achievementsChanged) refreshAfterSync();
     const again = progressDirty || profileRev !== revAtStart;
     progressDirty = false;
     syncOfflineNotified = false;
@@ -341,6 +361,7 @@ async function resetProgressEverywhere() {
     return false;
   }
   profile = normalizeProfile(result.progress);
+  if (Array.isArray(result.achievements)) applyAchievements(result.achievements);
   profileRev += 1;
   storage.setItem(STORAGE_KEY, JSON.stringify(profile));
   clearPendingProgress(storage, username);
@@ -929,6 +950,8 @@ async function signOutNow({ notifyServer = true } = {}) {
   shopBusy = false;
   shopError = '';
   shopReveal = null;
+  achievements.loaded = false;
+  achievements.earned = [];
   leaderboard.loaded = false;
   leaderboard.loading = false;
   leaderboard.error = '';
@@ -2486,7 +2509,7 @@ async function finishOnlineReplay() {
     } else if (won) {
       const result = await onlineClient.claimReward(online.code, online.token);
       if (result && result.ok && result.won && result.granted) {
-        profile = recordBattle(profile, { won: true, reward: true });
+        profile = recordBattle(profile, { won: true, reward: true, online: true });
         saveProfile();
         online.resultReward = true;
       } else if (!result || !result.ok) {
@@ -3540,6 +3563,39 @@ async function loadLeaderboard() {
   if (tab === 'leaderboard') renderLeaderboard();
 }
 
+function achievementsHtml() {
+  if (!achievements.loaded) {
+    return '<p class="muted ach-note">Achievements load from your account when you are online.</p>';
+  }
+  const facts = {
+    streak: daily.streak.count,
+    dailyClaimed: daily.quests.filter((quest) => quest.claimed).length,
+  };
+  const rows = achievementRows(profile, facts, achievements.earned);
+  return rows
+    .map((item) => {
+      const pct = Math.round((item.value / item.target) * 100);
+      const date = item.earned ? formatEarnedDate(item.earnedAt) : '';
+      return `
+        <div class="ach-card ${item.earned ? 'earned' : 'locked'}" data-achievement="${esc(item.id)}">
+          <div class="ach-icon" aria-hidden="true">${item.icon}</div>
+          <div class="ach-body">
+            <div class="ach-top">
+              <span class="ach-name">${esc(item.name)}</span>
+              <span class="ach-state">${item.earned ? 'Earned' : 'Locked'}</span>
+            </div>
+            <p class="ach-desc">${esc(item.description)}</p>
+            <div class="ach-progress">
+              <div class="ach-bar"><span style="width:${pct}%"></span></div>
+              <span class="ach-progress-text">${esc(item.progressText)}</span>
+            </div>
+            ${item.earned ? `<div class="ach-date">Earned ${esc(date)}</div>` : ''}
+          </div>
+        </div>`;
+    })
+    .join('');
+}
+
 function renderProfile() {
   const record = profile.record;
   const battles = record.wins + record.losses;
@@ -3566,6 +3622,11 @@ function renderProfile() {
       <div class="row" style="margin-top:12px">
         <button type="button" class="btn small ghost" data-action="sign-out">Sign out</button>
       </div>
+    </section>
+
+    <section class="panel" style="margin-top:14px">
+      <div class="section-title">🏅 Achievements <span class="ach-total">${achievements.earned.length} / ${ACHIEVEMENTS.length} earned</span></div>
+      <div class="ach-list" id="achievementsList">${achievementsHtml()}</div>
     </section>
 
     <section class="panel" style="margin-top:14px">

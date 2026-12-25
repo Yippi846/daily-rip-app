@@ -880,3 +880,42 @@ h1, h2, h3, p { margin: 0; }
   .binder-tile .ct-qty { right: 6px; }
   .binder-controls { padding: 8px; }
 }
+
+/* ---- 1.20.0: achievements in the Profile tab ---- */
+.ach-total { float: right; margin-left: 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.ach-note { font-size: 13px; }
+.ach-list { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.ach-card {
+  display: flex; align-items: flex-start; gap: 10px;
+  min-width: 0; padding: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.ach-card.earned { border-color: #5b4a1f; background: #191a17; }
+.ach-icon {
+  flex: 0 0 40px; width: 40px; height: 40px;
+  display: grid; place-items: center;
+  font-size: 21px; line-height: 1;
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  filter: grayscale(1); opacity: 0.65;
+}
+.ach-card.earned .ach-icon { filter: none; opacity: 1; background: #2a2514; border-color: #6b5720; }
+.ach-body { flex: 1; min-width: 0; }
+.ach-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 8px; flex-wrap: wrap; }
+.ach-name { font-size: 14px; font-weight: 800; overflow-wrap: anywhere; }
+.ach-state { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); }
+.ach-card.earned .ach-state { color: var(--gold); }
+.ach-desc { margin-top: 2px; font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.ach-progress { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.ach-bar { flex: 1 1 80px; min-width: 60px; height: 6px; overflow: hidden; background: var(--surface-3); border-radius: 99px; }
+.ach-bar span { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.ach-card.earned .ach-bar span { background: var(--gold); }
+.ach-progress-text { font-size: 11.5px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ach-card.earned .ach-progress-text { color: var(--text); }
+.ach-date { margin-top: 4px; font-size: 11.5px; color: var(--gold); }
+@media (min-width: 700px) {
+  .ach-list { grid-template-columns: 1fr 1fr; }
+}

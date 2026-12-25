@@ -41,6 +41,9 @@ export function defaultProfile() {
     // A save from another device with an older time stamp cannot bring a
     // traded-away card back or undo a card received in a trade.
     traded: {},
+    // Small flags for achievements. Old saves default to false / zero.
+    ripAllUsed: false,
+    onlineWins: 0,
     record: { wins: 0, losses: 0, streak: 0, bestStreak: 0 },
   };
 }
@@ -109,6 +112,8 @@ export function normalizeProfile(raw) {
   // Card levels and evolved forms. Band cards and unknown ids are dropped.
   const { levels, evolved } = normalizeUpgrades(raw.levels, raw.evolved);
   const variants = normalizeVariants(raw.variants);
+  const ripAllUsed = raw.ripAllUsed === true;
+  const onlineWins = Math.max(0, Math.floor(Number(raw.onlineWins) || 0));
   // Every coin spent on upgrades is also in the coinsSpent counter.
   const spentOnUpgrades = upgradeSpend({ levels, evolved });
   const coinsSpent = Math.max(coins.spent, spentOnUpgrades);
@@ -129,6 +134,8 @@ export function normalizeProfile(raw) {
     evolved,
     variants,
     traded,
+    ripAllUsed,
+    onlineWins,
     record: { wins, losses, streak, bestStreak },
   };
 }
@@ -237,6 +244,9 @@ export function openAllRipsForProfile(profile, now = new Date(), rng = Math.rand
     };
   }
 
+  // The "Rip all" button was used for at least one pack.
+  current = { ...current, ripAllUsed: true };
+
   // One row per card pulled in this run, with how many copies came out.
   const rows = [];
   const rowById = new Map();
@@ -281,18 +291,20 @@ export function openAllRipsForProfile(profile, now = new Date(), rng = Math.rand
  * `outcome` is { won, reward = true }. A win gives 25 coins and 1 extra rip
  * when `reward` is true. Pass-and-play battles use reward: false.
  */
-export function recordBattle(profile, { won, reward = true }) {
+export function recordBattle(profile, { won, reward = true, online = false }) {
   const current = normalizeProfile(profile);
   const record = { ...current.record };
   let coins = current.coins;
   let extraRips = current.extraRips;
   let coinsEarned = current.coinsEarned;
   let ripsEarned = current.ripsEarned;
+  let onlineWins = current.onlineWins;
 
   if (won) {
     record.wins += 1;
     record.streak += 1;
     record.bestStreak = Math.max(record.bestStreak, record.streak);
+    if (online) onlineWins += 1;
     if (reward) {
       coins += BATTLE_REWARD.coins;
       extraRips += BATTLE_REWARD.extraRips;
@@ -304,7 +316,7 @@ export function recordBattle(profile, { won, reward = true }) {
     record.streak = 0;
   }
 
-  return { ...current, record, coins, extraRips, coinsEarned, ripsEarned };
+  return { ...current, record, coins, extraRips, coinsEarned, ripsEarned, onlineWins };
 }
 
 /**
@@ -440,6 +452,8 @@ export function mergeProfiles(a, b) {
     evolved,
     variants,
     traded,
+    ripAllUsed: left.ripAllUsed || right.ripAllUsed,
+    onlineWins: Math.max(left.onlineWins, right.onlineWins),
     record: {
       wins: Math.max(left.record.wins, right.record.wins),
       losses: Math.max(left.record.losses, right.record.losses),
