@@ -1,0 +1,35 @@
+name: Fix social row contrast 1.21.0
+
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Decode and apply the patch
+        run: |
+          set -euo pipefail
+          sed 's/^DATA://' .daily-patch/gift121c.00 | base64 -d | gunzip > /tmp/gift121c.patch
+          patch -p1 --batch --forward < /tmp/gift121c.patch
+          grep -q 'color: #1b1236' app/styles.css
+      - name: Install packages and run tests
+        run: npm ci && npm test
+      - name: Commit the fix and remove this workflow
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git rm .github/workflows/gift121c.yml .daily-patch/gift121c.00
+          git commit -m 'Fix text contrast on friend and gift rows [skip ci]'
+          git pull --rebase origin main || true
+          git push
