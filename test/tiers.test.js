@@ -40,6 +40,7 @@ import { ACHIEVEMENTS, achievementValues, newlyEarned } from '../app/js/achievem
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NEW_TIERS = ['mythic', 'ancient', 'celestial', 'divine'];
+const NEW_TIER_COUNTS = { mythic: 60, ancient: 45, celestial: 40, divine: 35 };
 const EXPECTED_COLORS = { mythic: '#ff4f7b', ancient: '#64d96b', celestial: '#22e0e6', divine: '#ffffff' };
 const A = 'user-a';
 const B = 'user-b';
@@ -71,13 +72,13 @@ test('four new tiers sit above Legendary in order with clear flat colours', () =
   }
 });
 
-test('80 new normal cards: 20 per new tier, own art and valid IDs', () => {
-  assert.equal(NORMAL_CARDS.length, 1080);
-  assert.equal(CARDS.length, 1086);
+test('new tier cards: 60 Mythic, 45 Ancient, 40 Celestial and 35 Divine, own art and valid IDs', () => {
+  assert.equal(NORMAL_CARDS.length, 1580);
+  assert.equal(CARDS.length, 1586);
   const ids = new Set();
   for (const tier of NEW_TIERS) {
     const list = NORMAL_CARDS.filter((card) => card.rarity === tier);
-    assert.equal(list.length, 20, `${tier} has 20 cards`);
+    assert.equal(list.length, NEW_TIER_COUNTS[tier], `${tier} has its full count`);
     for (const card of list) {
       assert.ok(!ids.has(card.id), `${card.id} unique`);
       ids.add(card.id);
@@ -87,9 +88,9 @@ test('80 new normal cards: 20 per new tier, own art and valid IDs', () => {
       }
     }
   }
-  assert.equal(ids.size, 80);
-  assert.equal(BINDER_TOTAL, 1080);
-  assert.equal(TOTAL_CARDS, 1080);
+  assert.equal(ids.size, 180);
+  assert.equal(BINDER_TOTAL, 1580);
+  assert.equal(TOTAL_CARDS, 1580);
 });
 
 test('new tiers have capped stat jumps, high power and no one-hit battles', () => {
@@ -251,25 +252,25 @@ test('new tiers follow normal trade and gift rules; only Sushi and the Queen car
   assert.ok(server.includes('card_not_tradable') && server.includes('card_not_giftable'), 'special card trade/gift errors stay');
 });
 
-test('binder shows x of 1080 owned and filters each new rarity', () => {
+test('binder shows x of 1580 owned and filters each new rarity', () => {
   const sample = Object.fromEntries(NEW_TIERS.map((tier) => [NORMAL_CARDS.find((c) => c.rarity === tier).id, 1]));
   const profile = { ...defaultProfile(), collection: sample };
   const all = binderSummary(profile);
-  assert.equal(all.total, 1080);
+  assert.equal(all.total, 1580);
   assert.equal(all.ownedCount, 4);
-  assert.equal(all.shown, 1080);
-  assert.equal(binderNumber(NORMAL_CARDS[1079]), '#1080');
+  assert.equal(all.shown, 1580);
+  assert.equal(binderNumber(NORMAL_CARDS[1579]), '#1580');
   for (const tier of NEW_TIERS) {
     const rows = binderSummary(profile, { rarity: tier });
-    assert.equal(rows.total, 1080, 'total stays 1080 when filtered');
-    assert.equal(rows.rows.length, 20, `${tier} filter shows 20 cards`);
+    assert.equal(rows.total, 1580, 'total stays 1580 when filtered');
+    assert.equal(rows.rows.length, NEW_TIER_COUNTS[tier], `${tier} filter shows all its cards`);
     assert.ok(rows.rows.every((row) => row.card.rarity === tier));
     assert.equal(rows.rows.filter((row) => row.owned).length, 1);
     assert.equal(rows.ownedCount, 4, 'owned count stays the full normal collection');
   }
 });
 
-test('achievements include new tier pull badges and the 1080 binder target', () => {
+test('achievements include new tier pull badges and the 1580 binder target', () => {
   assert.equal(ACHIEVEMENTS.length, 26);
   for (const id of ['mythic-pull', 'celestial-pull', 'divine-pull']) {
     const badge = ACHIEVEMENTS.find((a) => a.id === id);
@@ -277,8 +278,8 @@ test('achievements include new tier pull badges and the 1080 binder target', () 
     assert.equal(badge.target, 1);
   }
   const allBinder = ACHIEVEMENTS.find((a) => a.id === 'cards-500');
-  assert.equal(allBinder.target, 1080);
-  assert.match(allBinder.description, /1080/);
+  assert.equal(allBinder.target, 1580);
+  assert.match(allBinder.description, /1580/);
   const sample = Object.fromEntries(NEW_TIERS.map((tier) => [NORMAL_CARDS.find((c) => c.rarity === tier).id, 1]));
   const values = achievementValues({ ...defaultProfile(), collection: sample });
   assert.equal(values.mythic, 1);
@@ -289,4 +290,19 @@ test('achievements include new tier pull badges and the 1080 binder target', () 
   assert.ok(earned.includes('mythic-pull'));
   assert.ok(earned.includes('celestial-pull'));
   assert.ok(earned.includes('divine-pull'));
+});
+
+test('new Half B higher-tier cards come from the right tier packs', () => {
+  const newIds = new Set(NORMAL_CARDS.slice(1080).map((card) => card.id));
+  assert.equal(newIds.size, 500, 'cards #1081 to #1580 are the new Half B cards');
+  const rng = seededRng(77);
+  for (const pack of SHOP_PACKS) {
+    const seenNew = new Set();
+    for (let i = 0; i < 4000; i += 1) {
+      const rolled = rollShopPack(pack.id, rng);
+      assert.ok(rolled && rolled.card, `${pack.id} pack rolled`);
+      if (newIds.has(rolled.card.id)) seenNew.add(rolled.card.id);
+    }
+    assert.ok(seenNew.size > 0, `${pack.id} pack gives new Half B cards from its pool`);
+  }
 });

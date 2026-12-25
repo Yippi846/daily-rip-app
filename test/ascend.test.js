@@ -102,7 +102,7 @@ test('ascend rules: Stage 4 above Stage 3, 3 copies, kept costs and stats per ti
   assert.deepEqual(evolvedImage(card.id, 4), `images/ascended/${card.id}.jpg`);
 });
 
-test('all 1080 normal cards have unique Ascended names and distinct ascended JPEG art', () => {
+test('all 1580 normal cards have unique Ascended names and distinct ascended JPEG art', () => {
   const names = new Set();
   const otherNames = new Set();
   const hashes = new Set();
@@ -132,9 +132,9 @@ test('all 1080 normal cards have unique Ascended names and distinct ascended JPE
     stage3Hashes.add(h3);
     assert.notEqual(h, h3, `${card.id} ascended art differs from stage 3 art`);
   }
-  assert.equal(names.size, 1080);
-  assert.equal(otherNames.size, 2160);
-  assert.equal(hashes.size, 1080);
+  assert.equal(names.size, 1580);
+  assert.equal(otherNames.size, 3160);
+  assert.equal(hashes.size, 1580);
   for (const name of names) assert.ok(!otherNames.has(name), `${name} is a fresh Ascended name`);
   for (const h of hashes) assert.ok(!stage3Hashes.has(h));
 });
@@ -317,7 +317,7 @@ test('ascended saves load, merge and keep stage 4 without giving back spent copi
   assert.equal(cardProgress(round, card.id).name, `${evolvedName(card.id, 3)}, Ascended`);
 });
 
-test('binder filters Ascended cards, searches the new name and keeps the x of 1080 count', () => {
+test('binder filters Ascended cards, searches the new name and keeps the x of 1580 count', () => {
   const card = getCard('nibbles-sock-goblin');
   const profile = normalizeProfile({
     ...defaultProfile(),
@@ -325,11 +325,11 @@ test('binder filters Ascended cards, searches the new name and keeps the x of 10
     evolved: { [card.id]: 4, [NORMAL_CARDS[1].id]: 2 },
   });
   const all = binderSummary(profile);
-  assert.equal(all.total, 1080);
-  assert.equal(all.shown, 1080);
+  assert.equal(all.total, 1580);
+  assert.equal(all.shown, 1580);
   assert.equal(all.ownedCount, 2);
   const asc = binderSummary(profile, { stage: '4' });
-  assert.equal(asc.total, 1080);
+  assert.equal(asc.total, 1580);
   assert.equal(asc.ownedCount, 2, 'owned count stays for the full normal collection');
   assert.equal(asc.rows.length, 1);
   assert.equal(asc.rows[0].card.id, card.id);
@@ -343,12 +343,12 @@ test('binder filters Ascended cards, searches the new name and keeps the x of 10
   // Stage 2/3 rows are not marked as ascended.
   assert.equal(binderSummary(profile, { stage: '2' }).rows[0].ascended, false);
 
-  // Full 1080-card collection still shows 1080 of 1080 with Ascended cards inside.
+  // Full 1580-card collection still shows 1580 of 1580 with Ascended cards inside.
   const fullCollection = Object.fromEntries(NORMAL_CARDS.map((c) => [c.id, 1]));
   const fullEvolved = Object.fromEntries(NORMAL_CARDS.map((c) => [c.id, c.id === card.id ? 4 : 1]));
   const full = binderSummary({ ...defaultProfile(), collection: fullCollection, evolved: fullEvolved });
-  assert.equal(full.total, 1080);
-  assert.equal(full.ownedCount, 1080);
+  assert.equal(full.total, 1580);
+  assert.equal(full.ownedCount, 1580);
   assert.equal(full.rows.filter((row) => row.ascended).length, 1);
 });
 
@@ -535,8 +535,8 @@ test('the UI and rules explain Ascend, show the warning and marker, and handle o
   }
   assert.ok(css.includes('.ascended-badge') && css.includes('.binder-tile .ct-stage.is-ascended'));
   assert.ok(css.includes('.ascend-warning'));
-  assert.ok(sw.includes('daily-rip-web-v37'));
+  assert.ok(sw.includes('daily-rip-web-v38'));
   assert.ok(sw.includes("'images/ascended/nibbles-sock-goblin.jpg'"));
-  assert.equal((sw.match(/images\/ascended\//g) || []).length, 1080, 'all 1080 ascended images are cached offline');
+  assert.equal((sw.match(/images\/ascended\//g) || []).length, 1580, 'all 1580 ascended images are cached offline');
   assert.ok(existsSync(path.join(root, 'release-notes', '1.23.0.md')));
 });

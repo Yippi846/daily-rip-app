@@ -3744,7 +3744,7 @@ function renderLeaderboard() {
   const season = (data && data.season) || seasonForTime(Date.now());
   const boards = data ? (scope === 'season' ? data.seasonalBoards : data.boards) : null;
   const board = boards && Array.isArray(boards) ? boards.find((b) => b.id === active.id) : null;
-  const totalCards = data && data.totalCards ? data.totalCards : 1080;
+  const totalCards = data && data.totalCards ? data.totalCards : 1580;
   const pastSeasons = data && Array.isArray(data.pastSeasons) ? data.pastSeasons : [];
   const tabs = `
     <div class="seg three lb-tabs" role="tablist" aria-label="Leaderboards">
@@ -4032,7 +4032,7 @@ function renderProfile() {
         <h3>🎁 Daily rip</h3>
         <ul>
           <li>One free pack of 3 cards every day. The day resets at <b>00:00 UTC</b>.</li>
-          <li>The game has <b>1080 normal cards</b>: 430 Common, 400 Rare, 110 Epic, 60 Legendary, 20 Mythic, 20 Ancient, 20 Celestial and 20 Divine. Each normal card has two moves: <b>Attack</b> and one <b>ability</b>.</li>
+          <li>The game has <b>1580 normal cards</b>: 430 Common, 400 Rare, 360 Epic, 210 Legendary, 60 Mythic, 45 Ancient, 40 Celestial and 35 Divine. Each normal card has two moves: <b>Attack</b> and one <b>ability</b>.</li>
           <li>The four tiers above Legendary (Mythic, Ancient, Celestial and Divine) come only from their own Coin shop packs. The free daily rips and the Common, Rare and Epic packs stay as they are.</li>
           <li>Duplicates add up (×2, ×3, …). You keep every card you rip.</li>
           <li>Card 3 of every pack is never Common.</li>

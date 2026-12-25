@@ -364,8 +364,8 @@ test('a normal card vs a normal card cannot end in under 3 turns', () => {
     return battle;
   };
 
-  // Every normal card fights a spread of 20 defenders from all rarities (21,600 pairs).
-  const defenders = NORMAL_CARDS.filter((card, index) => index % 54 === 0);
+  // Every normal card fights a spread of 20 defenders from all rarities (31,600 pairs).
+  const defenders = NORMAL_CARDS.filter((card, index) => index % 83 === 0);
   assert.equal(defenders.length, 20);
   for (const attacker of NORMAL_CARDS) {
     for (const defender of defenders) {

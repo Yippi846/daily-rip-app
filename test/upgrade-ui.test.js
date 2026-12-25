@@ -393,7 +393,7 @@ test('the Ascend button turns 3 Stage 3 copies into an Ascended card with name, 
   assert.equal(saved.collection[card], 1);
   assert.equal(saved.coins, 560);
 
-  // Binder: Ascended chip, marker, art, and the x of 1080 count.
+  // Binder: Ascended chip, marker, art, and the x of 1580 count.
   const gotoCollection = {
     target: {
       closest: (selector) =>
@@ -404,7 +404,7 @@ test('the Ascend button turns 3 Stage 3 copies into an Ascended card with name, 
   const binder = elements.get('view').innerHTML;
   assert.ok(binder.includes('data-binder-stage="4"'), 'Ascended stage chip exists');
   assert.ok(binder.includes('>Ascended</button>'));
-  assert.ok(binder.includes('1</b> of 1080 owned'), 'owned count stays x of 1080');
+  assert.ok(binder.includes('1</b> of 1580 owned'), 'owned count stays x of 1580');
   assert.match(binder, /class="card-tile binder-tile r-common[^"]*evolved[^"]*ascended/, 'the binder tile has the ascended class');
   assert.ok(binder.includes('images/ascended/nibbles-sock-goblin.jpg'));
   assert.ok(binder.includes('Shade Empress, Ascended'));
@@ -420,7 +420,7 @@ test('the Ascend button turns 3 Stage 3 copies into an Ascended card with name, 
   const filtered = elements.get('view').innerHTML;
   assert.ok(filtered.includes('1 shown'), 'the Ascended filter shows one card');
   assert.ok(filtered.includes('Shade Empress, Ascended'));
-  assert.ok(filtered.includes('1</b> of 1080 owned'));
+  assert.ok(filtered.includes('1</b> of 1580 owned'));
 });
 
 test('the Ascend button gives clear messages for short copies and short coins', async (t) => {

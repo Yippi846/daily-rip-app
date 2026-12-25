@@ -163,10 +163,10 @@ export const ACHIEVEMENTS = [
   {
     id: 'cards-500',
     name: 'Full Binder',
-    description: 'Own all 1080 cards.',
+    description: 'Own all 1580 cards.',
     icon: '🗃️',
     metric: 'cards',
-    target: 1080,
+    target: 1580,
     unit: 'cards',
   },
   {
