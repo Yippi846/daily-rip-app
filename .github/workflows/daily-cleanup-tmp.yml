@@ -1,0 +1,55 @@
+name: Temp daily cleanup
+
+on:
+  workflow_dispatch:
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Delete the throwaway account and all its rows from live D1
+        run: |
+          set -euo pipefail
+          KEY="dlyajh49egvu"
+          node scripts/cf-create-db.mjs
+          run() { npx --yes wrangler@4 d1 execute daily-rip-online --remote --json --command "$1" --yes; }
+          run "DELETE FROM daily_quests WHERE name_key = '$KEY'"
+          run "DELETE FROM login_streaks WHERE name_key = '$KEY'"
+          run "DELETE FROM trade_offers WHERE from_key = '$KEY' OR to_key = '$KEY'"
+          run "DELETE FROM friends WHERE name_key = '$KEY' OR friend_key = '$KEY'"
+          run "DELETE FROM invites WHERE to_key = '$KEY'"
+          run "DELETE FROM presence WHERE name_key = '$KEY'"
+          run "DELETE FROM sessions WHERE name_key = '$KEY'"
+          run "DELETE FROM progress WHERE name_key = '$KEY'"
+          run "DELETE FROM credentials WHERE name_key = '$KEY'"
+          run "DELETE FROM usernames WHERE name_key = '$KEY'"
+          run "DELETE FROM signin_attempts WHERE limit_key = 'acct:$KEY'"
+          check() {
+            out=$(run "SELECT COUNT(*) AS c FROM $1")
+            echo "$1: $out"
+            echo "$out" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);const n=j[0].results[0].c;if(n!==0){console.error('NOT EMPTY: $1 =',n);process.exit(1);}console.log('OK $1 =',n);});"
+          }
+          check "usernames WHERE name_key = '$KEY'"
+          check "credentials WHERE name_key = '$KEY'"
+          check "sessions WHERE name_key = '$KEY'"
+          check "progress WHERE name_key = '$KEY'"
+          check "friends WHERE name_key = '$KEY' OR friend_key = '$KEY'"
+          check "presence WHERE name_key = '$KEY'"
+          check "invites WHERE to_key = '$KEY'"
+          check "trade_offers WHERE from_key = '$KEY' OR to_key = '$KEY'"
+          check "daily_quests WHERE name_key = '$KEY'"
+          check "login_streaks WHERE name_key = '$KEY'"
+          check "signin_attempts WHERE limit_key = 'acct:$KEY'"
+          echo "Checking sign-in now fails with 401:"
+          code=$(curl -s -o /tmp/signin.json -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'Origin: https://daily-rip.daily-rip-5e3e69.workers.dev' --data '{"name":"DlyAjh49egvu","password":"wrongpass1"}' https://daily-rip.daily-rip-5e3e69.workers.dev/api/account/signin)
+          cat /tmp/signin.json; echo
+          if [ "$code" != "401" ]; then echo "sign-in returned $code, expected 401"; exit 1; fi
+          echo "Cleanup OK"
