@@ -33,12 +33,12 @@ test('friends: add by username, see online/offline, remove; bad names are refuse
   assert.equal(list.ok, true);
   assert.deepEqual(list.friends, []);
 
-  assert.equal((await addFriend(store, { token: ani.token, name: 'Ani' })).error, 'friend_self');
-  assert.equal((await addFriend(store, { token: ani.token, name: 'Nobody' })).error, 'friend_not_found');
-  assert.equal((await addFriend(store, { token: ani.token, name: 'bad name!' })).error, 'username_invalid');
-  assert.equal((await addFriend(store, { token: 'wrong', name: 'Bob' })).error, 'bad_session');
+  assert.equal((await addFriend(store, { token: ani.token, name: 'Ani', now: t0 + 1000 })).error, 'friend_self');
+  assert.equal((await addFriend(store, { token: ani.token, name: 'Nobody', now: t0 + 1000 })).error, 'friend_not_found');
+  assert.equal((await addFriend(store, { token: ani.token, name: 'bad name!', now: t0 + 1000 })).error, 'username_invalid');
+  assert.equal((await addFriend(store, { token: 'wrong', name: 'Bob', now: t0 + 1000 })).error, 'bad_session');
 
-  const added = await addFriend(store, { token: ani.token, name: 'bob' });
+  const added = await addFriend(store, { token: ani.token, name: 'bob', now: t0 + 1000 });
   assert.equal(added.ok, true);
   assert.equal(added.friend.name, 'Bob');
   list = await getFriends(store, { token: ani.token, now: t0 + 1000 });
@@ -55,7 +55,7 @@ test('friends: add by username, see online/offline, remove; bad names are refuse
   list = await getFriends(store, { token: ani.token, now: t0 + ONLINE_WINDOW_MS + 7000 });
   assert.equal(list.friends[0].online, true);
 
-  const removed = await removeFriend(store, { token: ani.token, name: 'BOB' });
+  const removed = await removeFriend(store, { token: ani.token, name: 'BOB', now: t0 + ONLINE_WINDOW_MS + 8000 });
   assert.equal(removed.ok, true);
   list = await getFriends(store, { token: ani.token, now: t0 + ONLINE_WINDOW_MS + 8000 });
   assert.deepEqual(list.friends, []);

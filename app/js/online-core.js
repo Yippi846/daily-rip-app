@@ -58,6 +58,12 @@ export const PASSWORD_MIN = 6;
 export const PASSWORD_MAX = 128;
 export const PASSWORD_ITERATIONS = 100000;
 export const SESSION_TOKEN_BYTES = 32;
+// Sign-in sessions expire after 180 days. A new sign-in makes a new session.
+export const SESSION_TTL_MS = 180 * 24 * 60 * 60 * 1000;
+// Sign-in limits: too many wrong passwords lock the account or the address for 15 minutes.
+export const SIGNIN_WINDOW_MS = 15 * 60 * 1000;
+export const SIGNIN_MAX_FAILURES = 10;
+export const SIGNIN_MAX_IP_FAILURES = 30;
 
 export const ERROR_MESSAGES = {
   offline: 'Online play needs internet.',
@@ -68,6 +74,7 @@ export const ERROR_MESSAGES = {
   account_exists: 'That name already has an account. Sign in instead.',
   no_account: 'No account with that name. Create an account to make one.',
   bad_credentials: 'That username and password do not match. Try again.',
+  too_many_attempts: 'Too many wrong tries. Wait 15 minutes and try again.',
   bad_session: 'Sign in again.',
   bad_code: 'That code is not right. Check it and try again.',
   not_found: 'That code is not right. Check it and try again.',
@@ -253,6 +260,7 @@ export function memoryStore() {
   const friends = new Map();
   const presence = new Map();
   const invites = new Map();
+  const signinAttempts = new Map();
   const store = {
     usernames,
     rooms,
@@ -262,6 +270,7 @@ export function memoryStore() {
     friends,
     presence,
     invites,
+    signinAttempts,
     async init() {},
     async claimUsername(key, name, now) {
       if (usernames.has(key)) return false;
@@ -290,10 +299,22 @@ export function memoryStore() {
     },
     async getSession(tokenHash) {
       const row = sessions.get(tokenHash);
-      return row ? { nameKey: row.nameKey } : null;
+      return row ? { nameKey: row.nameKey, createdAt: row.createdAt } : null;
     },
     async deleteSession(tokenHash) {
       sessions.delete(tokenHash);
+      return true;
+    },
+    async getSigninAttempt(limitKey) {
+      const row = signinAttempts.get(limitKey);
+      return row ? { ...row } : null;
+    },
+    async putSigninAttempt(limitKey, row) {
+      signinAttempts.set(limitKey, { ...row });
+      return true;
+    },
+    async deleteSigninAttempt(limitKey) {
+      signinAttempts.delete(limitKey);
       return true;
     },
     async getProgress(key) {
@@ -407,6 +428,11 @@ export function d1Store(db) {
             'CREATE TABLE IF NOT EXISTS invites (to_key TEXT PRIMARY KEY, data TEXT NOT NULL, created_at INTEGER NOT NULL)',
           )
           .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS signin_attempts (limit_key TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL, locked_until INTEGER NOT NULL)',
+          )
+          .run();
       })().catch((error) => {
         schemaReady = null;
         throw error;
@@ -465,14 +491,37 @@ export function d1Store(db) {
     async getSession(tokenHash) {
       await ready();
       const row = await db
-        .prepare('SELECT name_key FROM sessions WHERE token_hash = ?')
+        .prepare('SELECT name_key, created_at FROM sessions WHERE token_hash = ?')
         .bind(tokenHash)
         .first();
-      return row ? { nameKey: row.name_key } : null;
+      return row ? { nameKey: row.name_key, createdAt: row.created_at } : null;
     },
     async deleteSession(tokenHash) {
       await ready();
       await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
+      return true;
+    },
+    async getSigninAttempt(limitKey) {
+      await ready();
+      const row = await db
+        .prepare('SELECT count, window_start, locked_until FROM signin_attempts WHERE limit_key = ?')
+        .bind(limitKey)
+        .first();
+      return row ? { count: row.count, windowStart: row.window_start, lockedUntil: row.locked_until } : null;
+    },
+    async putSigninAttempt(limitKey, row) {
+      await ready();
+      await db
+        .prepare(
+          'INSERT INTO signin_attempts (limit_key, count, window_start, locked_until) VALUES (?, ?, ?, ?) ON CONFLICT(limit_key) DO UPDATE SET count = excluded.count, window_start = excluded.window_start, locked_until = excluded.locked_until',
+        )
+        .bind(limitKey, row.count, row.windowStart, row.lockedUntil)
+        .run();
+      return true;
+    },
+    async deleteSigninAttempt(limitKey) {
+      await ready();
+      await db.prepare('DELETE FROM signin_attempts WHERE limit_key = ?').bind(limitKey).run();
       return true;
     },
     async getProgress(key) {
@@ -652,10 +701,50 @@ async function startSession(store, key, now) {
   return token;
 }
 
+// A valid hash that matches no password. Checking a wrong name against it does
+// the same slow work as a real check, so the reply time does not show if a name exists.
+const DUMMY_PASSWORD_HASH = `pbkdf2-sha256$${PASSWORD_ITERATIONS}$${'00'.repeat(16)}$${'00'.repeat(32)}`;
+
+function limitKeys(accountKey, ip) {
+  const keys = [{ key: `acct:${accountKey}`, max: SIGNIN_MAX_FAILURES }];
+  const address = String(ip ?? '').trim();
+  if (address) keys.push({ key: `ip:${address}`, max: SIGNIN_MAX_IP_FAILURES });
+  return keys;
+}
+
+function freshAttempt(row, now) {
+  if (!row) return { count: 0, windowStart: now, lockedUntil: 0 };
+  if (row.lockedUntil > 0 && now < row.lockedUntil) return row;
+  if (row.lockedUntil > 0 || now - row.windowStart >= SIGNIN_WINDOW_MS) {
+    return { count: 0, windowStart: now, lockedUntil: 0 };
+  }
+  return row;
+}
+
+async function signinLocked(store, keys, now) {
+  for (const { key } of keys) {
+    // eslint-disable-next-line no-await-in-loop
+    const row = freshAttempt(await store.getSigninAttempt(key), now);
+    if (row.lockedUntil > now) return true;
+  }
+  return false;
+}
+
+async function recordSigninFailure(store, keys, now) {
+  for (const { key, max } of keys) {
+    // eslint-disable-next-line no-await-in-loop
+    const row = freshAttempt(await store.getSigninAttempt(key), now);
+    row.count += 1;
+    if (row.count >= max) row.lockedUntil = now + SIGNIN_WINDOW_MS;
+    // eslint-disable-next-line no-await-in-loop
+    await store.putSigninAttempt(key, row);
+  }
+}
+
 /**
- * Create an account and sign in. The username is claimed for good (same rules as before).
- * If the name was saved before accounts existed (a username row without a password),
- * the first player who signs up with that name claims it with a new password.
+ * Create an account and sign in. A name that is already taken (even a name
+ * saved before passwords existed, with no password yet) is refused. Nobody can
+ * take over an old name by typing a new password.
  */
 export async function signUpAccount(store, { name, password, now = Date.now() } = {}) {
   const checked = validateUsername(name);
@@ -663,51 +752,61 @@ export async function signUpAccount(store, { name, password, now = Date.now() } 
   const pw = validatePassword(password);
   if (!pw.ok) return pw;
   const key = usernameKey(checked.name);
-  if (await store.getCredential(key)) return fail('account_exists');
+  if (await store.hasUsername(key)) return fail('account_exists');
   const created = await store.claimUsername(key, checked.name, now);
-  const canonical = created ? checked.name : await store.getName(key);
-  if (!canonical) return fail('server_error');
+  if (!created) return fail('account_exists');
   const stored = await store.putCredential(key, await hashPassword(pw.password), now);
   if (!stored) return fail('account_exists');
   const token = await startSession(store, key, now);
   await store.touchPresence(key, now);
-  return accountResult(canonical, token);
+  return accountResult(checked.name, token);
 }
 
 /**
- * Sign in with the username and password. Wrong details are refused.
- * A name saved before accounts existed (no password yet) is claimed by its first sign-in.
+ * Sign in with the username and password. Wrong details are refused with the
+ * same reply for a wrong password and an unknown name, so the reply does not
+ * show if a username exists. A name with no stored password cannot sign in.
+ * Too many wrong tries lock that account or that address for 15 minutes.
  */
-export async function signInAccount(store, { name, password, now = Date.now() } = {}) {
+export async function signInAccount(store, { name, password, now = Date.now(), ip = '' } = {}) {
   const checked = validateUsername(name);
   if (!checked.ok) return checked;
   const pw = validatePassword(password);
   if (!pw.ok) return pw;
   const key = usernameKey(checked.name);
+  const limits = limitKeys(key, ip);
+  if (await signinLocked(store, limits, now)) return fail('too_many_attempts');
   const canonical = await store.getName(key);
-  if (!canonical) return fail('no_account');
-  const credential = await store.getCredential(key);
-  if (credential) {
-    if (!(await verifyPassword(pw.password, credential.hash))) return fail('bad_credentials');
-  } else {
-    // Old username without a password: the first sign-in claims it with a new password.
-    const stored = await store.putCredential(key, await hashPassword(pw.password), now);
-    if (!stored) {
-      const current = await store.getCredential(key);
-      if (!current || !(await verifyPassword(pw.password, current.hash))) return fail('bad_credentials');
-    }
+  const credential = canonical ? await store.getCredential(key) : null;
+  let good = false;
+  if (credential) good = await verifyPassword(pw.password, credential.hash);
+  else await verifyPassword(pw.password, DUMMY_PASSWORD_HASH);
+  if (!good) {
+    await recordSigninFailure(store, limits, now);
+    return fail('bad_credentials');
   }
+  await store.deleteSigninAttempt(`acct:${key}`);
   const token = await startSession(store, key, now);
   await store.touchPresence(key, now);
   return accountResult(canonical, token);
 }
 
-/** Check a saved session token and return the signed-in name. */
+function sessionExpired(session, now) {
+  const created = Number(session && session.createdAt);
+  return !Number.isFinite(created) || now - created >= SESSION_TTL_MS;
+}
+
+/** Check a saved session token and return the signed-in name. Expired sessions stop working. */
 export async function getSessionAccount(store, { token, now = Date.now() } = {}) {
   const clean = typeof token === 'string' ? token.trim() : '';
   if (!clean) return fail('bad_session');
-  const session = await store.getSession(await sha256Hex(clean));
+  const tokenHash = await sha256Hex(clean);
+  const session = await store.getSession(tokenHash);
   if (!session) return fail('bad_session');
+  if (sessionExpired(session, now)) {
+    await store.deleteSession(tokenHash);
+    return fail('bad_session');
+  }
   const name = await store.getName(session.nameKey);
   if (!name) return fail('bad_session');
   await store.touchPresence(session.nameKey, now);
@@ -728,11 +827,16 @@ export async function signOutAccount(store, { token } = {}) {
 // Saved progress (collection, coins, rips and battle record) per account
 // ---------------------------------------------------------------------------
 
-async function sessionNameKey(store, token) {
+async function sessionNameKey(store, token, now = Date.now()) {
   const clean = typeof token === 'string' ? token.trim() : '';
   if (!clean) return null;
-  const session = await store.getSession(await sha256Hex(clean));
+  const tokenHash = await sha256Hex(clean);
+  const session = await store.getSession(tokenHash);
   if (!session) return null;
+  if (sessionExpired(session, now)) {
+    await store.deleteSession(tokenHash);
+    return null;
+  }
   return session.nameKey;
 }
 
@@ -757,7 +861,7 @@ function applySpecialCards(name, profile) {
 
 /** Read the saved progress of the signed-in account. */
 export async function getAccountProgress(store, { token, now = Date.now() } = {}) {
-  const key = await sessionNameKey(store, token);
+  const key = await sessionNameKey(store, token, now);
   if (!key) return fail('bad_session');
   const name = await store.getName(key);
   if (!name) return fail('bad_session');
@@ -776,7 +880,7 @@ export async function saveAccountProgress(
   store,
   { token, progress: raw, reset = false, now = Date.now() } = {},
 ) {
-  const key = await sessionNameKey(store, token);
+  const key = await sessionNameKey(store, token, now);
   if (!key) return fail('bad_session');
   const name = await store.getName(key);
   if (!name) return fail('bad_session');
@@ -1099,7 +1203,7 @@ function isOnline(lastSeen, now) {
 
 /** The signed-in player's friends (with online status) and any open invites. */
 export async function getFriends(store, { token, now = Date.now() } = {}) {
-  const key = await sessionNameKey(store, token);
+  const key = await sessionNameKey(store, token, now);
   if (!key) return fail('bad_session');
   const name = await store.getName(key);
   if (!name) return fail('bad_session');
@@ -1130,7 +1234,7 @@ export async function getFriends(store, { token, now = Date.now() } = {}) {
 }
 
 export async function addFriend(store, { token, name: rawName, now = Date.now() } = {}) {
-  const key = await sessionNameKey(store, token);
+  const key = await sessionNameKey(store, token, now);
   if (!key) return fail('bad_session');
   const me = await store.getName(key);
   if (!me) return fail('bad_session');
@@ -1148,8 +1252,8 @@ export async function addFriend(store, { token, name: rawName, now = Date.now() 
   return { ok: true, friend: { name: friendName, online: isOnline(lastSeen, now) } };
 }
 
-export async function removeFriend(store, { token, name: rawName } = {}) {
-  const key = await sessionNameKey(store, token);
+export async function removeFriend(store, { token, name: rawName, now = Date.now() } = {}) {
+  const key = await sessionNameKey(store, token, now);
   if (!key) return fail('bad_session');
   const checked = validateUsername(rawName);
   if (!checked.ok) return checked;
@@ -1160,7 +1264,7 @@ export async function removeFriend(store, { token, name: rawName } = {}) {
 
 /** Make a private room and send an invite to an online friend. Returns the host room. */
 export async function inviteFriend(store, { token, name: rawName, now = Date.now(), rng = Math.random } = {}) {
-  const key = await sessionNameKey(store, token);
+  const key = await sessionNameKey(store, token, now);
   if (!key) return fail('bad_session');
   const me = await store.getName(key);
   if (!me) return fail('bad_session');
@@ -1216,6 +1320,7 @@ function jsonResponse(body, status = 200) {
 function accountErrorStatus(error) {
   if (error === 'account_exists' || error === 'username_taken') return 409;
   if (error === 'bad_credentials' || error === 'bad_session') return 401;
+  if (error === 'too_many_attempts') return 429;
   return 400;
 }
 
@@ -1247,7 +1352,10 @@ export async function handleOnlineRequest(request, store, options = {}) {
     }
     if (request.method === 'POST' && path === '/api/account/signin') {
       const body = await readJson(request);
-      const result = await signInAccount(store, { name: body.name, password: body.password, now });
+      const ip =
+        request.headers.get('CF-Connecting-IP') ||
+        String(request.headers.get('X-Forwarded-For') || '').split(',')[0].trim();
+      const result = await signInAccount(store, { name: body.name, password: body.password, now, ip });
       return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
     }
     if (request.method === 'GET' && path === '/api/account') {
@@ -1330,7 +1438,7 @@ export async function handleOnlineRequest(request, store, options = {}) {
     }
     if (request.method === 'POST' && path === '/api/friends/remove') {
       const body = await readJson(request);
-      const result = await removeFriend(store, { token: body.token, name: body.name });
+      const result = await removeFriend(store, { token: body.token, name: body.name, now });
       return jsonResponse(result, result.ok ? 200 : 400);
     }
     if (request.method === 'POST' && path === '/api/friends/invite') {

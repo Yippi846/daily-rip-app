@@ -534,7 +534,7 @@ test('the account service saves stage 3 and online battles use the real stage 3 
   assert.equal(saved.progress.coins, 245);
   assert.equal(store.progress.get('ani').profile.evolved[card.id], 3);
 
-  const loaded = await getAccountProgress(store, { token: created.token });
+  const loaded = await getAccountProgress(store, { token: created.token, now: T0 + 15 });
   assert.equal(loaded.ok, true);
   assert.equal(loaded.progress.evolved[card.id], 3);
   assert.equal(loaded.progress.collection[card.id], 1);

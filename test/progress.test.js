@@ -76,7 +76,7 @@ test('progress is saved to the account and loads on another device', async () =>
   const store = memoryStore();
   const created = await signUpAccount(store, { name: 'Ani', password: PASSWORD, now: T0 });
   assert.equal(created.ok, true);
-  const empty = await getAccountProgress(store, { token: created.token });
+  const empty = await getAccountProgress(store, { token: created.token, now: T0 + 1 });
   assert.equal(empty.ok, true);
   assert.deepEqual(empty.progress, defaultProfile());
   assert.equal(empty.updatedAt, null);
@@ -97,12 +97,12 @@ test('progress is saved to the account and loads on another device', async () =>
 
   // A second device signs in with the same name and password and gets the save.
   const other = await signInAccount(store, { name: 'Ani', password: PASSWORD, now: T0 + 200 });
-  const loaded = await getAccountProgress(store, { token: other.token });
+  const loaded = await getAccountProgress(store, { token: other.token, now: T0 + 200 });
   assert.equal(loaded.ok, true);
   assert.deepEqual(loaded.progress, saved);
 
   // The first device's save was not changed by the second sign in.
-  assert.deepEqual((await getAccountProgress(store, { token: created.token })).progress, saved);
+  assert.deepEqual((await getAccountProgress(store, { token: created.token, now: T0 + 200 })).progress, saved);
 });
 
 test('offline play from two devices merges into the account without losing cards or wins', async () => {
@@ -139,11 +139,18 @@ test('offline play from two devices merges into the account without losing cards
   assert.deepEqual(again.progress, fromB.progress);
 });
 
-test('an old saved username keeps local progress when it is claimed for an account', async () => {
+test('an old saved username without a password cannot be claimed; a new account keeps local progress', async () => {
   const store = memoryStore();
   // Before accounts: an older app claimed the name without a password.
   await claimUsername(store, 'Ani', { now: T0 });
-  // The player has local progress on the device from single-player play.
+  // Nobody can take the old name over by signing in or creating it.
+  const taken = await signInAccount(store, { name: 'Ani', password: PASSWORD, now: T0 + 10 });
+  assert.equal(taken.ok, false);
+  assert.equal(taken.error, 'bad_credentials');
+  const takenUp = await signUpAccount(store, { name: 'Ani', password: PASSWORD, now: T0 + 11 });
+  assert.equal(takenUp.ok, false);
+  assert.equal(takenUp.error, 'account_exists');
+  // The player has local progress on the device from single-player play and makes a new account.
   const local = profileWith({
     coins: 75,
     extraRips: 1,
@@ -151,13 +158,13 @@ test('an old saved username keeps local progress when it is claimed for an accou
     collection: { 'nibbles-sock-goblin': 4, 'mochi-moth': 2 },
     record: { wins: 3, losses: 1, streak: 1, bestStreak: 2 },
   });
-  const claimed = await signInAccount(store, { name: 'Ani', password: PASSWORD, now: T0 + 10 });
+  const claimed = await signUpAccount(store, { name: 'Ani_2', password: PASSWORD, now: T0 + 12 });
   assert.equal(claimed.ok, true);
   assert.equal(claimed.granted, undefined);
   const uploaded = await saveAccountProgress(store, { token: claimed.token, progress: local, now: T0 + 20 });
   assert.equal(uploaded.ok, true);
   assert.deepEqual(uploaded.progress, local);
-  const loaded = await getAccountProgress(store, { token: claimed.token });
+  const loaded = await getAccountProgress(store, { token: claimed.token, now: T0 + 20 });
   assert.deepEqual(loaded.progress, local);
 });
 
@@ -169,9 +176,9 @@ test('Reset all progress clears the account save, and needs a valid session', as
   const reset = await saveAccountProgress(store, { token, progress: defaultProfile(), reset: true, now: T0 + 20 });
   assert.equal(reset.ok, true);
   assert.deepEqual(reset.progress, defaultProfile());
-  assert.deepEqual((await getAccountProgress(store, { token })).progress, defaultProfile());
+  assert.deepEqual((await getAccountProgress(store, { token, now: T0 + 20 })).progress, defaultProfile());
 
-  assert.equal((await getAccountProgress(store, { token: 'not a token' })).error, 'bad_session');
+  assert.equal((await getAccountProgress(store, { token: 'not a token', now: T0 + 20 })).error, 'bad_session');
   assert.equal((await saveAccountProgress(store, { token: '', progress: busy })).error, 'bad_session');
   assert.equal((await saveAccountProgress(store, { token: 'bad', progress: busy, reset: true })).ok, false);
 });
@@ -348,9 +355,9 @@ test('d1 store adapter keeps progress in the progress table', async () => {
             const row = tables.credentials.get(stmt.args[0]);
             return row ? { password_hash: row.hash } : null;
           }
-          if (sql.startsWith('SELECT name_key FROM sessions')) {
+          if (sql.startsWith('SELECT name_key, created_at FROM sessions')) {
             const row = tables.sessions.get(stmt.args[0]);
-            return row ? { name_key: row.nameKey } : null;
+            return row ? { name_key: row.nameKey, created_at: row.created } : null;
           }
           if (sql.startsWith('SELECT data, updated_at FROM progress')) {
             const row = tables.progress.get(stmt.args[0]);
@@ -369,7 +376,7 @@ test('d1 store adapter keeps progress in the progress table', async () => {
   assert.equal(saved.ok, true);
   assert.ok(tables.progress.has('ani'));
   assert.equal(totalCards(JSON.parse(tables.progress.get('ani').data)), 2);
-  const loaded = await getAccountProgress(store, { token: created.token });
+  const loaded = await getAccountProgress(store, { token: created.token, now: T0 + 10 });
   assert.deepEqual(loaded.progress, progress);
   assert.equal(loaded.updatedAt, T0 + 10);
 });

@@ -4,16 +4,14 @@
 //   without running this code.
 // - /api/* is the small online service (accounts, saved progress, rooms,
 //   friends, lobbies) in the D1 database (binding DB).
-// - /api/export dumps the player tables for a move to another account. It needs
-//   the secret EXPORT_TOKEN.
-import { handleExportRequest, handleOnline } from '../app/js/online-core.js';
+// There is no export or admin route here. Player data cannot be downloaded from
+// this Worker. The old Freebuff backup site keeps its secret-protected export
+// route; it is not part of this Worker.
+import { handleOnline } from '../app/js/online-core.js';
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === '/api/export') {
-      return handleExportRequest(request, env.DB, env.EXPORT_TOKEN);
-    }
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
       return handleOnline(request, env.DB);
     }

@@ -21,6 +21,7 @@ export const ONLINE_MESSAGES = {
   account_exists: 'That name already has an account. Sign in instead.',
   no_account: 'No account with that name. Create an account to make one.',
   bad_credentials: 'That username and password do not match. Try again.',
+  too_many_attempts: 'Too many wrong tries. Wait 15 minutes and try again.',
   bad_session: 'Sign in again.',
   bad_code: 'That code is not right. Check it and try again.',
   not_found: 'That code is not right. Check it and try again.',

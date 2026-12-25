@@ -525,8 +525,8 @@ function renderAuth() {
         ${legacyName
           ? `<p class="special-note">You played as <b>${esc(legacyName)}</b> before. ${
               signup
-                ? 'Create the account with that name and a new password to claim it.'
-                : 'Sign in with that name and a new password to claim it.'
+                ? 'Create the account with that name and a new password if the name is free.'
+                : 'Sign in with that name and its password.'
             }</p>`
           : ''}
       </div>

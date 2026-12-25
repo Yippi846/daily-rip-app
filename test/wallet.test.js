@@ -160,7 +160,7 @@ test('offline spend from one device is kept when it syncs with the account, and 
   assert.equal(stale.progress.extraRips, 34, 'a stale save never brings the ticket back');
 
   // A second device signs in and loads 34.
-  const loaded = await getAccountProgress(store, { token });
+  const loaded = await getAccountProgress(store, { token, now: T0 + 30 });
   assert.equal(loaded.progress.extraRips, 34);
 
   // Coins spent on the device also stick after sync and on the second device.
@@ -168,7 +168,7 @@ test('offline spend from one device is kept when it syncs with the account, and 
   assert.equal(bought.ok, true);
   const syncedCoins = await saveAccountProgress(store, { token, progress: bought.profile, now: T0 + 40 });
   assert.equal(syncedCoins.progress.coins, 40);
-  assert.equal((await getAccountProgress(store, { token })).progress.coins, 40);
+  assert.equal((await getAccountProgress(store, { token, now: T0 + 50 })).progress.coins, 40);
   const staleCoins = await saveAccountProgress(store, { token, progress: oldSave(35, 100), now: T0 + 50 });
   assert.equal(staleCoins.progress.coins, 40, 'a stale coin balance never comes back');
   assert.equal(staleCoins.progress.extraRips, 34);

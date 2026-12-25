@@ -52,9 +52,9 @@ This project is a port of the rules and the original 19 cards from the Discord b
   - Signing in or creating an account needs internet. After that, the signed-in player can
     play offline.
   - **Existing players:** a username saved by an older version (for example from the Online
-    tab) had no password. The first time that name signs in or creates an account with a new
-    password, the name is claimed with that password. The game shows the old name on the
-    sign-in screen to make this easy. If the name was never saved, just create an account.
+    tab) had no password. A name with no password cannot be signed in to or claimed by typing
+    a new password, so nobody can take over an old name. The game shows the old name on the
+    sign-in screen; create an account with a new name to keep the local progress.
   - The `Freddie_Mercury` account still gets the four Untouchable band cards when Ani creates
     it with a password (or signs in to it).
 - **Daily rip** – one free pack of 3 cards per day. The first two cards use normal odds
@@ -201,7 +201,10 @@ An older copy stays on Freebuff Sites at <https://daily-rip-ivlhbq.freebuff.site
   rewarded flag). A room expires 10 minutes after it is made; old rows are cleaned up later.
   `credentials` holds each account's salted PBKDF2-SHA256 password hash (100,000 rounds, a new
   random salt per account; the plain password is never stored or sent back). `sessions` holds
-  SHA-256 hashes of the sign-in session tokens. Session tokens stay valid until sign out.
+  SHA-256 hashes of the sign-in session tokens. Session tokens are 32 random bytes (64 hex
+  characters) and expire after 180 days or at sign out. `signin_attempts` holds the sign-in
+  failure counters: 10 wrong passwords on one account, or 30 wrong passwords from one address,
+  lock sign-in for 15 minutes (`too_many_attempts`, HTTP 429).
   `progress` holds each account's saved progress as JSON (`name_key`, `data`, `updated_at`):
   collection, coins and extra rips (with `coinsEarned`, `coinsSpent`, `ripsEarned` and
   `ripsSpent` counters), `lastRipDay`, and the battle record. The four band cards are
@@ -216,12 +219,16 @@ An older copy stays on Freebuff Sites at <https://daily-rip-ivlhbq.freebuff.site
 - **Account routes:** `POST /api/account/signup` `{ name, password }` creates the account and
   returns `{ ok, name, token, granted? }`; `POST /api/account/signin` `{ name, password }` signs
   in on any device; `GET /api/account?token=..` checks a saved session; `POST /api/account/signout`
-  `{ token }` ends that session. A wrong password gives `bad_credentials`, an unknown name
-  gives `no_account`, a name that already has an account gives `account_exists` (HTTP 409).
+  `{ token }` ends that session. A wrong password and an unknown or passwordless name all give
+  the same `bad_credentials` reply (HTTP 401), so sign-in does not show if a username exists.
+  A name that already has a username row gives `account_exists` on sign up (HTTP 409).
 - **Old usernames without a password:** a name claimed before accounts existed (a `usernames` row
-  with no `credentials` row) is claimed by the first sign-in or sign-up with that name, using
-  the password typed. After that the password is locked to the account. `POST /api/username`
-  stays for older app versions; the 1.12.0 app does not call it.
+  with no `credentials` row) cannot be signed in to or claimed. Nobody can set a password on it
+  by signing in or signing up. `POST /api/username` stays for older app versions; the 1.12.0
+  app does not call it.
+- **No export route on Cloudflare:** the Cloudflare Worker (`site/cloudflare-worker.js`) has no
+  `/api/export` or admin route. Only the old Freebuff backup site keeps the secret-protected
+  export route.
 - **Freddie_Mercury card rule:** claiming the username `Freddie_Mercury` returns
   `granted: ["freddie-mercury", "brian-may", "roger-taylor", "john-deacon"]` once.
   `GET /api/grant?name=..` returns these four cards only for that username (an empty list for
@@ -257,6 +264,17 @@ An older copy stays on Freebuff Sites at <https://daily-rip-ivlhbq.freebuff.site
   `npm run cf:create-db` (creates the D1 database and writes its id in `wrangler.jsonc`),
   `npm run cf:deploy` (`wrangler deploy`), `npm run cf:export -- <url> d1-export.json`,
   `npm run cf:import -- d1-export.json d1-import.sql --run`.
+- **Deploy from GitHub Actions (phone friendly):** `.github/workflows/cloudflare.yml`
+  runs on push to `main` (paths `app/**`, `site/**`, `scripts/cf-create-db.mjs`,
+  `scripts/schema.sql`, `wrangler.jsonc`, the workflow) and by hand from the Actions tab.
+  It needs two GitHub repository secrets: `CLOUDFLARE_API_TOKEN` (Edit Cloudflare
+  Workers + Account D1 Edit) and `CLOUDFLARE_ACCOUNT_ID`. The workflow fails with a
+  plain note in the run summary when a secret is missing or refused. It finds or
+  creates the D1 database `daily-rip-online`, writes its id into `wrangler.jsonc`,
+  applies `scripts/schema.sql`, runs `wrangler deploy`, then checks the new
+  `https://daily-rip.<name>.workers.dev` address (home page, `/api/health`, a card
+  picture, `/version.json`) and puts the address in the run summary. The release
+  workflow is separate and unchanged.
 - **Secrets:** set `EXPORT_TOKEN` on the Worker (`npx --yes wrangler@4 secret put EXPORT_TOKEN`)
   to turn on the export route. Without it `/api/export` answers 404. With a wrong or missing
   `Authorization: Bearer <token>` header it answers 401. The route returns every player table
@@ -517,18 +535,19 @@ npm test
   Will Rock You; John: You're My Best Friend and I Want to Break Free) work and can be chosen
   on every turn, the holographic border class is only on these four cards (normal cards
   unchanged), no sound, never in packs, Rip all or computer picks, all four cards granted only
-  by claiming `Freddie_Mercury` (also through `GET /api/grant`), other names get nothing, online
+  by creating the `Freddie_Mercury` account (also through `GET /api/grant`), other names get nothing, online
   pick is refused for other players, the battle shows the photo card, Untouchable takes no
   damage and cannot be stunned or drained for each card, a 3939 vs 3939 battle ends cleanly as
   a draw at the move limit, and the computer does not crash against 3939.
-- `test/auth.test.js` – sign up, sign in on any device, wrong password and unknown name
-  refused, password hashes are salted PBKDF2 and never plain text, the session token is stored
-  hashed, sessions stay valid after reopening and stop after sign out, `Freddie_Mercury` still
-  gets the four band cards, old saved names are claimed on first sign in or sign up, HTTP routes
-  and status codes, offline messages, D1 store adapter.
+- `test/auth.test.js` – sign up, sign in on any device, wrong password and unknown name get the
+  same refusal, password hashes are salted PBKDF2 and never plain text, the session token is
+  stored hashed and expires after 180 days, sessions stay valid after reopening and stop after
+  sign out, too many wrong tries lock the account and the address, `Freddie_Mercury` still gets
+  the four band cards, old names without a password cannot be claimed, HTTP routes and status
+  codes, offline messages, D1 store adapter.
 - `test/progress.test.js` – progress saved to the account and loaded on another device,
   merging offline saves from two devices without losing cards, coins, rips or wins, old
-  usernames keeping local progress when claimed, Reset all progress, band cards only in the
+  names without a password cannot be claimed and a new account keeps local progress, Reset all progress, band cards only in the
   `Freddie_Mercury` account save, progress HTTP routes and status codes, client calls, pending
   unsynced progress across sign out and sign in, D1 store adapter.
 - `test/wallet.test.js` – the earned/spent wallet counters for coins and extra rips: an old

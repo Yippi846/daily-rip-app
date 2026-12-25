@@ -132,7 +132,7 @@ test('export route needs the worker secret and the right token', async () => {
   assert.equal(noDb.status, 503);
 });
 
-test('Cloudflare Worker serves static assets, the online route and the export route', async () => {
+test('Cloudflare Worker serves static assets and the online route, and has no export route', async () => {
   const db = fakeExportDb({ usernames: [{ name_key: 'ani', name: 'Ani' }] });
   const assetCalls = [];
   const env = {
@@ -154,14 +154,18 @@ test('Cloudflare Worker serves static assets, the online route and the export ro
   assert.equal(card.status, 200);
   assert.deepEqual(assetCalls, ['/', '/images/cards/nibbles-sock-goblin.jpg']);
 
+  // No export route on the Cloudflare Worker, even when EXPORT_TOKEN is set.
   const exportNoToken = await worker.fetch(new Request('https://daily-rip.ani.workers.dev/api/export'), env);
-  assert.equal(exportNoToken.status, 401);
+  assert.equal(exportNoToken.status, 404);
+  assert.equal((await exportNoToken.json()).error, 'not_found');
   const exported = await worker.fetch(
     new Request('https://daily-rip.ani.workers.dev/api/export', { headers: { Authorization: 'Bearer top-secret' } }),
     env,
   );
-  assert.equal(exported.status, 200);
-  assert.equal((await exported.json()).tables[0].rows[0].name, 'Ani');
+  assert.equal(exported.status, 404);
+  const exportBody = await exported.json();
+  assert.equal(exportBody.ok, false);
+  assert.equal(exportBody.tables, undefined);
 
   // No D1 binding: the online route answers with the plain "no service" message.
   const noDb = await worker.fetch(new Request('https://daily-rip.ani.workers.dev/api/health'), {

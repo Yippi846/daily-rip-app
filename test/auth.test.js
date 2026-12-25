@@ -2,8 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SPECIAL_CARD_IDS } from '../app/js/cards.js';
 import {
+  SESSION_TTL_MS,
+  SIGNIN_MAX_FAILURES,
+  SIGNIN_MAX_IP_FAILURES,
+  SIGNIN_WINDOW_MS,
   claimUsername,
   d1Store,
+  getAccountProgress,
   getSessionAccount,
   handleOnlineRequest,
   hashPassword,
@@ -90,18 +95,19 @@ test('sign in works on any device with the same username and password, and refus
   assert.equal(second.ok, true);
   assert.equal(second.name, 'Ani');
   assert.notEqual(second.token, created.token);
-  assert.equal((await getSessionAccount(store, { token: created.token })).name, 'Ani');
-  assert.equal((await getSessionAccount(store, { token: second.token })).name, 'Ani');
+  assert.equal((await getSessionAccount(store, { token: created.token, now: T0 + 10 })).name, 'Ani');
+  assert.equal((await getSessionAccount(store, { token: second.token, now: T0 + 10 })).name, 'Ani');
 
   const wrong = await signInAccount(store, { name: 'Ani', password: 'not the password', now: T0 + 20 });
   assert.equal(wrong.ok, false);
   assert.equal(wrong.error, 'bad_credentials');
   assert.equal(wrong.message, 'That username and password do not match. Try again.');
 
+  // An unknown name gets the same reply as a wrong password, so the reply does not show if a name exists.
   const unknown = await signInAccount(store, { name: 'Nobody', password: PASSWORD, now: T0 + 30 });
   assert.equal(unknown.ok, false);
-  assert.equal(unknown.error, 'no_account');
-  assert.equal(unknown.message, 'No account with that name. Create an account to make one.');
+  assert.equal(unknown.error, 'bad_credentials');
+  assert.equal(unknown.message, wrong.message);
 
   // The result never gives back the password or the hash.
   assert.ok(!JSON.stringify([second, wrong, unknown]).includes(PASSWORD));
@@ -119,15 +125,15 @@ test('sessions stay valid after reopening and stop working after sign out', asyn
   // Reopen the app: the saved session is read back.
   const auth = loadAuth(storage);
   assert.deepEqual(auth, { username: 'Ani', token: created.token });
-  assert.equal((await getSessionAccount(store, { token: auth.token })).ok, true);
+  assert.equal((await getSessionAccount(store, { token: auth.token, now: T0 + 10 })).ok, true);
 
   // A second device signs in too. Signing out on the first device leaves the second signed in.
   const second = await signInAccount(store, { name: 'Ani', password: PASSWORD, now: T0 + 10 });
   await signOutAccount(store, { token: auth.token });
-  const gone = await getSessionAccount(store, { token: auth.token });
+  const gone = await getSessionAccount(store, { token: auth.token, now: T0 + 10 });
   assert.equal(gone.ok, false);
   assert.equal(gone.error, 'bad_session');
-  assert.equal((await getSessionAccount(store, { token: second.token })).ok, true);
+  assert.equal((await getSessionAccount(store, { token: second.token, now: T0 + 10 })).ok, true);
 
   // Sign out also works with no token or an unknown token, without errors.
   assert.deepEqual(await signOutAccount(store, { token: '' }), { ok: true });
@@ -153,7 +159,7 @@ test('Freddie_Mercury keeps the four band cards when Ani creates it with a passw
   assert.equal(signedIn.ok, true);
   assert.equal(signedIn.name, 'Freddie_Mercury');
   assert.deepEqual(signedIn.granted, SPECIAL_CARD_IDS);
-  const session = await getSessionAccount(store, { token: signedIn.token });
+  const session = await getSessionAccount(store, { token: signedIn.token, now: T0 + 10 });
   assert.deepEqual(session.granted, SPECIAL_CARD_IDS);
 
   // Nobody else gets them, and nobody else can sign up with that name now.
@@ -168,33 +174,90 @@ test('Freddie_Mercury keeps the four band cards when Ani creates it with a passw
   assert.equal(wrong.error, 'bad_credentials');
 });
 
-test('old saved usernames without a password: the first sign in or sign up claims the name', async () => {
+test('an old name without a password cannot be claimed by signing in or signing up', async () => {
   // A name saved by an older version (no password yet).
   const store = memoryStore();
   assert.equal((await claimUsername(store, 'Ani', { now: T0 })).ok, true);
 
-  // Signing in without a password yet claims the name with the typed password.
+  // Nobody can set a password on it by signing in.
   const claimed = await signInAccount(store, { name: 'Ani', password: PASSWORD, now: T0 + 10 });
-  assert.equal(claimed.ok, true);
-  assert.equal(claimed.name, 'Ani');
-  assert.equal((await getSessionAccount(store, { token: claimed.token })).name, 'Ani');
+  assert.equal(claimed.ok, false);
+  assert.equal(claimed.error, 'bad_credentials');
+  assert.equal(await store.getCredential('ani'), null, 'no password was set on the reserved name');
+  assert.equal(store.sessions.size, 0, 'no session was made');
 
-  // The password is now set: the old name cannot be claimed again with another password.
-  const wrong = await signInAccount(store, { name: 'Ani', password: 'otherpass', now: T0 + 20 });
-  assert.equal(wrong.ok, false);
-  assert.equal(wrong.error, 'bad_credentials');
+  // Nobody can take it over by signing up either.
   const taken = await signUpAccount(store, { name: 'ani', password: 'otherpass', now: T0 + 30 });
   assert.equal(taken.ok, false);
   assert.equal(taken.error, 'account_exists');
+  assert.equal(await store.getCredential('ani'), null);
 
-  // The same rule works through sign up on an old name.
-  await claimUsername(store, 'Bob', { now: T0 });
+  // A brand new name still works.
   const bob = await signUpAccount(store, { name: 'bob', password: 'bobpass1', now: T0 + 40 });
   assert.equal(bob.ok, true);
-  assert.equal(bob.name, 'Bob', 'the original capital letters are kept');
+  assert.equal(bob.name, 'bob');
   const bobAgain = await signInAccount(store, { name: 'Bob', password: 'bobpass1', now: T0 + 50 });
   assert.equal(bobAgain.ok, true);
-  assert.equal(bobAgain.name, 'Bob');
+  assert.equal(bobAgain.name, 'bob');
+});
+
+test('too many wrong sign-in tries lock the account and the address for 15 minutes', async () => {
+  const store = memoryStore();
+  await signUpAccount(store, { name: 'Ani', password: PASSWORD, now: T0 });
+
+  // 10 wrong tries on one account lock it.
+  for (let i = 0; i < SIGNIN_MAX_FAILURES; i += 1) {
+    const wrong = await signInAccount(store, { name: 'Ani', password: 'wrongpass', now: T0 + 1000 * (i + 1), ip: '1.1.1.1' });
+    assert.equal(wrong.ok, false);
+    assert.equal(wrong.error, 'bad_credentials');
+  }
+  const locked = await signInAccount(store, { name: 'Ani', password: PASSWORD, now: T0 + 12000, ip: '1.1.1.1' });
+  assert.equal(locked.ok, false);
+  assert.equal(locked.error, 'too_many_attempts');
+  assert.equal(locked.message, 'Too many wrong tries. Wait 15 minutes and try again.');
+  // Another address does not unlock the account.
+  const otherIp = await signInAccount(store, { name: 'Ani', password: PASSWORD, now: T0 + 13000, ip: '2.2.2.2' });
+  assert.equal(otherIp.ok, false);
+  assert.equal(otherIp.error, 'too_many_attempts');
+  // After 15 minutes the right password works again.
+  const later = await signInAccount(store, {
+    name: 'Ani',
+    password: PASSWORD,
+    now: T0 + 1000 * SIGNIN_MAX_FAILURES + SIGNIN_WINDOW_MS + 1,
+    ip: '1.1.1.1',
+  });
+  assert.equal(later.ok, true);
+
+  // 30 wrong tries from one address lock that address for every name.
+  const base = T0 + 3000000;
+  for (let i = 0; i < SIGNIN_MAX_IP_FAILURES; i += 1) {
+    const res = await signInAccount(store, { name: `Ghost${i}`, password: 'wrongpass', now: base + i, ip: '9.9.9.9' });
+    assert.equal(res.error, 'bad_credentials');
+  }
+  const ipLocked = await signInAccount(store, { name: 'Ani', password: PASSWORD, now: base + 100, ip: '9.9.9.9' });
+  assert.equal(ipLocked.ok, false);
+  assert.equal(ipLocked.error, 'too_many_attempts');
+  const otherIpOk = await signInAccount(store, { name: 'Ani', password: PASSWORD, now: base + 101, ip: '8.8.8.8' });
+  assert.equal(otherIpOk.ok, true);
+});
+
+test('session tokens are long random values that expire', async () => {
+  const store = memoryStore();
+  const first = await signUpAccount(store, { name: 'Ani', password: PASSWORD, now: T0 });
+  const second = await signInAccount(store, { name: 'Ani', password: PASSWORD, now: T0 + 1 });
+  assert.match(first.token, /^[0-9a-f]{64}$/);
+  assert.match(second.token, /^[0-9a-f]{64}$/);
+  assert.notEqual(first.token, second.token);
+
+  const almost = T0 + SESSION_TTL_MS - 1;
+  assert.equal((await getSessionAccount(store, { token: first.token, now: almost })).ok, true);
+  const expired = await getSessionAccount(store, { token: first.token, now: T0 + SESSION_TTL_MS });
+  assert.equal(expired.ok, false);
+  assert.equal(expired.error, 'bad_session');
+  assert.equal(store.sessions.size, 1, 'the expired session row is deleted');
+  const progress = await getAccountProgress(store, { token: second.token, now: T0 + 1 + SESSION_TTL_MS });
+  assert.equal(progress.ok, false);
+  assert.equal(progress.error, 'bad_session');
 });
 
 test('HTTP routes for sign up, sign in, session check and sign out', async () => {
@@ -237,6 +300,12 @@ test('HTTP routes for sign up, sign in, session check and sign out', async () =>
   assert.equal(wrong.status, 401);
   assert.equal((await wrong.json()).error, 'bad_credentials');
 
+  const unknown = await call('POST', '/api/account/signin', { name: 'Nobody', password: PASSWORD });
+  assert.equal(unknown.status, 401);
+  const unknownBody = await unknown.json();
+  assert.equal(unknownBody.error, 'bad_credentials');
+  assert.equal(unknownBody.message, 'That username and password do not match. Try again.');
+
   const session = await call('GET', `/api/account?token=${encodeURIComponent(account.token)}`);
   assert.equal(session.status, 200);
   assert.equal((await session.json()).name, 'Ani');
@@ -251,6 +320,14 @@ test('HTTP routes for sign up, sign in, session check and sign out', async () =>
   const afterOut = await call('GET', `/api/account?token=${encodeURIComponent(account.token)}`);
   assert.equal(afterOut.status, 401);
   assert.equal((await afterOut.json()).error, 'bad_session');
+
+  // 10 wrong tries in a row lock the account with HTTP 429.
+  for (let i = 0; i < SIGNIN_MAX_FAILURES; i += 1) {
+    await call('POST', '/api/account/signin', { name: 'Ani', password: 'wrongpass' });
+  }
+  const limited = await call('POST', '/api/account/signin', { name: 'Ani', password: PASSWORD });
+  assert.equal(limited.status, 429);
+  assert.equal((await limited.json()).error, 'too_many_attempts');
 });
 
 test('client helpers call the account routes and report offline in plain words', async () => {
@@ -298,7 +375,13 @@ test('client helpers call the account routes and report offline in plain words',
 });
 
 test('d1 store adapter: accounts, password hashes and sessions in D1 tables', async () => {
-  const tables = { usernames: new Map(), credentials: new Map(), sessions: new Map(), presence: new Map() };
+  const tables = {
+    usernames: new Map(),
+    credentials: new Map(),
+    sessions: new Map(),
+    presence: new Map(),
+    signinAttempts: new Map(),
+  };
   const db = {
     prepare(sql) {
       const stmt = {
@@ -334,6 +417,15 @@ test('d1 store adapter: accounts, password hashes and sessions in D1 tables', as
             tables.sessions.delete(stmt.args[0]);
             return { meta: { changes: 1 } };
           }
+          if (sql.startsWith('INSERT INTO signin_attempts')) {
+            const [key, count, windowStart, lockedUntil] = stmt.args;
+            tables.signinAttempts.set(key, { count, window_start: windowStart, locked_until: lockedUntil });
+            return { meta: { changes: 1 } };
+          }
+          if (sql.startsWith('DELETE FROM signin_attempts')) {
+            tables.signinAttempts.delete(stmt.args[0]);
+            return { meta: { changes: 1 } };
+          }
           throw new Error(`Unexpected SQL: ${sql}`);
         },
         async first() {
@@ -351,9 +443,13 @@ test('d1 store adapter: accounts, password hashes and sessions in D1 tables', as
             const row = tables.credentials.get(stmt.args[0]);
             return row ? { password_hash: row.hash } : null;
           }
-          if (sql.startsWith('SELECT name_key FROM sessions')) {
+          if (sql.startsWith('SELECT name_key, created_at FROM sessions')) {
             const row = tables.sessions.get(stmt.args[0]);
-            return row ? { name_key: row.nameKey } : null;
+            return row ? { name_key: row.nameKey, created_at: row.created } : null;
+          }
+          if (sql.startsWith('SELECT count, window_start, locked_until FROM signin_attempts')) {
+            const row = tables.signinAttempts.get(stmt.args[0]);
+            return row ? { count: row.count, window_start: row.window_start, locked_until: row.locked_until } : null;
           }
           throw new Error(`Unexpected SQL: ${sql}`);
         },
@@ -370,7 +466,7 @@ test('d1 store adapter: accounts, password hashes and sessions in D1 tables', as
   assert.equal(again.error, 'account_exists');
   const back = await signInAccount(store, { name: 'Ani', password: PASSWORD, now: T0 + 2 });
   assert.equal(back.ok, true);
-  assert.equal((await getSessionAccount(store, { token: back.token })).name, 'Ani');
+  assert.equal((await getSessionAccount(store, { token: back.token, now: T0 + 3 })).name, 'Ani');
   await signOutAccount(store, { token: back.token });
-  assert.equal((await getSessionAccount(store, { token: back.token })).error, 'bad_session');
+  assert.equal((await getSessionAccount(store, { token: back.token, now: T0 + 3 })).error, 'bad_session');
 });
