@@ -175,6 +175,16 @@ test('Cloudflare Worker serves static assets and the online route, and has no ex
   assert.equal((await noDb.json()).error, 'no_service');
 });
 
+test('Freebuff backup Worker has no export route either', () => {
+  // The backup Worker uses the Freebuff module names, so Node cannot import it.
+  // Check its source instead: it must not route or mention the export route.
+  const source = readFileSync(path.join(root, 'site/worker.js'), 'utf8');
+  assert.doesNotMatch(source, /\/api\/export/);
+  assert.doesNotMatch(source, /EXPORT_TOKEN/);
+  assert.doesNotMatch(source, /handleExportRequest/);
+  assert.match(source, /handleOnline\(request, env\.DB\)/);
+});
+
 test('the web app calls its own origin on any site; installed apps use the full address', () => {
   assert.equal(onlineBase('daily-rip-ivlhbq.freebuff.site'), '');
   assert.equal(onlineBase('daily-rip-ivlhbq-preview.freebuff.site'), '');

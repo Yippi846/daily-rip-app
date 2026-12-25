@@ -5,8 +5,7 @@
 // - /api/* is the small online service (accounts, saved progress, rooms,
 //   friends, lobbies) in the D1 database (binding DB).
 // There is no export or admin route here. Player data cannot be downloaded from
-// this Worker. The old Freebuff backup site keeps its secret-protected export
-// route; it is not part of this Worker.
+// this Worker. The Freebuff backup site has no export route either.
 import { handleOnline } from '../app/js/online-core.js';
 
 export default {

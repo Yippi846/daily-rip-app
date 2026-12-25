@@ -226,9 +226,9 @@ An older copy stays on Freebuff Sites at <https://daily-rip-ivlhbq.freebuff.site
   with no `credentials` row) cannot be signed in to or claimed. Nobody can set a password on it
   by signing in or signing up. `POST /api/username` stays for older app versions; the 1.12.0
   app does not call it.
-- **No export route on Cloudflare:** the Cloudflare Worker (`site/cloudflare-worker.js`) has no
-  `/api/export` or admin route. Only the old Freebuff backup site keeps the secret-protected
-  export route.
+- **No export route on either site:** both the Cloudflare Worker (`site/cloudflare-worker.js`)
+  and the Freebuff backup Worker (`site/worker.js`) have no `/api/export` or admin route.
+  `/api/export` answers 404 on both sites.
 - **Freddie_Mercury card rule:** claiming the username `Freddie_Mercury` returns
   `granted: ["freddie-mercury", "brian-may", "roger-taylor", "john-deacon"]` once.
   `GET /api/grant?name=..` returns these four cards only for that username (an empty list for
@@ -275,16 +275,13 @@ An older copy stays on Freebuff Sites at <https://daily-rip-ivlhbq.freebuff.site
   `https://daily-rip.<name>.workers.dev` address (home page, `/api/health`, a card
   picture, `/version.json`) and puts the address in the run summary. The release
   workflow is separate and unchanged.
-- **Secrets:** set `EXPORT_TOKEN` on the Worker (`npx --yes wrangler@4 secret put EXPORT_TOKEN`)
-  to turn on the export route. Without it `/api/export` answers 404. With a wrong or missing
-  `Authorization: Bearer <token>` header it answers 401. The route returns every player table
-  as JSON (`usernames`, `credentials`, `sessions`, `progress`, `rooms`, `friends`, `presence`,
-  `invites`) and skips `_cf_KV` (D1 cannot read that table).
-- **Move the data:** deploy the worker with `EXPORT_TOKEN` on the old Freebuff site, run
-  `EXPORT_TOKEN=<secret> node scripts/d1-export.mjs https://daily-rip-ivlhbq.freebuff.site d1-export.json`,
-  then `node scripts/d1-import.mjs d1-export.json d1-import.sql --run` into the new D1 database.
-  `d1-export.json` holds player data and password hashes; it is in `.gitignore`, so keep it
-  out of git and delete it after the move.
+- **Export route (removed):** earlier versions mounted `GET /api/export` behind the
+  `EXPORT_TOKEN` secret. Neither Worker mounts it now, so `/api/export` answers 404 on both
+  sites, with or without a token. `handleExportRequest` and `scripts/d1-export.mjs` stay in the
+  repo for the data move that is already done.
+- **Move the data (done):** the export and import scripts were used to move player data from
+  the old Freebuff database to the new Cloudflare D1 database. Keep any export file out of git
+  and delete it after the move.
 
 ## Auto updater
 
@@ -585,9 +582,9 @@ npm test
   battles last 3 to 9 turns, upgrade/evolve spend, merge across devices and stages, account
   save and online battle cards use the real stage 2 or stage 3 form, and the 400 newer cards
   evolve through both stages.
-- `test/export.test.js` – the `/api/export` route (no secret = 404, missing or wrong token
+- `test/export.test.js` – the `/api/export` function (no secret = 404, missing or wrong token
   = 401, only GET, no CORS header, private `_cf_*`/`sqlite_*` tables skipped, rows read in
-  pages, empty tables kept), the Cloudflare Worker entry (static asset fallback, online route,
+  pages, empty tables kept), both Worker entries (static asset fallback, online route, no
   export route, no database = 503), the web app calls its own origin on any site host while
   installed apps use the full address, and the SQL import builder keeps quotes and empty
   values safe.
