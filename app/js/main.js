@@ -11,6 +11,9 @@ import {
   SUSHI_RARITY,
   SUSHI_CARD_ID,
   SUSHI_USERNAME,
+  SEASON_REWARD_RARITY,
+  SEASON_REWARD_CARD_IDS,
+  SEASON_CROWN_CARD_ID,
   PACK_SIZE,
   getCard,
   isSpecialCard,
@@ -90,6 +93,13 @@ import {
   variantRank,
 } from './shop.js';
 import { LEADERBOARD_BOARDS } from './leaderboard.js';
+import {
+  seasonEndsText,
+  seasonForTime,
+  seasonLabel,
+  seasonRewardPlaceLabel,
+  SEASON_REWARD_CARD_NAME,
+} from './seasons.js';
 import { BINDER_TOTAL, binderSummary } from './binder.js';
 import { ACHIEVEMENTS, achievementRows, earnedMap, formatEarnedDate } from './achievements.js';
 
@@ -212,6 +222,7 @@ const leaderboard = {
   error: '',
   data: null,
   board: 'wins',
+  scope: 'season', // 'season' or 'alltime'
 };
 
 const view = document.getElementById('view');
@@ -685,14 +696,17 @@ function cardFaceHtml(card, { isNew = false, variant = null } = {}) {
   const loser = isLoserCard(card);
   const style = normalizeVariantStyle(variant);
   const ascended = isAscendedCard(card);
+  const seasonCard = card.id === SEASON_CROWN_CARD_ID;
   const marker = hasForm(card) ? `<span class="badge lvl cf-lvl">${formLabel(card.level, card.stage)}</span>` : '';
   const loserTag = loser ? '<span class="badge new cf-new">🤡 LOSER</span>' : '';
   const ascendedTag = ascended ? '<span class="badge ascended-badge cf-ascended">✦ ASCENDED</span>' : '';
+  const seasonTag = seasonCard ? '<span class="badge season-badge cf-season">🏆 TOP 3</span>' : '';
   return `
-    <div class="card-face r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${style ? `v-${style}` : ''}">
+    <div class="card-face r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${style ? `v-${style}` : ''}">
       ${isNew ? '<span class="badge new cf-new">NEW!</span>' : ''}
       ${loserTag}
       ${ascendedTag}
+      ${seasonTag}
       ${marker}
       <div class="cf-art"><img src="${esc(card.image)}" alt="${esc(card.name)}" loading="lazy" decoding="async"></div>
       <div class="cf-name">${esc(loser ? shownName(card) : card.name)} ${loser ? '🤡🤡🤡' : ''}</div>
@@ -705,10 +719,12 @@ function cardFaceHtml(card, { isNew = false, variant = null } = {}) {
 function pickCardHtml(card, attrs = '') {
   const loser = isLoserCard(card);
   const ascended = isAscendedCard(card);
+  const seasonCard = card.id === SEASON_CROWN_CARD_ID;
   return `
-          <button type="button" class="pick-card r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${attrs.includes('selected') ? 'selected' : ''}" ${attrs}>
+          <button type="button" class="pick-card r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${attrs.includes('selected') ? 'selected' : ''}" ${attrs}>
             <img class="pc-art" src="${esc(card.image)}" alt="" loading="lazy" decoding="async">
             <span class="pc-name">${esc(loser ? shownName(card) : card.name)}</span>
+            ${seasonCard ? '<span class="pc-level season-pill">🏆 TOP 3</span>' : ''}
             ${ascended ? '<span class="pc-level ascended-pill">✦ ASCENDED</span>' : ''}
             ${hasForm(card) ? `<span class="pc-level">${formLabel(card.level, card.stage)}</span>` : ''}
             <span class="pc-stats ${bigNum(shownAttack(card), shownHealth(card)) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">⚔️ ${shownAttack(card)} · ❤️ ${shownHealth(card)}</span>
@@ -985,6 +1001,7 @@ async function signOutNow({ notifyServer = true } = {}) {
   leaderboard.error = '';
   leaderboard.data = null;
   leaderboard.board = 'wins';
+  leaderboard.scope = 'season';
   collectionState = { query: '', rarity: 'all', owned: 'all', stage: 'all', evolved: 'all' };
   render();
 }
@@ -1250,9 +1267,11 @@ function revealPack() {
 function renderCollection(keepSearchFocus = false) {
   const hasSpecial = SPECIAL_CARD_IDS.some((id) => (profile.collection[id] ?? 0) > 0);
   const hasJoke = (profile.collection[SUSHI_CARD_ID] ?? 0) > 0;
+  const hasReward = SEASON_REWARD_CARD_IDS.some((id) => (profile.collection[id] ?? 0) > 0);
   const rarities = [
     { id: 'all', label: 'All' },
     ...RARITIES.map((rarity) => ({ id: rarity, label: RARITY_INFO[rarity].label })),
+    ...(hasReward ? [{ id: SEASON_REWARD_RARITY, label: 'Season' }] : []),
     ...(hasSpecial ? [{ id: SPECIAL_RARITY, label: 'Special' }] : []),
     ...(hasJoke ? [{ id: SUSHI_RARITY, label: 'Loser' }] : []),
   ];
@@ -1305,17 +1324,18 @@ function renderCollection(keepSearchFocus = false) {
         .map(({ card, quantity, owned, number, stage, evolved, ascended }) => {
           const disp = owned ? displayCard(card.id) || card : card;
           const loser = isLoserCard(disp);
+          const seasonCard = card.id === SEASON_CROWN_CARD_ID;
           const variant = owned ? normalizeVariantStyle(profile.variants[card.id]) : null;
           const rarityName = card.rarity === SPECIAL_RARITY ? 'Special' : card.rarity === SUSHI_RARITY ? 'Loser' : rarityLabel(card.rarity);
           return `
-          <button type="button" class="card-tile binder-tile r-${card.rarity} ${owned ? '' : 'unowned'} ${evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${variant ? `v-${variant}` : ''}"
+          <button type="button" class="card-tile binder-tile r-${card.rarity} ${owned ? '' : 'unowned'} ${evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${variant ? `v-${variant}` : ''}"
             data-action="detail" data-card="${card.id}">
             <span class="ct-num">${number}</span>
             <span class="ct-qty">×${quantity}</span>
             <span class="ct-art"><img src="${esc(disp.image)}" alt="" loading="lazy" decoding="async"></span>
             <span class="ct-name">${esc(loser ? shownName(disp) : disp.name)}</span>
             <span class="ct-rarity rarity-text r-${card.rarity}">${esc(rarityName)}</span>
-            <span class="ct-stage ${ascended ? 'is-ascended' : evolved ? 'is-evolved' : ''}">${ascended ? '✦ Ascended' : `${evolved ? '★ ' : ''}Stage ${stage}`}</span>
+            <span class="ct-stage ${ascended ? 'is-ascended' : seasonCard ? 'is-season' : evolved ? 'is-evolved' : ''}">${seasonCard ? '🏆 Top 3' : ascended ? '✦ Ascended' : `${evolved ? '★ ' : ''}Stage ${stage}`}</span>
           </button>`;
         })
         .join('')}
@@ -1444,7 +1464,7 @@ function openCardDetail(cardId) {
             : ''}
           ${upgradeHtml}
           ${owned && variantInfo ? `<p class="variant-line">✨ ${esc(variantInfo.name)}</p>` : ''}
-          <p class="owned-line">${qty > 0 ? `In your collection ×${qty}` : card.rarity === SPECIAL_RARITY ? 'Only the username Freddie_Mercury can own this card.' : card.rarity === SUSHI_RARITY ? 'Only the username Sushi can own this card.' : 'Not in your collection yet. Rip packs to find it.'}</p>
+          <p class="owned-line">${qty > 0 ? `In your collection ×${qty}` : card.rarity === SPECIAL_RARITY ? 'Only the username Freddie_Mercury can own this card.' : card.rarity === SUSHI_RARITY ? 'Only the username Sushi can own this card.' : card.rarity === SEASON_REWARD_RARITY ? 'Only the top 3 players of a finished season earn this card. It cannot be traded or gifted.' : 'Not in your collection yet. Rip packs to find it.'}</p>
         </div>
       </div>
       <div class="rip-actions">
@@ -2447,6 +2467,26 @@ function grantSpecialCards(cardIds) {
     saveProfile();
     if (joke) toast('🤡 You got the Sushi loser card!');
     else if (band) toast('👑 You got the four Untouchable band cards!');
+  }
+  return changed;
+}
+
+/** Put a Season Crown into this device's collection after the server awarded it. */
+function grantSeasonRewardCards(rewards) {
+  if (!Array.isArray(rewards) || rewards.length === 0) return false;
+  let changed = false;
+  let message = '';
+  for (const reward of rewards) {
+    if (!reward || !SEASON_REWARD_CARD_IDS.includes(reward.cardId)) continue;
+    const card = getCard(reward.cardId);
+    if (!card || (profile.collection[card.id] ?? 0) > 0) continue;
+    profile.collection = { ...profile.collection, [card.id]: 1 };
+    changed = true;
+    if (!message) message = `🏆 Top 3 in Season ${reward.seasonNumber}: you earned the ${card.name}!`;
+  }
+  if (changed) {
+    saveProfile();
+    if (message) toast(message);
   }
   return changed;
 }
@@ -3696,14 +3736,32 @@ function leaderboardRowHtml(boardId, row, totalCards) {
 function renderLeaderboard() {
   const active = LEADERBOARD_BOARDS.find((b) => b.id === leaderboard.board) || LEADERBOARD_BOARDS[0];
   const data = leaderboard.data;
-  const board = data && Array.isArray(data.boards) ? data.boards.find((b) => b.id === active.id) : null;
+  const scope = leaderboard.scope === 'alltime' ? 'alltime' : 'season';
+  const season = (data && data.season) || seasonForTime(Date.now());
+  const boards = data ? (scope === 'season' ? data.seasonalBoards : data.boards) : null;
+  const board = boards && Array.isArray(boards) ? boards.find((b) => b.id === active.id) : null;
   const totalCards = data && data.totalCards ? data.totalCards : 580;
+  const pastSeasons = data && Array.isArray(data.pastSeasons) ? data.pastSeasons : [];
   const tabs = `
     <div class="seg three lb-tabs" role="tablist" aria-label="Leaderboards">
       ${LEADERBOARD_BOARDS.map(
         (b) => `<button type="button" class="seg-btn ${b.id === active.id ? 'active' : ''}" data-action="leaderboard-board" data-board="${b.id}" role="tab" aria-selected="${b.id === active.id ? 'true' : 'false'}">${esc(b.label)}</button>`,
       ).join('')}
     </div>`;
+  const scopeTabs = `
+    <div class="seg two lb-scope" role="tablist" aria-label="Season or all time">
+      <button type="button" class="seg-btn ${scope === 'season' ? 'active' : ''}" data-action="leaderboard-scope" data-scope="season" role="tab" aria-selected="${scope === 'season' ? 'true' : 'false'}">This season</button>
+      <button type="button" class="seg-btn ${scope === 'alltime' ? 'active' : ''}" data-action="leaderboard-scope" data-scope="alltime" role="tab" aria-selected="${scope === 'alltime' ? 'true' : 'false'}">All time</button>
+    </div>`;
+  const seasonBanner = `
+    <section class="panel season-banner">
+      <div class="season-banner-top">
+        <span class="season-kicker">🏆 ${esc(seasonLabel(season))}</span>
+        <span class="season-left">${esc(seasonEndsText(season))}</span>
+      </div>
+      <p class="season-prize">Top 3 players at the end of the season win the <b>${esc(SEASON_REWARD_CARD_NAME)}</b> card. Untradable and ungiftable.</p>
+    </section>`;
+  const hint = scope === 'season' ? active.seasonHint : active.hint;
 
   let content;
   if (!board) {
@@ -3729,11 +3787,12 @@ function renderLeaderboard() {
       else if (active.id === 'cards') meNumbers = `${me.cards} / ${totalCards} cards`;
       else meNumbers = `${formatCount(me.power)} power`;
     }
+    const emptyText = scope === 'season' ? 'No one has won a battle this season yet.' : 'No players yet.';
     content = `
       <section class="panel stack">
         <div>
-          <div class="section-title lb-title">${esc(active.title)}</div>
-          <p class="lb-hint">${esc(active.hint)}</p>
+          <div class="section-title lb-title">${esc(scope === 'season' ? `${seasonLabel(season)} · ${active.title}` : active.title)}</div>
+          <p class="lb-hint">${esc(hint)}</p>
         </div>
         ${me ? `<div class="lb-me-line"><span>Your rank <b>${esc(rankText)}</b></span><span class="muted">${esc(meNumbers)}</span></div>` : ''}
         <div class="lb-list">
@@ -3742,12 +3801,37 @@ function renderLeaderboard() {
             <span class="lb-name">Player</span>
             <span class="lb-value">${active.id === 'wins' ? 'Wins' : active.id === 'cards' ? 'Cards' : 'Power'}</span>
           </div>
-          ${top.length > 0 ? top.map((row) => leaderboardRowHtml(active.id, row, totalCards)).join('') : '<p class="muted lb-empty">No players yet.</p>'}
+          ${top.length > 0 ? top.map((row) => leaderboardRowHtml(active.id, row, totalCards)).join('') : `<p class="muted lb-empty">${emptyText}</p>`}
           ${ownRow}
         </div>
-        <p class="lb-foot">All time. Top ${data.size || 20} players.</p>
+        <p class="lb-foot">${scope === 'season' ? 'This season only. ' : 'All time. '}Top ${data.size || 20} players.</p>
       </section>`;
   }
+
+  const pastHtml = `
+    <section class="panel stack season-past">
+      <div class="section-title">Past seasons</div>
+      ${
+        pastSeasons.length === 0
+          ? `<p class="muted season-none">No finished seasons yet. ${esc(seasonLabel(season))} is the first.</p>`
+          : pastSeasons
+              .map((past) => {
+                const winners = Array.isArray(past.winners) ? past.winners : [];
+                const lines = winners.length
+                  ? winners
+                      .map(
+                        (w) => `<div class="season-winner"><span class="season-place">${esc(seasonRewardPlaceLabel(w.place))}</span><span class="season-winner-name">${esc(w.name)}</span><span class="muted">${esc(`${w.wins} wins`)}</span></div>`,
+                      )
+                      .join('')
+                  : '<p class="muted season-none">No one played.</p>';
+                return `<div class="season-past-row">
+                  <div class="season-past-title">Season ${esc(past.number)} · ${esc(past.name)}</div>
+                  ${lines}
+                </div>`;
+              })
+              .join('')
+      }
+    </section>`;
 
   view.innerHTML = `
     <div class="battle-top">
@@ -3755,9 +3839,12 @@ function renderLeaderboard() {
       <div class="spacer"></div>
       <button type="button" class="btn small ghost" data-action="leaderboard-refresh" ${leaderboard.loading ? 'disabled' : ''}>${leaderboard.loading ? 'Loading…' : 'Refresh'}</button>
     </div>
+    ${seasonBanner}
+    ${scopeTabs}
     ${tabs}
     ${leaderboard.error && board ? `<p class="online-error lb-error">${esc(leaderboard.error)}</p>` : ''}
-    ${content}`;
+    ${content}
+    ${pastHtml}`;
 }
 
 async function loadLeaderboard() {
@@ -3786,6 +3873,7 @@ async function loadLeaderboard() {
   leaderboard.loaded = true;
   leaderboard.data = result;
   leaderboard.error = '';
+  grantSeasonRewardCards(result.mySeasonRewards);
   if (tab === 'leaderboard') renderLeaderboard();
 }
 
@@ -4109,6 +4197,10 @@ function handleViewClick(event) {
       break;
     case 'leaderboard-board':
       leaderboard.board = LEADERBOARD_BOARDS.some((b) => b.id === el.dataset.board) ? el.dataset.board : 'wins';
+      renderLeaderboard();
+      break;
+    case 'leaderboard-scope':
+      leaderboard.scope = el.dataset.scope === 'alltime' ? 'alltime' : 'season';
       renderLeaderboard();
       break;
     case 'leaderboard-refresh':

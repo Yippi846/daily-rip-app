@@ -1,10 +1,11 @@
 // Player profile: the local save data for Daily Rip.
 // Pure functions over a plain object. The caller loads and saves it.
 
-import { CARDS, NORMAL_CARDS, RARITIES, SPECIAL_RARITY, getCard } from './cards.js';
+import { CARDS, NORMAL_CARDS, RARITIES, SEASON_REWARD_RARITY, SPECIAL_RARITY, getCard } from './cards.js';
 import { BATTLE_REWARD, DEFAULT_USER, openRip, ripStatus } from './game.js';
 import { mergeUpgrades, normalizeUpgrades, statsAt, upgradeSpend, upgradesFor } from './upgrade.js';
 import { normalizeVariantStyle, variantRank } from './shop.js';
+import { mergeSeasons, normalizeSeasons, seasonForTime } from './seasons.js';
 
 function normalizeVariants(raw) {
   const out = {};
@@ -47,6 +48,8 @@ export function defaultProfile() {
     // Small flags for achievements. Old saves default to false / zero.
     ripAllUsed: false,
     onlineWins: 0,
+    // Monthly season wins and losses by month key, e.g. { '2026-12': { wins: 3, losses: 1 } }.
+    seasons: {},
     record: { wins: 0, losses: 0, streak: 0, bestStreak: 0 },
   };
 }
@@ -124,6 +127,7 @@ export function normalizeProfile(raw) {
   const variants = normalizeVariants(raw.variants);
   const ripAllUsed = raw.ripAllUsed === true;
   const onlineWins = Math.max(0, Math.floor(Number(raw.onlineWins) || 0));
+  const seasons = normalizeSeasons(raw.seasons);
   // Every coin spent on upgrades is also in the coinsSpent counter.
   const spentOnUpgrades = upgradeSpend({ levels, evolved });
   const coinsSpent = Math.max(coins.spent, spentOnUpgrades);
@@ -147,6 +151,7 @@ export function normalizeProfile(raw) {
     gifted,
     ripAllUsed,
     onlineWins,
+    seasons,
     record: { wins, losses, streak, bestStreak },
   };
 }
@@ -302,9 +307,15 @@ export function openAllRipsForProfile(profile, now = new Date(), rng = Math.rand
  * `outcome` is { won, reward = true }. A win gives 25 coins and 1 extra rip
  * when `reward` is true. Pass-and-play battles use reward: false.
  */
-export function recordBattle(profile, { won, reward = true, online = false }) {
+export function recordBattle(profile, { won, reward = true, online = false, now = Date.now() }) {
   const current = normalizeProfile(profile);
   const record = { ...current.record };
+  const seasonKey = seasonForTime(now).key;
+  const seasons = { ...current.seasons };
+  const seasonRow = { ...(seasons[seasonKey] || { wins: 0, losses: 0 }) };
+  if (won) seasonRow.wins += 1;
+  else seasonRow.losses += 1;
+  seasons[seasonKey] = seasonRow;
   let coins = current.coins;
   let extraRips = current.extraRips;
   let coinsEarned = current.coinsEarned;
@@ -327,7 +338,7 @@ export function recordBattle(profile, { won, reward = true, online = false }) {
     record.streak = 0;
   }
 
-  return { ...current, record, coins, extraRips, coinsEarned, ripsEarned, onlineWins };
+  return { ...current, record, seasons, coins, extraRips, coinsEarned, ripsEarned, onlineWins };
 }
 
 /**
@@ -473,6 +484,7 @@ export function mergeProfiles(a, b) {
     gifted,
     ripAllUsed: left.ripAllUsed || right.ripAllUsed,
     onlineWins: Math.max(left.onlineWins, right.onlineWins),
+    seasons: mergeSeasons(left.seasons, right.seasons),
     record: {
       wins: Math.max(left.record.wins, right.record.wins),
       losses: Math.max(left.record.losses, right.record.losses),
@@ -484,6 +496,7 @@ export function mergeProfiles(a, b) {
 
 /** Rarity rank for sorting: the special cards first, then legendary down to common. */
 export function rarityRank(rarity) {
+  if (rarity === SEASON_REWARD_RARITY) return RARITIES.length + 2;
   if (rarity === SPECIAL_RARITY) return RARITIES.length + 1;
   if (rarity === 'joke') return RARITIES.length;
   return RARITIES.indexOf(rarity);

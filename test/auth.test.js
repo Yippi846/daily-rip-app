@@ -426,7 +426,11 @@ test('d1 store adapter: accounts, password hashes and sessions in D1 tables', as
             tables.signinAttempts.delete(stmt.args[0]);
             return { meta: { changes: 1 } };
           }
+          if (sql.startsWith('CREATE TABLE IF NOT EXISTS seasons') || sql.startsWith('CREATE TABLE IF NOT EXISTS season_rewards') || sql.startsWith('CREATE INDEX IF NOT EXISTS season_rewards_name') || sql.startsWith('INSERT INTO seasons') || sql.startsWith('INSERT OR IGNORE INTO season_rewards') || sql.startsWith('INSERT INTO season_rewards')) return sql.startsWith('SELECT') ? null : { meta: { changes: 0 } };
           throw new Error(`Unexpected SQL: ${sql}`);
+        },
+        async all() {
+          return { results: [] };
         },
         async first() {
           if (sql.startsWith('SELECT last_seen FROM presence')) {
@@ -451,6 +455,7 @@ test('d1 store adapter: accounts, password hashes and sessions in D1 tables', as
             const row = tables.signinAttempts.get(stmt.args[0]);
             return row ? { count: row.count, window_start: row.window_start, locked_until: row.locked_until } : null;
           }
+          if (sql.startsWith('CREATE TABLE IF NOT EXISTS seasons') || sql.startsWith('CREATE TABLE IF NOT EXISTS season_rewards') || sql.startsWith('CREATE INDEX IF NOT EXISTS season_rewards_name') || sql.startsWith('INSERT INTO seasons') || sql.startsWith('INSERT OR IGNORE INTO season_rewards') || sql.startsWith('INSERT INTO season_rewards')) return sql.startsWith('SELECT') ? null : { meta: { changes: 0 } };
           throw new Error(`Unexpected SQL: ${sql}`);
         },
       };

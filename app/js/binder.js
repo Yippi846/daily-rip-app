@@ -6,6 +6,7 @@ import {
   CARDS,
   NORMAL_CARDS,
   RARITIES,
+  SEASON_REWARD_CARD_IDS,
 } from './cards.js';
 import { normalizeProfile } from './profile.js';
 import { ASCEND_STAGE, evolvedName, upgradesFor } from './upgrade.js';
@@ -13,7 +14,10 @@ import { ASCEND_STAGE, evolvedName, upgradesFor } from './upgrade.js';
 export const BINDER_TOTAL = NORMAL_CARDS.length;
 
 const NORMAL_NUMBER = new Map(NORMAL_CARDS.map((card, index) => [card.id, index + 1]));
-const SPECIAL_NUMBER = new Map(ALL_SPECIAL_CARD_IDS.map((id, index) => [id, `S${index + 1}`]));
+const SPECIAL_NUMBER = new Map([
+  ...ALL_SPECIAL_CARD_IDS.map((id, index) => [id, `S${index + 1}`]),
+  ...SEASON_REWARD_CARD_IDS.map((id, index) => [id, `S${ALL_SPECIAL_CARD_IDS.length + index + 1}`]),
+]);
 
 /** Catalog number for a card: #001 to #580 for normal cards, #S1 to #5 for special cards. */
 export function binderNumber(cardOrId) {

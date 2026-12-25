@@ -551,6 +551,7 @@ test('d1 store adapter reads and writes login_streaks and daily_quests', async (
             row.claimed = 1;
             return { meta: { changes: 1 } };
           }
+          if (sql.startsWith('CREATE TABLE IF NOT EXISTS seasons') || sql.startsWith('CREATE TABLE IF NOT EXISTS season_rewards') || sql.startsWith('CREATE INDEX IF NOT EXISTS season_rewards_name') || sql.startsWith('INSERT INTO seasons') || sql.startsWith('INSERT OR IGNORE INTO season_rewards') || sql.startsWith('INSERT INTO season_rewards')) return sql.startsWith('SELECT') ? null : { meta: { changes: 0 } };
           throw new Error(`Unexpected SQL: ${sql}`);
         },
         async first() {
@@ -567,6 +568,7 @@ test('d1 store adapter reads and writes login_streaks and daily_quests', async (
             const row = quests.get(questKey(key, day, questId));
             return row ? { progress: row.progress } : null;
           }
+          if (sql.startsWith('CREATE TABLE IF NOT EXISTS seasons') || sql.startsWith('CREATE TABLE IF NOT EXISTS season_rewards') || sql.startsWith('CREATE INDEX IF NOT EXISTS season_rewards_name') || sql.startsWith('INSERT INTO seasons') || sql.startsWith('INSERT OR IGNORE INTO season_rewards') || sql.startsWith('INSERT INTO season_rewards')) return sql.startsWith('SELECT') ? null : { meta: { changes: 0 } };
           throw new Error(`Unexpected SQL: ${sql}`);
         },
         async all() {
@@ -579,6 +581,7 @@ test('d1 store adapter reads and writes login_streaks and daily_quests', async (
                 .map(([, row]) => ({ ...row })),
             };
           }
+          if (sql.startsWith('CREATE TABLE IF NOT EXISTS seasons') || sql.startsWith('CREATE TABLE IF NOT EXISTS season_rewards') || sql.startsWith('CREATE INDEX IF NOT EXISTS season_rewards_name') || sql.startsWith('INSERT INTO seasons') || sql.startsWith('INSERT OR IGNORE INTO season_rewards') || sql.startsWith('INSERT INTO season_rewards')) return sql.startsWith('SELECT') ? null : { meta: { changes: 0 } };
           throw new Error(`Unexpected SQL: ${sql}`);
         },
       };

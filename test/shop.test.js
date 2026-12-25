@@ -616,7 +616,11 @@ test('the d1 store keeps shop purchases, spend and compare-and-set progress', as
             progress.set(key, { data, updated });
             return { meta: { changes: 1 } };
           }
+          if (sql.startsWith('CREATE TABLE IF NOT EXISTS seasons') || sql.startsWith('CREATE TABLE IF NOT EXISTS season_rewards') || sql.startsWith('CREATE INDEX IF NOT EXISTS season_rewards_name') || sql.startsWith('INSERT INTO seasons') || sql.startsWith('INSERT OR IGNORE INTO season_rewards') || sql.startsWith('INSERT INTO season_rewards')) return sql.startsWith('SELECT') ? null : { meta: { changes: 0 } };
           throw new Error(`Unexpected SQL: ${sql}`);
+        },
+        async all() {
+          return { results: [] };
         },
         async first() {
           if (sql.startsWith('SELECT COALESCE(SUM(cost), 0) AS total FROM shop_purchases WHERE name_key = ?')) {
@@ -629,6 +633,7 @@ test('the d1 store keeps shop purchases, spend and compare-and-set progress', as
             const row = progress.get(stmt.args[0]);
             return row ? { data: row.data, updated_at: row.updated } : null;
           }
+          if (sql.startsWith('CREATE TABLE IF NOT EXISTS seasons') || sql.startsWith('CREATE TABLE IF NOT EXISTS season_rewards') || sql.startsWith('CREATE INDEX IF NOT EXISTS season_rewards_name') || sql.startsWith('INSERT INTO seasons') || sql.startsWith('INSERT OR IGNORE INTO season_rewards') || sql.startsWith('INSERT INTO season_rewards')) return sql.startsWith('SELECT') ? null : { meta: { changes: 0 } };
           throw new Error(`Unexpected SQL: ${sql}`);
         },
       };
@@ -688,5 +693,5 @@ test('the shop UI, schema, cache, version and messages are present in the app', 
   assert.ok(css.includes('.shop-pack') && css.includes('.shop-odds') && css.includes('.v-gold') && css.includes('.v-holo'));
   assert.ok(schema.includes('CREATE TABLE IF NOT EXISTS shop_purchases'));
   assert.ok(schema.includes('PRIMARY KEY (name_key, purchase_id)'));
-  assert.ok(readFileSync(path.join(root, 'app', 'version.json'), 'utf8').includes('1.23.0'));
+  assert.ok(readFileSync(path.join(root, 'app', 'version.json'), 'utf8').includes('1.24.0'));
 });

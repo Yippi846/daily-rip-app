@@ -988,3 +988,65 @@ h1, h2, h3, p { margin: 0; }
   from { filter: brightness(1); }
   to { filter: brightness(1.08); }
 }
+
+/* ---- 1.24.0: monthly seasons and the Season Crown reward card ---- */
+.seg.two { grid-template-columns: repeat(2, 1fr); }
+.r-season { --rc: #5ce1d0; }
+.rarity-text.r-season, .ct-rarity.r-season { color: #6ff2e2; }
+.card-face.r-season, .card-tile.r-season, .pick-card.r-season {
+  border-color: #79f2e4 !important;
+  box-shadow: 0 0 0 2px #2ec7b8, 0 0 18px rgba(92, 225, 208, .55) !important;
+}
+.card-face.r-season .cf-name, .card-tile.r-season .ct-name, .pick-card.r-season .pc-name {
+  color: #d9fffb;
+  text-shadow: 0 0 8px rgba(92, 225, 208, .65);
+}
+.card-face.season-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 2px solid rgba(121, 242, 228, .65);
+  pointer-events: none;
+}
+.card-face .cf-season,
+.season-badge {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  font-size: 9px;
+  z-index: 3;
+  background: linear-gradient(135deg, #d9fffb, #6ff2e2 55%, #ffd35a);
+  color: #082c2a;
+  border: 1px solid #082c2a;
+  white-space: nowrap;
+}
+.season-pill { background: linear-gradient(135deg, #d9fffb, #6ff2e2); color: #082c2a; border-color: #082c2a; }
+.card-tile .ct-stage.is-season { background: #123c39; border-color: #6ff2e2; color: #d9fffb; }
+.season-banner {
+  border-color: #2ec7b8 !important;
+  background:
+    radial-gradient(circle at 12% 0%, rgba(111, 242, 226, .22), transparent 55%),
+    radial-gradient(circle at 100% 100%, rgba(255, 211, 90, .16), transparent 50%),
+    var(--surface-1);
+}
+.season-banner-top { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; justify-content: space-between; }
+.season-kicker { font-weight: 900; font-size: 18px; color: #d9fffb; letter-spacing: .2px; }
+.season-left { font-weight: 800; color: #ffd35a; font-size: 13px; }
+.season-prize { margin: 6px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.lb-scope { margin-bottom: 2px; }
+.season-past-row { padding: 9px 0; border-top: 1px solid var(--border); display: grid; gap: 5px; }
+.season-past-row:first-of-type { border-top: 0; padding-top: 0; }
+.season-past-title { font-weight: 800; font-size: 13.5px; color: #d9fffb; }
+.season-winner { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 13px; }
+.season-place { min-width: 68px; font-weight: 800; color: #ffd35a; }
+.season-winner-name { font-weight: 700; }
+.season-none { font-size: 13px; margin: 0; }
+@media (max-width: 600px) {
+  .season-kicker { font-size: 16px; }
+  .season-left { font-size: 12px; }
+  .season-banner { padding: 12px 14px; }
+  .season-past-row { padding: 8px 0; }
+}

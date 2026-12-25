@@ -5,6 +5,7 @@
 
 import { NORMAL_CARDS } from './cards.js';
 import { statsAt, upgradesFor } from './upgrade.js';
+import { seasonRecordFor } from './seasons.js';
 
 // Top players shown on each board.
 export const LEADERBOARD_SIZE = 20;
@@ -16,18 +17,21 @@ export const LEADERBOARD_BOARDS = [
     label: 'Wins',
     title: 'Most wins',
     hint: 'Most battle wins. W-L shows wins and losses.',
+    seasonHint: 'Most wins earned this season. W-L shows season wins and losses.',
   },
   {
     id: 'cards',
     label: 'Cards',
     title: 'Most cards',
     hint: 'Unique normal cards out of 580. Special cards do not count.',
+    seasonHint: 'Unique normal cards among players who won a battle this season. Special cards do not count.',
   },
   {
     id: 'power',
     label: 'Power',
     title: 'Total power',
     hint: 'Attack and health of each card you own, with upgrades and evolutions.',
+    seasonHint: 'Card power among players who won a battle this season.',
   },
 ];
 
@@ -148,4 +152,71 @@ export function buildLeaderboard(players, meKey = null, meName = null) {
   });
 
   return { totalCards: TOTAL_CARDS, size: LEADERBOARD_SIZE, boards };
+}
+
+
+function seasonComparePlayers(a, b, boardId) {
+  const main = metricValue(b, boardId) - metricValue(a, boardId);
+  if (main !== 0) return main;
+  // Seasonal cards and power boards break ties with this season's wins.
+  if (boardId !== 'wins' && a.wins !== b.wins) return b.wins - a.wins;
+  if (a.losses !== b.losses) return a.losses - b.losses;
+  if (boardId === 'cards' && a.power !== b.power) return b.power - a.power;
+  if (boardId === 'power' && a.cards !== b.cards) return b.cards - a.cards;
+  const byName = a.name.localeCompare(b.name);
+  if (byName !== 0) return byName;
+  return String(a.nameKey || '').localeCompare(String(b.nameKey || ''));
+}
+
+/**
+ * Build the current-season boards. Only wins and losses earned in `seasonKey`
+ * count. A player with no win this season is not ranked on any seasonal board.
+ * Cards and power stay the player's current collection snapshot, shown only
+ * once they have won at least one battle this season. Everything else matches
+ * buildLeaderboard: top 20, own row outside the top 20, no internal keys.
+ */
+export function buildSeasonLeaderboard(players, meKey = null, meName = null, seasonKey = '') {
+  const list = (Array.isArray(players) ? players : [])
+    .filter((player) => player && typeof player.name === 'string')
+    .map((player) => {
+      const rec = seasonRecordFor(player.seasons || {}, seasonKey);
+      return {
+        nameKey: String(player.nameKey ?? ''),
+        name: player.name,
+        wins: rec.wins,
+        losses: rec.losses,
+        cards: Math.min(TOTAL_CARDS, count(player.cards)),
+        power: count(player.power),
+        qualified: rec.wins > 0,
+      };
+    });
+
+  const boards = LEADERBOARD_BOARDS.map((board) => {
+    const ranked = list
+      .filter((player) => player.qualified)
+      .sort((a, b) => seasonComparePlayers(a, b, board.id))
+      .map((player, index) => ({ player, rank: index + 1 }));
+    const top = ranked
+      .slice(0, LEADERBOARD_SIZE)
+      .map(({ player, rank }) => publicRow(player, rank, meKey));
+    const own = ranked.find(({ player }) => player.nameKey === meKey);
+    let me = null;
+    if (own) {
+      me = publicRow(own.player, own.rank, meKey);
+    } else if (meKey) {
+      const mine = list.find((player) => player.nameKey === meKey);
+      me = {
+        rank: null,
+        name: mine ? mine.name : meName || 'You',
+        wins: mine ? mine.wins : 0,
+        losses: mine ? mine.losses : 0,
+        cards: mine ? mine.cards : 0,
+        power: mine ? mine.power : 0,
+        me: true,
+      };
+    }
+    return { id: board.id, top, me };
+  });
+
+  return { totalCards: TOTAL_CARDS, size: LEADERBOARD_SIZE, seasonKey, boards };
 }

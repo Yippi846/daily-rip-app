@@ -39,12 +39,14 @@
 //   POST /api/shop/pack                 { token, packId, purchaseId } -> { ok, card, cost, progress }
 //   POST /api/shop/variant              { token, cardId, style, purchaseId } -> { ok, cardId, style, cost, progress }
 //   POST /api/shop/rips                 { token, purchaseId }    -> { ok, extraRips, cost, progress }
-//   GET  /api/leaderboard?token=..      -> { ok, totalCards, size, boards }  (top 20 and own rank)
+//   GET  /api/leaderboard?token=..      -> { ok, season, seasonalBoards, boards, pastSeasons }  (top 20 and own rank)
 
 import {
   ALL_SPECIAL_CARD_IDS,
   CARDS,
   RARITIES,
+  SEASON_CROWN_CARD_ID,
+  SEASON_REWARD_CARD_IDS,
   SPECIAL_CARD_IDS,
   SUSHI_CARD_ID,
   SUSHI_USERNAME,
@@ -66,7 +68,15 @@ import {
   rollShopPack,
   variantRank,
 } from './shop.js';
-import { buildLeaderboard, leaderboardStats } from './leaderboard.js';
+import { buildLeaderboard, buildSeasonLeaderboard, leaderboardStats } from './leaderboard.js';
+import {
+  MAX_SEASON_HISTORY,
+  SEASON_REWARD_PLACES,
+  seasonEndsText,
+  seasonForNumber,
+  seasonForTime,
+  seasonWinners,
+} from './seasons.js';
 
 // The four special band cards belong to this username only.
 export const SPECIAL_USERNAME = 'Freddie_Mercury';
@@ -302,6 +312,29 @@ function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+function seasonFromRow(row) {
+  return {
+    seasonKey: row.season_key,
+    number: Number(row.number) || 0,
+    name: row.name,
+    startsAt: Number(row.starts_at) || 0,
+    endsAt: Number(row.ends_at) || 0,
+    finalizedAt: row.finalized_at == null ? null : Number(row.finalized_at),
+  };
+}
+
+function seasonRewardFromRow(row) {
+  return {
+    seasonKey: row.season_key,
+    place: Number(row.place) || 0,
+    nameKey: row.name_key,
+    name: row.name,
+    wins: Number(row.wins) || 0,
+    cardId: row.card_id,
+    awardedAt: Number(row.awarded_at) || 0,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Stores
 // ---------------------------------------------------------------------------
@@ -323,6 +356,8 @@ export function memoryStore() {
   const loginStreaks = new Map();
   const shopPurchases = new Map();
   const achievements = new Map();
+  const seasons = new Map();
+  const seasonRewards = new Map();
   const store = {
     usernames,
     rooms,
@@ -339,6 +374,8 @@ export function memoryStore() {
     loginStreaks,
     shopPurchases,
     achievements,
+    seasons,
+    seasonRewards,
     async init() {},
     async claimUsername(key, name, now) {
       if (usernames.has(key)) return false;
@@ -598,6 +635,36 @@ export function memoryStore() {
       progress.set(key, clone({ profile: data, updatedAt: now }));
       return true;
     },
+    async getSeason(seasonKey) {
+      const row = seasons.get(seasonKey);
+      return row ? clone(row) : null;
+    },
+    async putSeason(season) {
+      seasons.set(season.seasonKey, clone(season));
+      return true;
+    },
+    async listSeasons() {
+      return [...seasons.values()].map(clone).sort((a, b) => b.number - a.number);
+    },
+    async claimSeasonReward(reward) {
+      const key = `${reward.seasonKey}:${reward.place}`;
+      if (seasonRewards.has(key)) return false;
+      for (const row of seasonRewards.values()) {
+        if (row.seasonKey === reward.seasonKey && row.nameKey === reward.nameKey) return false;
+      }
+      seasonRewards.set(key, clone(reward));
+      return true;
+    },
+    async listAllSeasonRewards() {
+      return [...seasonRewards.values()].map(clone).sort((a, b) => a.place - b.place);
+    },
+    async getRewardCardIds(nameKey) {
+      const out = [];
+      for (const row of seasonRewards.values()) {
+        if (row.nameKey === nameKey && row.cardId && !out.includes(row.cardId)) out.push(row.cardId);
+      }
+      return out;
+    },
     async leaderboardRows() {
       const out = [];
       for (const [key, row] of progress) {
@@ -610,6 +677,7 @@ export function memoryStore() {
           collection: p.collection || {},
           levels: p.levels || {},
           evolved: p.evolved || {},
+          seasons: p.seasons || {},
         });
       }
       return out;
@@ -706,6 +774,19 @@ export function d1Store(db) {
           .prepare(
             'CREATE TABLE IF NOT EXISTS gifts (id TEXT PRIMARY KEY, sender_key TEXT NOT NULL, receiver_key TEXT NOT NULL, card_id TEXT NOT NULL, stage INTEGER NOT NULL DEFAULT 1, day TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE(sender_key, day), UNIQUE(receiver_key, card_id, day))',
           )
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS seasons (season_key TEXT PRIMARY KEY, number INTEGER NOT NULL, name TEXT NOT NULL, starts_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, finalized_at INTEGER)',
+          )
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS season_rewards (season_key TEXT NOT NULL, place INTEGER NOT NULL, name_key TEXT NOT NULL, name TEXT NOT NULL, wins INTEGER NOT NULL, card_id TEXT NOT NULL, awarded_at INTEGER NOT NULL, PRIMARY KEY (season_key, place), UNIQUE (season_key, name_key))',
+          )
+          .run();
+        await db
+          .prepare('CREATE INDEX IF NOT EXISTS season_rewards_name ON season_rewards (name_key)')
           .run();
       })().catch((error) => {
         schemaReady = null;
@@ -920,7 +1001,7 @@ export function d1Store(db) {
       await ready();
       const rows = await db
         .prepare(
-          "SELECT p.name_key AS name_key, u.name AS name, CASE WHEN json_valid(p.data) THEN json_extract(p.data, '$.record') END AS record, CASE WHEN json_valid(p.data) THEN json_extract(p.data, '$.collection') END AS collection, CASE WHEN json_valid(p.data) THEN json_extract(p.data, '$.levels') END AS levels, CASE WHEN json_valid(p.data) THEN json_extract(p.data, '$.evolved') END AS evolved FROM progress p JOIN usernames u ON u.name_key = p.name_key",
+          "SELECT p.name_key AS name_key, u.name AS name, CASE WHEN json_valid(p.data) THEN json_extract(p.data, '$.record') END AS record, CASE WHEN json_valid(p.data) THEN json_extract(p.data, '$.collection') END AS collection, CASE WHEN json_valid(p.data) THEN json_extract(p.data, '$.levels') END AS levels, CASE WHEN json_valid(p.data) THEN json_extract(p.data, '$.evolved') END AS evolved, CASE WHEN json_valid(p.data) THEN json_extract(p.data, '$.seasons') END AS seasons FROM progress p JOIN usernames u ON u.name_key = p.name_key",
         )
         .all();
       return ((rows && rows.results) || []).map((row) => ({
@@ -930,6 +1011,7 @@ export function d1Store(db) {
         collection: parseJsonObject(row.collection),
         levels: parseJsonObject(row.levels),
         evolved: parseJsonObject(row.evolved),
+        seasons: parseJsonObject(row.seasons),
       }));
     },
     async getRoom(code) {
@@ -1177,6 +1259,74 @@ export function d1Store(db) {
       const changes = result && result.meta ? Number(result.meta.changes) : 0;
       return changes > 0;
     },
+    async getSeason(seasonKey) {
+      await ready();
+      const row = await db
+        .prepare('SELECT season_key, number, name, starts_at, ends_at, finalized_at FROM seasons WHERE season_key = ?')
+        .bind(seasonKey)
+        .first();
+      return row ? seasonFromRow(row) : null;
+    },
+    async putSeason(season) {
+      await ready();
+      await db
+        .prepare(
+          'INSERT INTO seasons (season_key, number, name, starts_at, ends_at, finalized_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(season_key) DO UPDATE SET number = excluded.number, name = excluded.name, starts_at = excluded.starts_at, ends_at = excluded.ends_at, finalized_at = excluded.finalized_at',
+        )
+        .bind(
+          season.seasonKey,
+          season.number,
+          season.name,
+          season.startsAt,
+          season.endsAt,
+          season.finalizedAt == null ? null : season.finalizedAt,
+        )
+        .run();
+      return true;
+    },
+    async listSeasons() {
+      await ready();
+      const rows = await db
+        .prepare('SELECT season_key, number, name, starts_at, ends_at, finalized_at FROM seasons ORDER BY number DESC')
+        .all();
+      return ((rows && rows.results) || []).map(seasonFromRow);
+    },
+    async claimSeasonReward(reward) {
+      await ready();
+      const result = await db
+        .prepare(
+          'INSERT OR IGNORE INTO season_rewards (season_key, place, name_key, name, wins, card_id, awarded_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        )
+        .bind(
+          reward.seasonKey,
+          reward.place,
+          reward.nameKey,
+          reward.name,
+          reward.wins,
+          reward.cardId,
+          reward.awardedAt,
+        )
+        .run();
+      const changes = result && result.meta ? Number(result.meta.changes) : 0;
+      return changes > 0;
+    },
+    async listAllSeasonRewards() {
+      await ready();
+      const rows = await db
+        .prepare(
+          'SELECT season_key, place, name_key, name, wins, card_id, awarded_at FROM season_rewards ORDER BY season_key DESC, place ASC',
+        )
+        .all();
+      return ((rows && rows.results) || []).map(seasonRewardFromRow);
+    },
+    async getRewardCardIds(nameKey) {
+      await ready();
+      const rows = await db
+        .prepare('SELECT DISTINCT card_id FROM season_rewards WHERE name_key = ?')
+        .bind(nameKey)
+        .all();
+      return ((rows && rows.results) || []).map((row) => row.card_id).filter(Boolean);
+    },
     async listPublicRooms(now) {
       await ready();
       const rows = await db
@@ -1337,6 +1487,7 @@ export async function signInAccount(store, { name, password, now = Date.now(), i
   await store.deleteSigninAttempt(`acct:${key}`);
   const token = await startSession(store, key, now);
   await store.touchPresence(key, now);
+  await processSeasons(store, now);
   return accountResult(canonical, token);
 }
 
@@ -1359,6 +1510,7 @@ export async function getSessionAccount(store, { token, now = Date.now() } = {})
   const name = await store.getName(session.nameKey);
   if (!name) return fail('bad_session');
   await store.touchPresence(session.nameKey, now);
+  await processSeasons(store, now);
   const result = { ok: true, name };
   const granted = grantedCardsFor(name);
   if (granted.length > 0) result.granted = granted;
@@ -1389,8 +1541,10 @@ async function sessionNameKey(store, token, now = Date.now()) {
   return session.nameKey;
 }
 
-/** The band cards belong only to Freddie_Mercury. The loser card belongs only to Sushi. */
-function applySpecialCards(name, profile) {
+/** The band cards belong only to Freddie_Mercury. The loser card belongs only to Sushi.
+ *  The Season Crown belongs only to accounts with a season_rewards row.
+ *  `allowedRewardIds` comes from the server's season_rewards table, never from the save. */
+function applySpecialCards(name, profile, allowedRewardIds = []) {
   const collection = { ...profile.collection };
   let changed = false;
   const allowed = grantedCardsFor(name);
@@ -1405,7 +1559,26 @@ function applySpecialCards(name, profile) {
       changed = true;
     }
   }
+  const rewardAllowed = new Set(Array.isArray(allowedRewardIds) ? allowedRewardIds : []);
+  for (const id of SEASON_REWARD_CARD_IDS) {
+    if (rewardAllowed.has(id)) {
+      if (collection[id] !== 1) {
+        collection[id] = 1;
+        changed = true;
+      }
+    } else if (Object.prototype.hasOwnProperty.call(collection, id)) {
+      delete collection[id];
+      changed = true;
+    }
+  }
   return changed ? { ...profile, collection } : profile;
+}
+
+/** Reward card ids the server has awarded to this account (D1 season_rewards rows). */
+async function rewardCardIds(store, key) {
+  if (typeof store.getRewardCardIds !== 'function') return [];
+  const ids = await store.getRewardCardIds(key);
+  return Array.isArray(ids) ? ids : [];
 }
 
 /** Read the saved progress of the signed-in account. */
@@ -1415,8 +1588,10 @@ export async function getAccountProgress(store, { token, now = Date.now() } = {}
   const name = await store.getName(key);
   if (!name) return fail('bad_session');
   await store.touchPresence(key, now);
+  await processSeasons(store, now);
   const row = await store.getProgress(key);
-  const progress = applySpecialCards(name, normalizeProfile(row ? row.profile : null));
+  const rewardIds = await rewardCardIds(store, key);
+  const progress = applySpecialCards(name, normalizeProfile(row ? row.profile : null), rewardIds);
   const achievementState =
     typeof store.getAchievementState === 'function'
       ? await store.getAchievementState(key, dayKey(now))
@@ -1461,7 +1636,8 @@ export async function saveAccountProgress(
     const coinsEarned = Math.max(next.coinsEarned, coinsSpent);
     next = { ...next, coinsSpent, coinsEarned, coins: Math.max(0, coinsEarned - coinsSpent) };
   }
-  next = applySpecialCards(name, next);
+  const rewardIds = await rewardCardIds(store, key);
+  next = applySpecialCards(name, next, rewardIds);
   await store.putProgress(key, next, now);
   // Achievements are checked here, on the server save. One small check reads
   // the server streak, today's claimed dailies and the badges already earned.
@@ -1923,7 +2099,8 @@ function giftableCard(cardId) {
 async function accountProfile(store, key) {
   const name = await store.getName(key);
   const row = await store.getProgress(key);
-  return applySpecialCards(name || '', normalizeProfile(row ? row.profile : null));
+  const rewardIds = await rewardCardIds(store, key);
+  return applySpecialCards(name || '', normalizeProfile(row ? row.profile : null), rewardIds);
 }
 
 function cardStage(profile, cardId) {
@@ -2567,13 +2744,14 @@ async function runShopPurchase(store, { token, purchaseId, item, prepare, now })
   try {
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const rawRow = await store.getProgressRaw(key);
-      const current = applySpecialCards(name, normalizeProfile(parseRawProfile(rawRow)));
+      const rewardIds = await rewardCardIds(store, key);
+      const current = applySpecialCards(name, normalizeProfile(parseRawProfile(rawRow)), rewardIds);
       const applied = prepare(current);
       if (!applied.ok) {
         await store.deleteShopPurchase(key, pid);
         return fail(applied.error);
       }
-      const next = applySpecialCards(name, normalizeProfile(applied.next));
+      const next = applySpecialCards(name, normalizeProfile(applied.next), rewardIds);
       const saved = await store.putProgressIf(key, rawRow ? rawRow.data : null, next, now);
       if (saved) return { ok: true, name, cost: item.cost, progress: next, ...applied.result };
     }
@@ -2681,7 +2859,7 @@ export async function buyShopExtraRips(store, { token, purchaseId, now = Date.no
 }
 
 // ---------------------------------------------------------------------------
-// Leaderboard (computed from the saved progress, never stored a second time)
+// Leaderboard and monthly seasons
 // ---------------------------------------------------------------------------
 
 export const LEADERBOARD_CACHE_MS = 30 * 1000;
@@ -2698,9 +2876,129 @@ function parseJsonObject(value) {
   }
 }
 
+function publicSeason(season) {
+  return {
+    key: season.key,
+    number: season.number,
+    name: season.name,
+    startsAt: season.startsAt,
+    endsAt: season.endsAt,
+    daysLeft: season.daysLeft,
+    endsInText: seasonEndsText(season),
+  };
+}
+
+/** Put the Season Crown into a winner's server save exactly once (compare-and-set). */
+async function ensureRewardCardInProgress(store, key, cardId, now) {
+  if (typeof store.getProgressRaw !== 'function' || typeof store.putProgressIf !== 'function') return false;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    const rawRow = await store.getProgressRaw(key);
+    if (!rawRow) return false;
+    // eslint-disable-next-line no-await-in-loop
+    const name = await store.getName(key);
+    if (!name) return false;
+    const current = normalizeProfile(parseRawProfile(rawRow));
+    if ((current.collection[cardId] ?? 0) === 1) return true;
+    // eslint-disable-next-line no-await-in-loop
+    const allowed = await rewardCardIds(store, key);
+    const allowedNext = allowed.includes(cardId) ? allowed : [...allowed, cardId];
+    const next = applySpecialCards(
+      name,
+      { ...current, collection: { ...current.collection, [cardId]: 1 } },
+      allowedNext,
+    );
+    if ((next.collection[cardId] ?? 0) !== 1) return false;
+    // eslint-disable-next-line no-await-in-loop
+    const saved = await store.putProgressIf(key, rawRow.data, next, now);
+    if (saved) return true;
+  }
+  return false;
+}
+
+/**
+ * Lazy season rollover. Called on login and on a leaderboard read, so no cron
+ * job is needed. It records the current season in D1, finalizes every finished
+ * season once, writes the top 3 to season_rewards (unique keys make the award
+ * happen once even in a race), and puts the Season Crown card into each
+ * winner's server save. An empty season has no winners.
+ */
+export async function processSeasons(store, now = Date.now()) {
+  const current = seasonForTime(now);
+  if (typeof store.listSeasons !== 'function' || typeof store.putSeason !== 'function') {
+    return { current, changed: false };
+  }
+  let seasons = await store.listSeasons();
+  if (!seasons.some((season) => season.seasonKey === current.key)) {
+    await store.putSeason({
+      seasonKey: current.key,
+      number: current.number,
+      name: current.name,
+      startsAt: current.startsAt,
+      endsAt: current.endsAt,
+      finalizedAt: null,
+    });
+  }
+  const finalizedNumbers = new Set(
+    seasons.filter((season) => season.finalizedAt != null).map((season) => Number(season.number)),
+  );
+  let changed = false;
+  if (current.number > 1) {
+    let rows = null;
+    for (let number = 1; number < current.number; number += 1) {
+      if (finalizedNumbers.has(number)) continue;
+      const season = seasonForNumber(number);
+      if (season.endsAt > now) break;
+      if (!rows) {
+        // eslint-disable-next-line no-await-in-loop
+        rows = typeof store.leaderboardRows === 'function' ? await store.leaderboardRows() : [];
+      }
+      const winners = seasonWinners(rows, season.key, SEASON_REWARD_PLACES);
+      for (const winner of winners) {
+        if (typeof store.claimSeasonReward === 'function') {
+          // eslint-disable-next-line no-await-in-loop
+          await store.claimSeasonReward({
+            seasonKey: season.key,
+            place: winner.place,
+            nameKey: winner.nameKey,
+            name: winner.name,
+            wins: winner.wins,
+            cardId: SEASON_CROWN_CARD_ID,
+            awardedAt: now,
+          });
+        }
+        // Make sure the card is in the winner's save, also after a retry.
+        // eslint-disable-next-line no-await-in-loop
+        await ensureRewardCardInProgress(store, winner.nameKey, SEASON_CROWN_CARD_ID, now);
+      }
+      // Mark the season finished only after the rewards are stored.
+      // eslint-disable-next-line no-await-in-loop
+      await store.putSeason({
+        seasonKey: season.key,
+        number: season.number,
+        name: season.name,
+        startsAt: season.startsAt,
+        endsAt: season.endsAt,
+        finalizedAt: now,
+      });
+      changed = true;
+    }
+  }
+  if (changed) leaderboardCache.delete(store);
+  return { current, changed };
+}
+
 async function leaderboardPlayers(store, now) {
+  const current = seasonForTime(now);
   const cached = leaderboardCache.get(store);
-  if (cached && now >= cached.at && now - cached.at < LEADERBOARD_CACHE_MS) return cached.players;
+  if (
+    cached &&
+    cached.seasonKey === current.key &&
+    now >= cached.at &&
+    now - cached.at < LEADERBOARD_CACHE_MS
+  ) {
+    return cached.players;
+  }
   const rows = typeof store.leaderboardRows === 'function' ? await store.leaderboardRows() : [];
   const players = rows.map((row) => ({
     nameKey: row.nameKey,
@@ -2711,8 +3009,9 @@ async function leaderboardPlayers(store, now) {
       levels: row.levels,
       evolved: row.evolved,
     }),
+    seasons: row.seasons || {},
   }));
-  leaderboardCache.set(store, { at: now, players });
+  leaderboardCache.set(store, { at: now, seasonKey: current.key, players });
   return players;
 }
 
@@ -2721,6 +3020,9 @@ async function leaderboardPlayers(store, now) {
  * the saved progress in D1; they are cached in memory for 30 seconds so many
  * readers do not scan the progress table again and again. The reply has only
  * usernames and board numbers: no passwords, sessions, emails or saves.
+ *
+ * `seasonalBoards` ranks only wins earned in the current season. `boards` is
+ * the all-time board. The same read also runs the lazy rollover.
  */
 export async function getLeaderboard(store, { token, now = Date.now() } = {}) {
   const key = await sessionNameKey(store, token, now);
@@ -2728,9 +3030,50 @@ export async function getLeaderboard(store, { token, now = Date.now() } = {}) {
   const name = await store.getName(key);
   if (!name) return fail('bad_session');
   await store.touchPresence(key, now);
+  await processSeasons(store, now);
   const players = await leaderboardPlayers(store, now);
   const board = buildLeaderboard(players, key, name);
-  return { ok: true, ...board };
+  const current = seasonForTime(now);
+  const seasonal = buildSeasonLeaderboard(players, key, name, current.key);
+  const seasons = typeof store.listSeasons === 'function' ? await store.listSeasons() : [];
+  const rewards = typeof store.listAllSeasonRewards === 'function' ? await store.listAllSeasonRewards() : [];
+  const seasonMeta = new Map(seasons.map((season) => [season.seasonKey, season]));
+  const pastSeasons = seasons
+    .filter((season) => season.finalizedAt != null && season.number < current.number)
+    .sort((a, b) => b.number - a.number)
+    .slice(0, MAX_SEASON_HISTORY)
+    .map((season) => ({
+      key: season.seasonKey,
+      number: season.number,
+      name: season.name,
+      winners: rewards
+        .filter((reward) => reward.seasonKey === season.seasonKey)
+        .sort((a, b) => a.place - b.place)
+        .map((reward) => ({ place: reward.place, name: reward.name, wins: reward.wins })),
+    }));
+  const mySeasonRewards = rewards
+    .filter((reward) => reward.nameKey === key)
+    .sort((a, b) => (seasonMeta.get(b.seasonKey)?.number || 0) - (seasonMeta.get(a.seasonKey)?.number || 0))
+    .map((reward) => {
+      const season = seasonMeta.get(reward.seasonKey);
+      return {
+        seasonKey: reward.seasonKey,
+        seasonNumber: season ? season.number : null,
+        seasonName: season ? season.name : '',
+        place: reward.place,
+        cardId: reward.cardId,
+        cardName: getCard(reward.cardId)?.name || 'Season Crown',
+        awardedAt: reward.awardedAt,
+      };
+    });
+  return {
+    ok: true,
+    ...board,
+    season: publicSeason(current),
+    seasonalBoards: seasonal.boards,
+    pastSeasons,
+    mySeasonRewards,
+  };
 }
 
 // ---------------------------------------------------------------------------

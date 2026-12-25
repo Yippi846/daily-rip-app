@@ -33,6 +33,12 @@ export const SUSHI_RARITY = 'joke';
 export const SUSHI_CARD_ID = 'sushi-loser';
 export const ALL_SPECIAL_CARD_IDS = [...SPECIAL_CARD_IDS, SUSHI_CARD_ID];
 
+// The monthly season reward card. Only the top 3 players of a finished season
+// get it (from the online service), and nobody can trade, gift, upgrade or pack-pull it.
+export const SEASON_REWARD_RARITY = 'season';
+export const SEASON_CROWN_CARD_ID = 'season-crown';
+export const SEASON_REWARD_CARD_IDS = [SEASON_CROWN_CARD_ID];
+
 // `weight` is used for the first two cards in a pack.
 // `lateWeight` is used for the last card, which never comes out common.
 export const RARITY_INFO = {
@@ -46,6 +52,7 @@ export const RARITY_INFO = {
   divine: { label: 'Divine', color: 0xffffff, weight: 0, lateWeight: 0 },
   untouchable: { label: 'Untouchable', color: 0xffd700, weight: 0, lateWeight: 0 },
   joke: { label: 'Loser', color: 0xff4d6d, weight: 0, lateWeight: 0 },
+  season: { label: 'Season', color: 0xffd23f, weight: 0, lateWeight: 0 },
 };
 
 export const PACK_SIZE = 3;
@@ -5392,6 +5399,16 @@ const RAW_CARDS = [
       },
     ],
   },
+  // ---------- Season reward card (top 3 of a monthly season only) ----------
+  {
+    id: SEASON_CROWN_CARD_ID,
+    name: 'Season Crown',
+    emoji: '👑',
+    rarity: SEASON_REWARD_RARITY,
+    attack: 24,
+    health: 36,
+    ability: { name: 'Victory Lap', type: 'heal', value: 5, text: 'Heal 5 HP.' },
+  },
   // ---------- Sushi joke card (only for the username Sushi) ----------
   {
     id: SUSHI_CARD_ID,
@@ -5473,9 +5490,12 @@ export const SPECIAL_CARDS = CARDS.filter((card) => card.rarity === SPECIAL_RARI
 /** The Sushi joke card. */
 export const JOKE_CARDS = CARDS.filter((card) => card.rarity === SUSHI_RARITY);
 
-/** True for the special cards that are not in the packs (band cards and the Sushi card). */
+/** True for cards that are not in the packs: band cards, Sushi and the Season Crown. */
 export function isSpecialCard(card) {
-  return Boolean(card) && (card.rarity === SPECIAL_RARITY || card.rarity === SUSHI_RARITY);
+  return (
+    Boolean(card) &&
+    (card.rarity === SPECIAL_RARITY || card.rarity === SUSHI_RARITY || card.rarity === SEASON_REWARD_RARITY)
+  );
 }
 
 export const CARD_IDS = CARDS.map((card) => card.id);

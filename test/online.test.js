@@ -454,7 +454,11 @@ test('d1 store adapter: permanent usernames and room rows through a D1-like data
             for (const [code, row] of tables.rooms) if (row.expires < stmt.args[0]) tables.rooms.delete(code);
             return { meta: { changes: 1 } };
           }
+          if (sql.startsWith('CREATE TABLE IF NOT EXISTS seasons') || sql.startsWith('CREATE TABLE IF NOT EXISTS season_rewards') || sql.startsWith('CREATE INDEX IF NOT EXISTS season_rewards_name') || sql.startsWith('INSERT INTO seasons') || sql.startsWith('INSERT OR IGNORE INTO season_rewards') || sql.startsWith('INSERT INTO season_rewards')) return sql.startsWith('SELECT') ? null : { meta: { changes: 0 } };
           throw new Error(`Unexpected SQL: ${sql}`);
+        },
+        async all() {
+          return { results: [] };
         },
         async first() {
           if (sql.startsWith('SELECT name_key FROM usernames')) {
@@ -464,6 +468,7 @@ test('d1 store adapter: permanent usernames and room rows through a D1-like data
             const row = tables.rooms.get(stmt.args[0]);
             return row ? { data: row.data } : null;
           }
+          if (sql.startsWith('CREATE TABLE IF NOT EXISTS seasons') || sql.startsWith('CREATE TABLE IF NOT EXISTS season_rewards') || sql.startsWith('CREATE INDEX IF NOT EXISTS season_rewards_name') || sql.startsWith('INSERT INTO seasons') || sql.startsWith('INSERT OR IGNORE INTO season_rewards') || sql.startsWith('INSERT INTO season_rewards')) return sql.startsWith('SELECT') ? null : { meta: { changes: 0 } };
           throw new Error(`Unexpected SQL: ${sql}`);
         },
       };
