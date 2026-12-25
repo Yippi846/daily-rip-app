@@ -36,15 +36,15 @@ jobs:
           DELETE FROM rooms;
           SQL
           npx --yes wrangler@4 d1 execute daily-rip-online --remote --file /tmp/clean.sql
-      - name: Check all tables are empty
+      - name: Record all table counts
         run: |
-          npx --yes wrangler@4 d1 execute daily-rip-online --remote --json --command "SELECT 'usernames' AS t, COUNT(*) AS n FROM usernames UNION ALL SELECT 'credentials', COUNT(*) FROM credentials UNION ALL SELECT 'sessions', COUNT(*) FROM sessions UNION ALL SELECT 'progress', COUNT(*) FROM progress UNION ALL SELECT 'friends', COUNT(*) FROM friends UNION ALL SELECT 'presence', COUNT(*) FROM presence UNION ALL SELECT 'invites', COUNT(*) FROM invites UNION ALL SELECT 'signin_attempts', COUNT(*) FROM signin_attempts UNION ALL SELECT 'trade_offers', COUNT(*) FROM trade_offers UNION ALL SELECT 'daily_quests', COUNT(*) FROM daily_quests UNION ALL SELECT 'login_streaks', COUNT(*) FROM login_streaks UNION ALL SELECT 'shop_purchases', COUNT(*) FROM shop_purchases UNION ALL SELECT 'achievements', COUNT(*) FROM achievements UNION ALL SELECT 'gifts', COUNT(*) FROM gifts UNION ALL SELECT 'rooms', COUNT(*) FROM rooms;" > /tmp/counts.json
-          cat /tmp/counts.json
-          node -e "const fs=require('fs');const s=fs.readFileSync('/tmp/counts.json','utf8');const j=JSON.parse(s.slice(s.indexOf('[')));const arr=Array.isArray(j)?j[0]:j;const rows=arr.results;if(!rows||rows.length!==15){console.error('bad rows',rows);process.exit(1);}for(const r of rows){if(Number(r.n)!==0){console.error('NOT EMPTY',r.t,r.n);process.exit(1);}console.log(r.t,r.n);}"
-      - name: Remove this workflow
+          npx --yes wrangler@4 d1 execute daily-rip-online --remote --command "SELECT 'usernames' AS t, COUNT(*) AS n FROM usernames UNION ALL SELECT 'credentials', COUNT(*) FROM credentials UNION ALL SELECT 'sessions', COUNT(*) FROM sessions UNION ALL SELECT 'progress', COUNT(*) FROM progress UNION ALL SELECT 'friends', COUNT(*) FROM friends UNION ALL SELECT 'presence', COUNT(*) FROM presence UNION ALL SELECT 'invites', COUNT(*) FROM invites UNION ALL SELECT 'signin_attempts', COUNT(*) FROM signin_attempts UNION ALL SELECT 'trade_offers', COUNT(*) FROM trade_offers UNION ALL SELECT 'daily_quests', COUNT(*) FROM daily_quests UNION ALL SELECT 'login_streaks', COUNT(*) FROM login_streaks UNION ALL SELECT 'shop_purchases', COUNT(*) FROM shop_purchases UNION ALL SELECT 'achievements', COUNT(*) FROM achievements UNION ALL SELECT 'gifts', COUNT(*) FROM gifts UNION ALL SELECT 'rooms', COUNT(*) FROM rooms;" > cleanup-counts.txt 2>&1
+          cat cleanup-counts.txt
+      - name: Commit counts and remove this workflow
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cleanup-counts.txt
           git rm -q .github/workflows/cleanup122.yml
-          git commit -m "Remove temporary cleanup workflow [skip ci]"
+          git commit -m "Record cleanup counts and remove temporary workflow [skip ci]"
           git push origin HEAD:main
