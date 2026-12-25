@@ -16,3 +16,6 @@ CREATE TABLE IF NOT EXISTS signin_attempts (limit_key TEXT PRIMARY KEY, count IN
 CREATE TABLE IF NOT EXISTS trade_offers (id TEXT PRIMARY KEY, from_key TEXT NOT NULL, to_key TEXT NOT NULL, give_card TEXT NOT NULL, want_card TEXT NOT NULL, give_stage INTEGER NOT NULL, want_stage INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS trade_offers_from ON trade_offers (from_key);
 CREATE INDEX IF NOT EXISTS trade_offers_to ON trade_offers (to_key);
+CREATE TABLE IF NOT EXISTS daily_quests (name_key TEXT NOT NULL, day TEXT NOT NULL, quest_id TEXT NOT NULL, progress INTEGER NOT NULL DEFAULT 0, claimed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (name_key, day, quest_id));
+CREATE INDEX IF NOT EXISTS daily_quests_day ON daily_quests (day);
+CREATE TABLE IF NOT EXISTS login_streaks (name_key TEXT PRIMARY KEY, streak INTEGER NOT NULL, last_day TEXT NOT NULL, updated_at INTEGER NOT NULL);

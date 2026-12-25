@@ -15,7 +15,7 @@ import {
   getCard,
   isSpecialCard,
 } from './cards.js';
-import { BATTLE_REWARD, applyAction, canAct, createBattle, sideCard } from './game.js';
+import { BATTLE_REWARD, applyAction, canAct, createBattle, dayKey, sideCard } from './game.js';
 import { AI_ID, DIFFICULTIES, PLAYER_ID, chooseAiAction, createRematchBattle } from './ai.js';
 import {
   availableRips,
@@ -70,6 +70,12 @@ import {
 } from './auth.js';
 import { ANDROID_DOWNLOAD_URL, APP_VERSION, RELEASES_URL, UPDATE_MANIFEST_URL } from './version.js';
 import { evaluateUpdate, formatBytes } from './updater.js';
+import {
+  STREAK_BASE_COINS,
+  STREAK_DAY7_COINS,
+  STREAK_DAY30_COINS,
+  streakLabel,
+} from './daily.js';
 
 const PVP_P2 = 'p2';
 
@@ -145,6 +151,18 @@ const online = {
   trade: null,
 };
 let socialPollTimer = null;
+
+// Daily quests and login streak (saved to the account on the online service).
+const daily = {
+  loaded: false,
+  day: null,
+  quests: [],
+  streak: { count: 0, lastDay: null, today: false },
+  busy: false,
+  error: '',
+};
+let dailyAnnounceDone = false;
+let dailyDayCheck = null;
 
 const view = document.getElementById('view');
 const overlay = document.getElementById('overlay');
@@ -315,6 +333,189 @@ function updateWallet() {
   if (rips) rips.textContent = String(profile.extraRips);
 }
 
+// ---------------------------------------------------------------------------
+// Daily quests and login streak
+// ---------------------------------------------------------------------------
+
+function applyDailyResult(result) {
+  if (!result || !result.ok) return false;
+  daily.loaded = true;
+  daily.day = result.day || daily.day;
+  daily.quests = Array.isArray(result.quests) ? result.quests : daily.quests;
+  if (result.streak) {
+    daily.streak = {
+      count: Number(result.streak.count) || 0,
+      lastDay: result.streak.lastDay || null,
+      today: Boolean(result.streak.today),
+    };
+  }
+  return true;
+}
+
+function applyServerProgress(serverProgress) {
+  if (!serverProgress) return;
+  const merged = mergeProfiles(profile, serverProgress);
+  if (JSON.stringify(merged) !== JSON.stringify(profile)) {
+    profile = merged;
+    profileRev += 1;
+    storage.setItem(STORAGE_KEY, JSON.stringify(profile));
+    updateWallet();
+  }
+}
+
+async function syncDaily({ visit = false, announce = false } = {}) {
+  if (!auth || !auth.token) return false;
+  const token = auth.token;
+  let result = null;
+  try {
+    result = visit ? await onlineClient.visitDaily(token) : await onlineClient.getDaily(token);
+  } catch {
+    result = null;
+  }
+  if (!auth || auth.token !== token) return false;
+  if (!result || !result.ok) {
+    if (result && result.error === 'bad_session') handleBadSession(token);
+    return false;
+  }
+  applyDailyResult(result);
+  if (visit) {
+    if (result.progress) applyServerProgress(result.progress);
+    if (announce && !dailyAnnounceDone) {
+      dailyAnnounceDone = true;
+      if (result.bonus > 0) toast(`🔥 ${streakLabel(daily.streak.count)}! +${result.bonus} coins`);
+    }
+  }
+  updateDailyDom();
+  return true;
+}
+
+async function reportDailyEvent(event, count = 1) {
+  if (!auth || !auth.token) return;
+  const token = auth.token;
+  let result = null;
+  try {
+    result = await onlineClient.dailyEvent(token, event, count);
+  } catch {
+    result = null;
+  }
+  if (!auth || auth.token !== token) return;
+  if (result && result.ok) {
+    const wasDone = new Set(daily.quests.filter((q) => q.done).map((q) => q.id));
+    applyDailyResult(result);
+    const newlyDone = daily.quests.find((q) => q.done && !q.claimed && !wasDone.has(q.id));
+    if (newlyDone) toast(`Quest done: ${newlyDone.title}. Claim your coins.`);
+    updateDailyDom();
+  } else if (result && result.error === 'bad_session') {
+    handleBadSession(token);
+  }
+}
+
+async function claimDailyQuest(questId) {
+  if (!auth || !auth.token || daily.busy) return;
+  daily.busy = true;
+  daily.error = '';
+  updateDailyDom();
+  const token = auth.token;
+  let result = null;
+  try {
+    result = await onlineClient.claimDailyQuest(token, questId);
+  } catch {
+    result = null;
+  }
+  if (!auth || auth.token !== token) return;
+  daily.busy = false;
+  if (!result || !result.ok) {
+    if (result && result.error === 'bad_session') {
+      handleBadSession(token);
+      return;
+    }
+    daily.error = (result && result.message) || ONLINE_MESSAGES.server_error;
+    toast(daily.error);
+    updateDailyDom();
+    return;
+  }
+  applyDailyResult(result);
+  if (result.progress) applyServerProgress(result.progress);
+  daily.error = '';
+  toast(`Quest done! +${result.reward} coins`);
+  updateDailyDom();
+  if (tab === 'quests') renderQuests();
+}
+
+function homeStreakHtml() {
+  if (!daily.loaded) return '';
+  const ready = daily.quests.filter((q) => q.done && !q.claimed).length;
+  const done = daily.quests.filter((q) => q.claimed).length;
+  const questText =
+    ready > 0
+      ? `${ready} quest${ready === 1 ? '' : 's'} ready to claim`
+      : `${done} of ${daily.quests.length} quests done`;
+  return `
+    <div class="daily-home">
+      <span class="streak-chip">🔥 ${esc(streakLabel(daily.streak.count))}</span>
+      <button type="button" class="btn small ghost" data-action="goto" data-tab="quests">🎯 ${esc(questText)}</button>
+    </div>`;
+}
+
+function questsPanelHtml() {
+  if (!daily.loaded) {
+    return `
+      <section class="panel stack">
+        <div class="section-title">🎯 Daily quests</div>
+        <p class="muted social-empty">Loading today's quests…</p>
+      </section>`;
+  }
+  const count = daily.streak.count;
+  const rows = daily.quests
+    .map((quest) => {
+      const pct = Math.round((quest.progress / quest.target) * 100);
+      let action;
+      if (quest.claimed) action = `<span class="quest-claimed">Claimed ✓</span>`;
+      else if (quest.done) {
+        action = `<button type="button" class="btn small primary" data-action="quest-claim" data-quest="${esc(quest.id)}" ${daily.busy ? 'disabled' : ''}>Claim ${quest.reward} 🪙</button>`;
+      } else action = `<span class="quest-reward">${quest.reward} 🪙</span>`;
+      return `
+        <div class="quest-row ${quest.done ? 'is-done' : ''}">
+          <div class="quest-main">
+            <div class="quest-title">${esc(quest.title)}</div>
+            <div class="quest-bar"><span style="width:${pct}%"></span></div>
+          </div>
+          <div class="quest-progress">${quest.progress} / ${quest.target}</div>
+          <div class="quest-action">${action}</div>
+        </div>`;
+    })
+    .join('');
+  return `
+    <section class="panel stack">
+      <div class="section-title">🔥 ${esc(streakLabel(count))}</div>
+      <p class="streak-line">You get ${STREAK_BASE_COINS} coins each day. Day 7 gives ${STREAK_DAY7_COINS} coins. Day 30 gives ${STREAK_DAY30_COINS} coins. Miss a day and the streak starts again at 1.</p>
+    </section>
+    <section class="panel stack">
+      <div class="section-title">🎯 Daily quests</div>
+      <p class="muted" style="font-size:13px">Three small quests each day. They reset at 00:00 UTC, the same time as the free rip.</p>
+      ${daily.error ? `<p class="online-error">${esc(daily.error)}</p>` : ''}
+      <div class="quest-list">${rows}</div>
+    </section>`;
+}
+
+function updateDailyDom() {
+  const streakEl = document.getElementById('homeStreak');
+  if (streakEl) streakEl.innerHTML = homeStreakHtml();
+  const questsEl = document.getElementById('questsPanel');
+  if (questsEl) questsEl.innerHTML = questsPanelHtml();
+  const topEl = document.getElementById('questsStreakChip');
+  if (topEl) topEl.textContent = `🔥 ${streakLabel(daily.streak.count)}`;
+}
+
+function renderQuests() {
+  view.innerHTML = `
+    <div class="battle-top"><div class="bt-title">🎯 Daily quests</div><div class="spacer"></div><span class="chip" id="questsStreakChip">🔥 ${esc(streakLabel(daily.streak.count))}</span></div>
+    <div id="questsPanel">${questsPanelHtml()}</div>`;
+  if (auth && (!daily.loaded || daily.day !== dayKey(new Date()))) {
+    syncDaily({ visit: true, announce: true });
+  }
+}
+
 let toastTimer = null;
 function toast(message) {
   if (!toastEl) return;
@@ -394,8 +595,10 @@ function runUpgradeAction(action, cardId) {
   }
   profile = result.profile;
   saveProfile();
-  if (action === 'upgrade') toast(`⬆️ Upgraded to level ${result.level}!`);
-  else toast(`★ Evolved into ${result.name} (Stage ${result.stage})!`);
+  if (action === 'upgrade') {
+    reportDailyEvent('upgrade', 1);
+    toast(`⬆️ Upgraded to level ${result.level}!`);
+  } else toast(`★ Evolved into ${result.name} (Stage ${result.stage})!`);
   render();
   openCardDetail(cardId);
 }
@@ -494,6 +697,7 @@ function render() {
   else if (tab === 'collection') renderCollection();
   else if (tab === 'battle') renderBattleTab();
   else if (tab === 'online') renderOnline();
+  else if (tab === 'quests') renderQuests();
   else renderProfile();
 }
 
@@ -603,6 +807,7 @@ async function submitAuth() {
   storage.setItem(STORAGE_KEY, JSON.stringify(profile));
   render();
   await syncProgress();
+  await syncDaily({ visit: true, announce: true });
   if (auth) render();
 }
 
@@ -621,6 +826,8 @@ async function checkSavedSession() {
     if (Array.isArray(result.granted)) grantSpecialCards(result.granted);
     // Load the account save and upload any offline progress from this device.
     await syncProgress();
+    await syncDaily({ visit: true, announce: true });
+    if (auth) render();
   } else if (result && result.ok === false && result.error === 'bad_session') {
     // The session token is no longer valid. Offline or a server error keeps the session.
     handleBadSession(token);
@@ -676,6 +883,14 @@ async function signOutNow({ notifyServer = true } = {}) {
   authForm = { mode: 'signin', name: '', error: '', busy: false };
   legacyName = null;
   tab = 'home';
+  daily.loaded = false;
+  daily.day = null;
+  daily.quests = [];
+  daily.streak = { count: 0, lastDay: null, today: false };
+  daily.busy = false;
+  daily.error = '';
+  dailyAnnounceDone = false;
+  dailyDayCheck = null;
   render();
 }
 
@@ -725,6 +940,7 @@ function renderHome() {
     <section class="panel hero">
       <div class="hero-art" aria-hidden="true">${status.free ? '🎁' : status.extraRips > 0 ? '🎟️' : '🌙'}</div>
       <div class="kicker">Daily Rip</div>
+      <div id="homeStreak">${homeStreakHtml()}</div>
       <h1>${headline}</h1>
       <p class="status">${statusLine}</p>
       ${button}
@@ -769,7 +985,13 @@ function renderHome() {
 }
 
 function tick() {
-  if (!auth || tab !== 'home') return;
+  if (!auth) return;
+  const today = dayKey(new Date());
+  if (daily.loaded && daily.day && daily.day !== today && dailyDayCheck !== today) {
+    dailyDayCheck = today;
+    syncDaily({ visit: true, announce: true });
+  }
+  if (tab !== 'home') return;
   const status = profileRipStatus(profile, new Date());
   if (status.free !== homeFreeState) {
     renderHome();
@@ -788,6 +1010,7 @@ function startRip() {
   }
   profile = result.profile;
   saveProfile();
+  reportDailyEvent('rip', result.cards.length);
   renderHome();
   showRipOverlay(result);
 }
@@ -801,6 +1024,7 @@ function startOpenAll() {
   }
   profile = result.profile;
   saveProfile();
+  reportDailyEvent('rip', result.totalCards);
   renderHome();
   showOpenAllOverlay(result);
 }
@@ -1417,6 +1641,7 @@ function onBattleFinished() {
         state.playerWon = won;
         profile = recordBattle(profile, { won, reward: true });
         saveProfile();
+        if (won) reportDailyEvent('win_battle', 1);
       }
     }
     renderBattleScreen();
@@ -1774,6 +1999,7 @@ async function onlineTradeAccept(id) {
   const offer = result.offer || {};
   toast(`Trade done! You got ${tradeCardName(offer.giveCard, offer.giveStage)} and gave ${tradeCardName(offer.wantCard, offer.wantStage)}.`);
   await syncProgress();
+  await syncDaily();
   await refreshSocial();
 }
 
@@ -2202,6 +2428,7 @@ async function finishOnlineReplay() {
       profile = recordBattle(profile, { won: false, reward: false });
       saveProfile();
     }
+    reportDailyEvent('online_battle', 1);
   }
   online.screen = 'result';
   if (tab === 'online') {
@@ -3194,6 +3421,9 @@ function handleViewClick(event) {
       online.screen = 'menu';
       renderOnline();
       break;
+    case 'quest-claim':
+      claimDailyQuest(el.dataset.quest);
+      break;
     case 'lobby-create':
       onlineCreateLobby();
       break;
@@ -3399,10 +3629,14 @@ overlay.addEventListener('click', handleOverlayClick);
 
 // Sync when the device gets internet back or the app comes back to the screen.
 window.addEventListener('online', () => {
-  if (auth) syncProgress();
+  if (!auth) return;
+  syncProgress();
+  syncDaily({ visit: true, announce: true });
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && auth) syncProgress();
+  if (document.visibilityState !== 'visible' || !auth) return;
+  syncProgress();
+  syncDaily({ visit: true, announce: true });
 });
 
 setInterval(tick, 1000);

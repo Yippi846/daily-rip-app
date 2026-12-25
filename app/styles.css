@@ -85,7 +85,7 @@ h1, h2, h3, p { margin: 0; }
   height: calc(var(--nav-h) + var(--safe-b));
   padding: 0 var(--safe-r) var(--safe-b) var(--safe-l);
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   background: var(--surface);
   border-top: 1px solid var(--border);
   z-index: 20;
@@ -769,3 +769,19 @@ h1, h2, h3, p { margin: 0; }
 .trade-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
 .trade-grid .card-tile { padding: 6px; }
 .trade-special { opacity: 0.6; }
+
+/* ---- 1.16.0: daily quests and login streak ---- */
+.daily-home { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 4px 0 10px; }
+.streak-chip { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #3a2a12; border: 1px solid #7a5a20; color: #ffd98a; font-size: 13px; font-weight: 700; }
+.quest-list { display: flex; flex-direction: column; gap: 8px; }
+.quest-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px; border: 2px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.quest-row.is-done { border-color: var(--gold, #ffd23f); }
+.quest-main { flex: 1 1 160px; min-width: 0; }
+.quest-title { font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+.quest-bar { height: 8px; border-radius: 999px; background: var(--border); overflow: hidden; }
+.quest-bar span { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.quest-progress { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.quest-action { min-width: 96px; text-align: right; }
+.quest-claimed { color: #7ee787; font-size: 13px; font-weight: 700; }
+.quest-reward { font-size: 13px; font-weight: 700; }
+.streak-line { font-size: 14px; color: var(--muted); margin: 0; }

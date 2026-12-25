@@ -60,6 +60,19 @@ This project is a port of the rules and the original 19 cards from the Discord b
 - **Daily rip** – one free pack of 3 cards per day. The first two cards use normal odds
   (Common 62%, Rare 25%, Epic 10%, Legendary 3%). The third card is never Common
   (Rare 55%, Epic 35%, Legendary 10%). Duplicates add to the count (×2, ×3, …).
+- **Daily quests** – the **Quests** tab shows three small quests each day for your account
+  (rip 3 cards, win 1 battle against the computer, upgrade a card once, play 1 online battle,
+  trade a card). The three quests turn around each day and are the same for every account.
+  Each quest shows its progress and coin reward; a finished quest has a **Claim** button.
+  Quests reset at 00:00 UTC, the same time as the free rip. A quest reward can be claimed
+  once only. The server checks the target is reached and marks the quest claimed with one
+  atomic update before it adds the coins.
+- **Login streak** – the home screen shows a small **Day 4 streak** chip with a link to your
+  quests. The streak counts the days in a row that you opened the game, saved on your
+  account. You get 5 coins each day, 25 coins on day 7 (and every 7 days after), and 100
+  coins on day 30 (and every 30 days after). Miss a day and the streak starts again at 1.
+  Opening the app on a new UTC day claims the day once; two opens at once cannot both give
+  the bonus.
 - **Rip all** – when you have more than one rip (free rip plus extra rips), a **Rip all**
   button opens every rip you have right now. It uses the free rip first, then your extra
   rips, and never gives rips. One summary shows every card pulled (NEW or DUPLICATE, with
@@ -187,8 +200,8 @@ An older copy stays on Freebuff Sites at <https://daily-rip-ivlhbq.freebuff.site
     (binding `DB`). Address: `https://daily-rip.daily-rip-5e3e69.workers.dev`.
     Cloudflare serves the static files without running the Worker, so pictures and pages are
     free of the daily Worker request limit. The free plan gives 100,000 Worker requests a day
-    and 100,000 D1 row writes a day. No R2 storage is needed: all 1,526 files in `app/`
-    (505 base cards, 500 stage 2 and 500 stage 3 pictures, 21 app files) fit under the
+    and 100,000 D1 row writes a day. No R2 storage is needed: all 1,527 files in `app/`
+    (505 base cards, 500 stage 2 and 500 stage 3 pictures, 22 app files) fit under the
     20,000-file static asset limit.
   - **Freebuff Site (backup):** <https://daily-rip-ivlhbq.freebuff.site/api/*>, code in
     `site/worker.js` (routing) and `app/js/online-core.js` (usernames, rooms, battle result,
@@ -212,6 +225,9 @@ An older copy stays on Freebuff Sites at <https://daily-rip-ivlhbq.freebuff.site
   save. `trade_offers` holds open card trade offers between friends: `id`, both players'
   name keys, the card given and the card wanted (with their evolved stage), `created_at`
   and `expires_at` (24 hours after the offer). Expired offers are deleted.
+  `daily_quests` holds each account's quest progress for a UTC day (`name_key`, `day`,
+  `quest_id`, `progress`, `claimed`); old days are kept but never shown again. `login_streaks`
+  holds each account's streak (`name_key`, `streak`, `last_day`, `updated_at`).
 - **Progress routes:** `GET /api/progress?token=..` returns `{ ok, name, progress, updatedAt }`;
   `POST /api/progress` `{ token, progress }` cleans the save, merges it with the account save
   and returns the merged `{ ok, name, progress, updatedAt }`. `{ token, progress, reset: true }`
@@ -233,6 +249,16 @@ An older copy stays on Freebuff Sites at <https://daily-rip-ivlhbq.freebuff.site
   removed), the offer cancels itself with `trade_unavailable` or `not_friends`. A trade
   time stamp per card keeps a stale save from another device from bringing a traded card
   back. Checks are in `test/trade.test.js`.
+- **Daily routes:** `GET /api/daily?token=..` returns `{ ok, day, quests, streak }` (today's
+  three quests with progress, done and claimed flags, and the streak count).
+  `POST /api/daily/visit` `{ token }` moves the login streak on once per UTC day, gives the
+  day's coin bonus (5 coins, 25 on day 7, 100 on day 30) and returns the daily state with
+  `bonus` and the updated `progress`. `POST /api/daily/event` `{ token, event, count }` adds
+  progress to today's quest for that event (capped at the target). `POST /api/daily/claim`
+  `{ token, questId }` refuses a quest that is not done (`quest_not_done`) or already claimed
+  (`quest_already_claimed`), claims it with one atomic update and adds the reward coins once.
+  Accepting a trade also adds trade quest progress for both players. Checks are in
+  `test/daily.test.js`.
 - **Account routes:** `POST /api/account/signup` `{ name, password }` creates the account and
   returns `{ ok, name, token, granted? }`; `POST /api/account/signin` `{ name, password }` signs
   in on any device; `GET /api/account?token=..` checks a saved session; `POST /api/account/signout`
@@ -539,7 +565,7 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-219 tests with Node's built-in test runner:
+237 tests with Node's built-in test runner:
 
 - `test/cards.test.js` – 500 normal cards plus the 4 special band cards and 1 joke card
   (505 total), all 500 normal cards valid, unique and inside their rarity attack, health and
@@ -612,6 +638,12 @@ npm test
   an offer cannot be accepted twice, only the two players can accept, decline or cancel, a
   card gone (traded away or friend removed) cancels the offer, a stale save cannot undo a
   trade, HTTP routes, D1 `trade_offers` adapter and the trade screen actions.
+- `test/daily.test.js` – daily quests and the login streak: three quests each day
+  (rotation, UTC 00:00 reset), progress caps at the target, claim before done refused,
+  claim once only (also two claims at once), streak days, day 7 and day 30 bonuses, missed
+  day resets to 1, same-day revisit gives no second bonus (also two visits at once), stale
+  save cannot take bonus coins away, trade accept bumps the trade quest for both players,
+  HTTP routes and the D1 `daily_quests` and `login_streaks` adapters.
 - `test/export.test.js` – the `/api/export` function (no secret = 404, missing or wrong token
   = 401, only GET, no CORS header, private `_cf_*`/`sqlite_*` tables skipped, rows read in
   pages, empty tables kept), both Worker entries (static asset fallback, online route, no

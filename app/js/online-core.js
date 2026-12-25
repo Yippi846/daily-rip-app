@@ -30,6 +30,10 @@
 //   POST /api/trades/accept             { token, id }            -> swap the two cards
 //   POST /api/trades/decline            { token, id }
 //   POST /api/trades/cancel             { token, id }
+//   GET  /api/daily?token=..            -> { ok, day, quests, streak }  (today's quests and streak)
+//   POST /api/daily/visit               { token }                -> streak + daily quest state, once per day
+//   POST /api/daily/event               { token, event, count? } -> add progress to today's quest for that event
+//   POST /api/daily/claim               { token, questId }       -> { ok, reward, progress, quests } once only
 
 import {
   ALL_SPECIAL_CARD_IDS,
@@ -40,10 +44,11 @@ import {
   getCard,
   isSpecialCard,
 } from './cards.js';
-import { BATTLE_REWARD, applyAction, createBattle } from './game.js';
+import { BATTLE_REWARD, applyAction, createBattle, dayKey } from './game.js';
 import { chooseAiAction } from './ai.js';
 import { collectionRows, mergeProfiles, normalizeProfile } from './profile.js';
 import { MAX_LEVEL, MAX_STAGE, battleCard, canUpgrade, evolvedName } from './upgrade.js';
+import { nextStreak, questsForDay, questView } from './daily.js';
 
 // The four special band cards belong to this username only.
 export const SPECIAL_USERNAME = 'Freddie_Mercury';
@@ -111,6 +116,9 @@ export const ERROR_MESSAGES = {
   trade_expired: 'That trade offer has expired.',
   trade_unavailable: 'A card in this offer is no longer available. The offer was cancelled.',
   not_your_trade: 'Only the players in this trade can accept or cancel it.',
+  quest_not_found: 'That quest is not here today.',
+  quest_not_done: 'Finish the quest first.',
+  quest_already_claimed: 'You already claimed this quest.',
   server_error: 'The online service had a problem. Try again.',
   no_service: 'Online play needs internet.',
 };
@@ -281,6 +289,8 @@ export function memoryStore() {
   const invites = new Map();
   const signinAttempts = new Map();
   const tradeOffers = new Map();
+  const dailyQuests = new Map();
+  const loginStreaks = new Map();
   const store = {
     usernames,
     rooms,
@@ -292,6 +302,8 @@ export function memoryStore() {
     invites,
     signinAttempts,
     tradeOffers,
+    dailyQuests,
+    loginStreaks,
     async init() {},
     async claimUsername(key, name, now) {
       if (usernames.has(key)) return false;
@@ -415,6 +427,49 @@ export function memoryStore() {
       }
       return true;
     },
+    async getLoginStreak(key) {
+      const row = loginStreaks.get(key);
+      return row ? { ...row } : null;
+    },
+    async claimLoginStreak(key, expectedLastDay, streak, day, now) {
+      const row = loginStreaks.get(key);
+      if (expectedLastDay === null) {
+        if (row) return false;
+        loginStreaks.set(key, { streak, lastDay: day, updatedAt: now });
+        return true;
+      }
+      if (!row || row.lastDay !== expectedLastDay) return false;
+      loginStreaks.set(key, { streak, lastDay: day, updatedAt: now });
+      return true;
+    },
+    async getDailyQuests(key, day) {
+      const prefix = `${key}\u0000${day}\u0000`;
+      const out = [];
+      for (const [rowKey, row] of dailyQuests) {
+        if (rowKey.startsWith(prefix)) {
+          out.push({ questId: row.questId, progress: row.progress, claimed: row.claimed });
+        }
+      }
+      return out;
+    },
+    async getDailyQuest(key, day, questId) {
+      const row = dailyQuests.get(`${key}\u0000${day}\u0000${questId}`);
+      return row ? { progress: row.progress, claimed: row.claimed } : null;
+    },
+    async addDailyQuestProgress(key, day, questId, amount, target) {
+      const rowKey = `${key}\u0000${day}\u0000${questId}`;
+      const row = dailyQuests.get(rowKey) || { questId, progress: 0, claimed: false };
+      const add = Math.max(0, Math.floor(Number(amount) || 0));
+      row.progress = Math.min(Math.max(0, Math.floor(Number(target) || 0)), row.progress + add);
+      dailyQuests.set(rowKey, row);
+      return row.progress;
+    },
+    async claimDailyQuest(key, day, questId, target) {
+      const row = dailyQuests.get(`${key}\u0000${day}\u0000${questId}`);
+      if (!row || row.claimed || row.progress < target) return false;
+      row.claimed = true;
+      return true;
+    },
     async listPublicRooms(now) {
       const out = [];
       for (const room of rooms.values()) {
@@ -481,6 +536,16 @@ export function d1Store(db) {
         await db
           .prepare(
             'CREATE TABLE IF NOT EXISTS trade_offers (id TEXT PRIMARY KEY, from_key TEXT NOT NULL, to_key TEXT NOT NULL, give_card TEXT NOT NULL, want_card TEXT NOT NULL, give_stage INTEGER NOT NULL, want_stage INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)',
+          )
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS daily_quests (name_key TEXT NOT NULL, day TEXT NOT NULL, quest_id TEXT NOT NULL, progress INTEGER NOT NULL DEFAULT 0, claimed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (name_key, day, quest_id))',
+          )
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS login_streaks (name_key TEXT PRIMARY KEY, streak INTEGER NOT NULL, last_day TEXT NOT NULL, updated_at INTEGER NOT NULL)',
           )
           .run();
       })().catch((error) => {
@@ -721,6 +786,80 @@ export function d1Store(db) {
       await ready();
       await db.prepare('DELETE FROM trade_offers WHERE expires_at <= ?').bind(now).run();
       return true;
+    },
+    async getLoginStreak(key) {
+      await ready();
+      const row = await db
+        .prepare('SELECT streak, last_day, updated_at FROM login_streaks WHERE name_key = ?')
+        .bind(key)
+        .first();
+      return row ? { streak: row.streak, lastDay: row.last_day, updatedAt: row.updated_at } : null;
+    },
+    async claimLoginStreak(key, expectedLastDay, streak, day, now) {
+      await ready();
+      let result;
+      if (expectedLastDay === null) {
+        result = await db
+          .prepare('INSERT OR IGNORE INTO login_streaks (name_key, streak, last_day, updated_at) VALUES (?, ?, ?, ?)')
+          .bind(key, streak, day, now)
+          .run();
+      } else {
+        result = await db
+          .prepare(
+            'UPDATE login_streaks SET streak = ?, last_day = ?, updated_at = ? WHERE name_key = ? AND last_day = ?',
+          )
+          .bind(streak, day, now, key, expectedLastDay)
+          .run();
+      }
+      const changes = result && result.meta ? Number(result.meta.changes) : 0;
+      return changes > 0;
+    },
+    async getDailyQuests(key, day) {
+      await ready();
+      const rows = await db
+        .prepare('SELECT quest_id, progress, claimed FROM daily_quests WHERE name_key = ? AND day = ?')
+        .bind(key, day)
+        .all();
+      return ((rows && rows.results) || []).map((row) => ({
+        questId: row.quest_id,
+        progress: row.progress,
+        claimed: Number(row.claimed) > 0,
+      }));
+    },
+    async getDailyQuest(key, day, questId) {
+      await ready();
+      const row = await db
+        .prepare('SELECT progress, claimed FROM daily_quests WHERE name_key = ? AND day = ? AND quest_id = ?')
+        .bind(key, day, questId)
+        .first();
+      return row ? { progress: row.progress, claimed: Number(row.claimed) > 0 } : null;
+    },
+    async addDailyQuestProgress(key, day, questId, amount, target) {
+      await ready();
+      const cap = Math.max(0, Math.floor(Number(target) || 0));
+      const add = Math.max(0, Math.min(cap, Math.floor(Number(amount) || 0)));
+      await db
+        .prepare(
+          'INSERT INTO daily_quests (name_key, day, quest_id, progress, claimed) VALUES (?, ?, ?, ?, 0) ON CONFLICT(name_key, day, quest_id) DO UPDATE SET progress = MIN(?, daily_quests.progress + excluded.progress)',
+        )
+        .bind(key, day, questId, add, cap)
+        .run();
+      const row = await db
+        .prepare('SELECT progress FROM daily_quests WHERE name_key = ? AND day = ? AND quest_id = ?')
+        .bind(key, day, questId)
+        .first();
+      return row ? row.progress : 0;
+    },
+    async claimDailyQuest(key, day, questId, target) {
+      await ready();
+      const result = await db
+        .prepare(
+          'UPDATE daily_quests SET claimed = 1 WHERE name_key = ? AND day = ? AND quest_id = ? AND claimed = 0 AND progress >= ?',
+        )
+        .bind(key, day, questId, target)
+        .run();
+      const changes = result && result.meta ? Number(result.meta.changes) : 0;
+      return changes > 0;
     },
     async listPublicRooms(now) {
       await ready();
@@ -1683,6 +1822,9 @@ export async function acceptTradeOffer(store, { token, id, now = Date.now() } = 
   const swapped = swapTradeCards(giver, receiver, offer.giveCard, offer.wantCard, now);
   await store.putProgress(offer.fromKey, swapped.giver, now);
   await store.putProgress(key, swapped.receiver, now);
+  // Both players played a trade today: bump today's trade quest for each of them.
+  await bumpTradeQuest(store, offer.fromKey, now);
+  await bumpTradeQuest(store, key, now);
   return {
     ok: true,
     offer: tradeOfferView(offer, fromName || 'Player', me),
@@ -1714,6 +1856,137 @@ export async function cancelTradeOffer(store, { token, id, now = Date.now() } = 
   if (offer.fromKey !== key) return fail('trade_not_found');
   await store.deleteTradeOffer(offer.id);
   return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Daily quests and login streak (stored per account in D1)
+// ---------------------------------------------------------------------------
+
+async function readDailyState(store, key, now) {
+  const day = dayKey(now);
+  const defs = questsForDay(day);
+  const rows = await store.getDailyQuests(key, day);
+  const byId = new Map(rows.map((row) => [row.questId, row]));
+  const streakRow = await store.getLoginStreak(key);
+  return {
+    day,
+    quests: defs.map((def) => questView(def, byId.get(def.id))),
+    streak: {
+      count: streakRow ? Math.max(0, Math.floor(Number(streakRow.streak) || 0)) : 0,
+      lastDay: streakRow ? streakRow.lastDay : null,
+      today: Boolean(streakRow && streakRow.lastDay === day),
+    },
+  };
+}
+
+async function addAccountCoins(store, key, amount, now) {
+  const coins = Math.max(0, Math.floor(Number(amount) || 0));
+  const current = await accountProfile(store, key);
+  if (coins === 0) return current;
+  const next = {
+    ...current,
+    coins: current.coins + coins,
+    coinsEarned: current.coinsEarned + coins,
+  };
+  await store.putProgress(key, next, now);
+  return next;
+}
+
+/** Add progress to today's quest for a game event. Used inside the server for trades. */
+async function bumpTradeQuest(store, key, now) {
+  const day = dayKey(now);
+  const def = questsForDay(day).find((quest) => quest.event === 'trade');
+  if (!def) return;
+  await store.addDailyQuestProgress(key, day, def.id, 1, def.target);
+}
+
+/** Today's quests and the login streak of the signed-in account. */
+export async function getDailyStatus(store, { token, now = Date.now() } = {}) {
+  const key = await sessionNameKey(store, token, now);
+  if (!key) return fail('bad_session');
+  const name = await store.getName(key);
+  if (!name) return fail('bad_session');
+  await store.touchPresence(key, now);
+  return { ok: true, ...(await readDailyState(store, key, now)) };
+}
+
+/**
+ * Open the app for today: move the login streak on (once per UTC day) and give
+ * the day's coin bonus. A second call on the same day changes nothing, and
+ * two calls at once cannot both give the bonus: one atomic claim wins.
+ */
+export async function visitDaily(store, { token, now = Date.now() } = {}) {
+  const key = await sessionNameKey(store, token, now);
+  if (!key) return fail('bad_session');
+  const name = await store.getName(key);
+  if (!name) return fail('bad_session');
+  await store.touchPresence(key, now);
+  const day = dayKey(now);
+  const prev = await store.getLoginStreak(key);
+  const plan = nextStreak(prev ? { streak: prev.streak, lastDay: prev.lastDay } : null, day);
+  let bonus = 0;
+  let progress = null;
+  if (plan.newDay) {
+    const won = await store.claimLoginStreak(
+      key,
+      prev ? prev.lastDay : null,
+      plan.streak,
+      day,
+      now,
+    );
+    if (won) {
+      bonus = plan.bonus;
+      if (bonus > 0) progress = await addAccountCoins(store, key, bonus, now);
+    }
+  }
+  const state = await readDailyState(store, key, now);
+  const result = { ok: true, ...state, bonus, granted: bonus > 0 };
+  if (progress) result.progress = progress;
+  return result;
+}
+
+/** Report one game event (rip, win_battle, upgrade, online_battle) for today's quests. */
+export async function recordDailyEvent(
+  store,
+  { token, event, count = 1, now = Date.now() } = {},
+) {
+  const key = await sessionNameKey(store, token, now);
+  if (!key) return fail('bad_session');
+  const name = await store.getName(key);
+  if (!name) return fail('bad_session');
+  await store.touchPresence(key, now);
+  const day = dayKey(now);
+  const def = questsForDay(day).find((quest) => quest.event === String(event ?? '').trim());
+  if (def) {
+    const amount = Math.max(1, Math.min(def.target, Math.floor(Number(count) || 1)));
+    await store.addDailyQuestProgress(key, day, def.id, amount, def.target);
+  }
+  return { ok: true, ...(await readDailyState(store, key, now)) };
+}
+
+/**
+ * Claim a finished quest. The server checks the quest is for today, that the
+ * target is reached and that the row is not claimed yet, then marks it with
+ * one atomic update. The coins are added only by the call that wins.
+ */
+export async function claimDailyQuest(store, { token, questId, now = Date.now() } = {}) {
+  const key = await sessionNameKey(store, token, now);
+  if (!key) return fail('bad_session');
+  const name = await store.getName(key);
+  if (!name) return fail('bad_session');
+  await store.touchPresence(key, now);
+  const day = dayKey(now);
+  const id = String(questId ?? '').trim();
+  const def = questsForDay(day).find((quest) => quest.id === id);
+  if (!def) return fail('quest_not_found');
+  const row = await store.getDailyQuest(key, day, def.id);
+  if (!row || row.progress < def.target) return fail('quest_not_done');
+  if (row.claimed) return fail('quest_already_claimed');
+  const won = await store.claimDailyQuest(key, day, def.id, def.target);
+  if (!won) return fail('quest_already_claimed');
+  const progress = await addAccountCoins(store, key, def.reward, now);
+  const state = await readDailyState(store, key, now);
+  return { ok: true, ...state, questId: def.id, reward: def.reward, progress };
 }
 
 // ---------------------------------------------------------------------------
@@ -1903,6 +2176,30 @@ export async function handleOnlineRequest(request, store, options = {}) {
     if (request.method === 'POST' && path === '/api/trades/cancel') {
       const body = await readJson(request);
       const result = await cancelTradeOffer(store, { token: body.token, id: body.id, now });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'GET' && path === '/api/daily') {
+      const result = await getDailyStatus(store, { token: url.searchParams.get('token'), now });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/daily/visit') {
+      const body = await readJson(request);
+      const result = await visitDaily(store, { token: body.token, now });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/daily/event') {
+      const body = await readJson(request);
+      const result = await recordDailyEvent(store, {
+        token: body.token,
+        event: body.event,
+        count: body.count,
+        now,
+      });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/daily/claim') {
+      const body = await readJson(request);
+      const result = await claimDailyQuest(store, { token: body.token, questId: body.questId, now });
       return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
     }
     return jsonResponse(fail('not_found'), 404);

@@ -47,6 +47,9 @@ export const ONLINE_MESSAGES = {
   trade_expired: 'That trade offer has expired.',
   trade_unavailable: 'A card in this offer is no longer available. The offer was cancelled.',
   not_your_trade: 'Only the players in this trade can accept or cancel it.',
+  quest_not_found: 'That quest is not here today.',
+  quest_not_done: 'Finish the quest first.',
+  quest_already_claimed: 'You already claimed this quest.',
   server_error: 'The online service had a problem. Try again.',
   no_service: 'Online play needs internet.',
 };
@@ -187,5 +190,9 @@ export function createOnlineClient({
     acceptTrade: (token, id) => call('POST', '/api/trades/accept', { token, id }),
     declineTrade: (token, id) => call('POST', '/api/trades/decline', { token, id }),
     cancelTrade: (token, id) => call('POST', '/api/trades/cancel', { token, id }),
+    getDaily: (token) => call('GET', `/api/daily?token=${encodeURIComponent(token)}`),
+    visitDaily: (token) => call('POST', '/api/daily/visit', { token }),
+    dailyEvent: (token, event, count = 1) => call('POST', '/api/daily/event', { token, event, count }),
+    claimDailyQuest: (token, questId) => call('POST', '/api/daily/claim', { token, questId }),
   };
 }
