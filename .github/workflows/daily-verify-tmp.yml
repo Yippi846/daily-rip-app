@@ -1,0 +1,54 @@
+name: Temp daily verify
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check the throwaway account rows are gone
+        run: |
+          set -euo pipefail
+          KEY="dlyajh49egvu"
+          node scripts/cf-create-db.mjs
+          i=0
+          for sql in \
+            "SELECT COUNT(*) AS c FROM usernames WHERE name_key = '$KEY'" \
+            "SELECT COUNT(*) AS c FROM credentials WHERE name_key = '$KEY'" \
+            "SELECT COUNT(*) AS c FROM sessions WHERE name_key = '$KEY'" \
+            "SELECT COUNT(*) AS c FROM progress WHERE name_key = '$KEY'" \
+            "SELECT COUNT(*) AS c FROM friends WHERE name_key = '$KEY' OR friend_key = '$KEY'" \
+            "SELECT COUNT(*) AS c FROM presence WHERE name_key = '$KEY'" \
+            "SELECT COUNT(*) AS c FROM invites WHERE to_key = '$KEY'" \
+            "SELECT COUNT(*) AS c FROM trade_offers WHERE from_key = '$KEY' OR to_key = '$KEY'" \
+            "SELECT COUNT(*) AS c FROM daily_quests WHERE name_key = '$KEY'" \
+            "SELECT COUNT(*) AS c FROM login_streaks WHERE name_key = '$KEY'" \
+            "SELECT COUNT(*) AS c FROM signin_attempts WHERE limit_key = 'acct:$KEY'"; do
+            i=$((i+1))
+            npx --yes wrangler@4 d1 execute daily-rip-online --remote --json --command "$sql" --yes > /tmp/q.json 2>/tmp/q.err || { cat /tmp/q.err; exit 1; }
+            python3 - "$sql" <<'PY'
+          import json, re, sys
+          text = open('/tmp/q.json').read()
+          start = text.find('[')
+          data = json.loads(text[start:])
+          n = data[0]['results'][0]['c']
+          print(str(n) + ' ' + sys.argv[1])
+          if n != 0:
+              print('NOT EMPTY')
+              sys.exit(1)
+          PY
+          done
+          echo "Checking sign-in now fails with 401:"
+          code=$(curl -s -o /tmp/signin.json -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H 'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' -H 'Origin: https://daily-rip.daily-rip-5e3e69.workers.dev' --data '{"name":"DlyAjh49egvu","password":"wrongpass1"}' https://daily-rip.daily-rip-5e3e69.workers.dev/api/account/signin)
+          cat /tmp/signin.json; echo
+          if [ "$code" != "401" ]; then echo "sign-in returned $code, expected 401"; exit 1; fi
+          echo "Verify OK"
