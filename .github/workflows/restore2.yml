@@ -1,4 +1,5 @@
 name: Restore other players
+# Restore Sushi and HART_JUST saves from the old backup
 on:
   workflow_dispatch:
     inputs:
