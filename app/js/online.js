@@ -43,10 +43,10 @@ export const ONLINE_MESSAGES = {
 };
 
 /** The web app served by a site worker (Freebuff or Cloudflare) talks to its own origin.
- *  The installed apps (Capacitor localhost, Electron file URL) use the full address. */
+ *  The installed apps (Capacitor localhost, Electron app://dailyrip) use the full address. */
 export function onlineBase(hostname) {
   const host = String(hostname ?? '').toLowerCase();
-  if (!host || host === 'localhost' || host === '127.0.0.1') return ONLINE_SERVER;
+  if (!host || host === 'localhost' || host === '127.0.0.1' || host === 'dailyrip') return ONLINE_SERVER;
   return '';
 }
 

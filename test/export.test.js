@@ -176,6 +176,7 @@ test('the web app calls its own origin on any site; installed apps use the full 
   assert.equal(onlineBase('daily-rip-ivlhbq-preview.freebuff.site'), '');
   assert.equal(onlineBase('daily-rip.ani.workers.dev'), '');
   assert.equal(onlineBase('cards.example.com'), '');
+  assert.equal(onlineBase('dailyrip'), ONLINE_SERVER);
   assert.equal(onlineBase('localhost'), ONLINE_SERVER);
   assert.equal(onlineBase('127.0.0.1'), ONLINE_SERVER);
   assert.equal(onlineBase(''), ONLINE_SERVER);
