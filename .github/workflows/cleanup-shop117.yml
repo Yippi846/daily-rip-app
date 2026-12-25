@@ -1,0 +1,45 @@
+name: Cleanup throwaway shop account
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Delete all rows of the throwaway account
+        run: |
+          set -euo pipefail
+          node scripts/cf-create-db.mjs
+          KEY='shp85kla57f'
+          SQL="DELETE FROM daily_quests WHERE name_key='$KEY'; DELETE FROM login_streaks WHERE name_key='$KEY'; DELETE FROM shop_purchases WHERE name_key='$KEY'; DELETE FROM trade_offers WHERE from_key='$KEY' OR to_key='$KEY'; DELETE FROM friends WHERE name_key='$KEY' OR friend_key='$KEY'; DELETE FROM invites WHERE to_key='$KEY'; DELETE FROM presence WHERE name_key='$KEY'; DELETE FROM sessions WHERE name_key='$KEY'; DELETE FROM progress WHERE name_key='$KEY'; DELETE FROM credentials WHERE name_key='$KEY'; DELETE FROM usernames WHERE name_key='$KEY'; DELETE FROM signin_attempts WHERE limit_key LIKE '%$KEY%';"
+          npx --yes wrangler@4 d1 execute daily-rip-online --remote --command "$SQL" --yes
+      - name: Check every table has zero rows for the throwaway account
+        run: |
+          set -euo pipefail
+          KEY='shp85kla57f'
+          QUERY="SELECT 'usernames' AS t, COUNT(*) AS c FROM usernames WHERE name_key='$KEY' UNION ALL SELECT 'credentials', COUNT(*) FROM credentials WHERE name_key='$KEY' UNION ALL SELECT 'sessions', COUNT(*) FROM sessions WHERE name_key='$KEY' UNION ALL SELECT 'progress', COUNT(*) FROM progress WHERE name_key='$KEY' UNION ALL SELECT 'friends', COUNT(*) FROM friends WHERE name_key='$KEY' OR friend_key='$KEY' UNION ALL SELECT 'presence', COUNT(*) FROM presence WHERE name_key='$KEY' UNION ALL SELECT 'invites', COUNT(*) FROM invites WHERE to_key='$KEY' UNION ALL SELECT 'signin_attempts', COUNT(*) FROM signin_attempts WHERE limit_key LIKE '%$KEY%' UNION ALL SELECT 'trade_offers', COUNT(*) FROM trade_offers WHERE from_key='$KEY' OR to_key='$KEY' UNION ALL SELECT 'daily_quests', COUNT(*) FROM daily_quests WHERE name_key='$KEY' UNION ALL SELECT 'login_streaks', COUNT(*) FROM login_streaks WHERE name_key='$KEY' UNION ALL SELECT 'shop_purchases', COUNT(*) FROM shop_purchases WHERE name_key='$KEY';"
+          npx --yes wrangler@4 d1 execute daily-rip-online --remote --json --command "$QUERY" --yes > /tmp/counts.raw 2>/tmp/wrangler.err || true
+          sed -n '/^\[/,$p' /tmp/counts.raw > /tmp/counts.json
+          cat /tmp/counts.json
+          node -e "const fs=require('fs');const raw=fs.readFileSync('/tmp/counts.json','utf8');const j=JSON.parse(raw);const rows=(j[0]&&j[0].results)||[];let bad=0;for(const r of rows){if(Number(r.c)!==0){bad++;console.log('NONZERO',r.t,r.c);}}console.log('checked tables:',rows.length,'nonzero:',bad);if(rows.length!==12||bad>0)process.exit(1);"
+      - name: Remove this workflow
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git rm .github/workflows/cleanup-shop117.yml
+          git commit -m 'Remove temporary shop cleanup workflow'
+          git pull --rebase origin main || true
+          git push
