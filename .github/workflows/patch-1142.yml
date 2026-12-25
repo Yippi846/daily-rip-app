@@ -48,15 +48,7 @@ jobs:
               "- **Address in the apps:** `ONLINE_SERVER` in `app/js/online.js`\n  (`https://daily-rip-ivlhbq.freebuff.site`). The web app calls its own origin on any site\n  host (Cloudflare Worker, Freebuff site or a custom domain, see `onlineBase()`); the\n  installed Windows, Android and iPhone apps use the full `ONLINE_SERVER` address (CORS is\n  open on /api/*). 1.14.0 builds use the Freebuff address, which stays up as the backup.",
               "- **Address in the apps:** `ONLINE_SERVER` in `app/js/online.js`\n  (`https://daily-rip.daily-rip-5e3e69.workers.dev`). The web app calls its own origin on any site\n  host (Cloudflare Worker, Freebuff site or a custom domain, see `onlineBase()`); the\n  installed Windows, Android and iPhone apps use the full `ONLINE_SERVER` address (CORS is\n  open on /api/*). 1.14.2 and newer builds use the Cloudflare address, the same database as\n  the web app. Older builds use the Freebuff address, which stays up as the backup.")
 
-          notes = '''# Daily Rip 1.14.2
-
-## Apps now use the Cloudflare online service
-- The Windows and Android apps now use the new online address: `https://daily-rip.daily-rip-5e3e69.workers.dev`.
-- The web app on the Cloudflare address, the Windows app and the Android app all share the same database. Accounts, saved cards and coins show on all three.
-- All old accounts and saves were moved to the Cloudflare database. Players keep their username, password, cards and coins.
-- The old Freebuff site stays up as a backup for older app versions.
-- No game rules changed. The web offline cache is `daily-rip-web-v22`.
-'''
+          notes = "# Daily Rip 1.14.2\n\n## Apps now use the Cloudflare online service\n- The Windows and Android apps now use the new online address: `https://daily-rip.daily-rip-5e3e69.workers.dev`.\n- The web app on the Cloudflare address, the Windows app and the Android app all share the same database. Accounts, saved cards and coins show on all three.\n- All old accounts and saves were moved to the Cloudflare database. Players keep their username, password, cards and coins.\n- The old Freebuff site stays up as a backup for older app versions.\n- No game rules changed. The web offline cache is `daily-rip-web-v22`.\n"
           Path('release-notes/1.14.2.md').write_text(notes, encoding='utf-8')
           print('Wrote release-notes/1.14.2.md')
           PY
