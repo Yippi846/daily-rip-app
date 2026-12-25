@@ -73,6 +73,17 @@ This project is a port of the rules and the original 19 cards from the Discord b
   coins on day 30 (and every 30 days after). Miss a day and the streak starts again at 1.
   Opening the app on a new UTC day claims the day once; two opens at once cannot both give
   the bonus.
+- **Coin shop** – the **Shop** tab spends coins on card packs, card variants and extra rips.
+  Packs give one normal card of that rarity or better: Common pack 40 coins (Common 70%,
+  Rare 22%, Epic 7%, Legendary 1%), Rare pack 100 coins (Rare 75%, Epic 20%, Legendary 5%),
+  Epic pack 220 coins (Epic 85%, Legendary 15%). The odds show under each pack. Duplicates
+  add a copy. Special cards never come out of a pack. A **Gold border** costs 80 coins and a
+  **Holo border** costs 150 coins for a normal card you own; a variant is only a border, so
+  it never changes attack, health, level or stage, and it is not a tradable card. One extra
+  rip costs 50 coins. All shop items are saved on the account in D1 (`shop_purchases`).
+  The server checks the coins, refuses a replayed purchase id, needs an owned normal card
+  for a variant, ignores variants sent by a device save, and uses a compare-and-set update
+  so two buys cannot spend the same coins twice.
 - **Rip all** – when you have more than one rip (free rip plus extra rips), a **Rip all**
   button opens every rip you have right now. It uses the free rip first, then your extra
   rips, and never gives rips. One summary shows every card pulled (NEW or DUPLICATE, with

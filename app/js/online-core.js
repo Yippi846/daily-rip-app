@@ -34,10 +34,14 @@
 //   POST /api/daily/visit               { token }                -> streak + daily quest state, once per day
 //   POST /api/daily/event               { token, event, count? } -> add progress to today's quest for that event
 //   POST /api/daily/claim               { token, questId }       -> { ok, reward, progress, quests } once only
+//   POST /api/shop/pack                 { token, packId, purchaseId } -> { ok, card, cost, progress }
+//   POST /api/shop/variant              { token, cardId, style, purchaseId } -> { ok, cardId, style, cost, progress }
+//   POST /api/shop/rips                 { token, purchaseId }    -> { ok, extraRips, cost, progress }
 
 import {
   ALL_SPECIAL_CARD_IDS,
   CARDS,
+  RARITIES,
   SPECIAL_CARD_IDS,
   SUSHI_CARD_ID,
   SUSHI_USERNAME,
@@ -49,6 +53,15 @@ import { chooseAiAction } from './ai.js';
 import { collectionRows, mergeProfiles, normalizeProfile } from './profile.js';
 import { MAX_LEVEL, MAX_STAGE, battleCard, canUpgrade, evolvedName } from './upgrade.js';
 import { nextStreak, questsForDay, questView } from './daily.js';
+import {
+  SHOP_EXTRA_RIP_COST,
+  getShopPack,
+  getShopVariant,
+  normalizePurchaseId,
+  normalizeVariantStyle,
+  rollShopPack,
+  variantRank,
+} from './shop.js';
 
 // The four special band cards belong to this username only.
 export const SPECIAL_USERNAME = 'Freddie_Mercury';
@@ -119,6 +132,12 @@ export const ERROR_MESSAGES = {
   quest_not_found: 'That quest is not here today.',
   quest_not_done: 'Finish the quest first.',
   quest_already_claimed: 'You already claimed this quest.',
+  bad_item: 'That shop item is not there.',
+  not_enough_coins: 'Not enough coins.',
+  purchase_used: 'This purchase was already done.',
+  bad_purchase: 'That purchase is not valid.',
+  variant_owned: 'You already have this variant.',
+  card_not_variantable: 'That card cannot get a variant.',
   server_error: 'The online service had a problem. Try again.',
   no_service: 'Online play needs internet.',
 };
@@ -291,6 +310,7 @@ export function memoryStore() {
   const tradeOffers = new Map();
   const dailyQuests = new Map();
   const loginStreaks = new Map();
+  const shopPurchases = new Map();
   const store = {
     usernames,
     rooms,
@@ -304,6 +324,7 @@ export function memoryStore() {
     tradeOffers,
     dailyQuests,
     loginStreaks,
+    shopPurchases,
     async init() {},
     async claimUsername(key, name, now) {
       if (usernames.has(key)) return false;
@@ -470,6 +491,39 @@ export function memoryStore() {
       row.claimed = true;
       return true;
     },
+    async claimShopPurchase(key, purchaseId, item, cost, now) {
+      const rowKey = `${key}\u0000${purchaseId}`;
+      if (shopPurchases.has(rowKey)) return false;
+      shopPurchases.set(rowKey, { purchaseId, item, cost, createdAt: now });
+      return true;
+    },
+    async deleteShopPurchase(key, purchaseId) {
+      shopPurchases.delete(`${key}\u0000${purchaseId}`);
+      return true;
+    },
+    async getShopSpend(key) {
+      const prefix = `${key}\u0000`;
+      let total = 0;
+      for (const [rowKey, row] of shopPurchases) {
+        if (rowKey.startsWith(prefix)) total += Number(row.cost) || 0;
+      }
+      return total;
+    },
+    async getProgressRaw(key) {
+      const row = progress.get(key);
+      return row ? { data: JSON.stringify(row.profile), updatedAt: row.updatedAt } : null;
+    },
+    async putProgressIf(key, expectedRaw, data, now) {
+      const row = progress.get(key);
+      if (expectedRaw === null) {
+        if (row) return false;
+        progress.set(key, clone({ profile: data, updatedAt: now }));
+        return true;
+      }
+      if (!row || JSON.stringify(row.profile) !== expectedRaw) return false;
+      progress.set(key, clone({ profile: data, updatedAt: now }));
+      return true;
+    },
     async listPublicRooms(now) {
       const out = [];
       for (const room of rooms.values()) {
@@ -546,6 +600,11 @@ export function d1Store(db) {
         await db
           .prepare(
             'CREATE TABLE IF NOT EXISTS login_streaks (name_key TEXT PRIMARY KEY, streak INTEGER NOT NULL, last_day TEXT NOT NULL, updated_at INTEGER NOT NULL)',
+          )
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS shop_purchases (name_key TEXT NOT NULL, purchase_id TEXT NOT NULL, item TEXT NOT NULL, cost INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (name_key, purchase_id))',
           )
           .run();
       })().catch((error) => {
@@ -661,6 +720,58 @@ export function d1Store(db) {
         .bind(key, JSON.stringify(data), now)
         .run();
       return true;
+    },
+    async getProgressRaw(key) {
+      await ready();
+      const row = await db
+        .prepare('SELECT data, updated_at FROM progress WHERE name_key = ?')
+        .bind(key)
+        .first();
+      return row ? { data: row.data, updatedAt: row.updated_at } : null;
+    },
+    async putProgressIf(key, expectedRaw, data, now) {
+      await ready();
+      let result;
+      if (expectedRaw === null) {
+        result = await db
+          .prepare('INSERT OR IGNORE INTO progress (name_key, data, updated_at) VALUES (?, ?, ?)')
+          .bind(key, JSON.stringify(data), now)
+          .run();
+      } else {
+        result = await db
+          .prepare('UPDATE progress SET data = ?, updated_at = ? WHERE name_key = ? AND data = ?')
+          .bind(JSON.stringify(data), now, key, expectedRaw)
+          .run();
+      }
+      const changes = result && result.meta ? Number(result.meta.changes) : 0;
+      return changes > 0;
+    },
+    async claimShopPurchase(key, purchaseId, item, cost, now) {
+      await ready();
+      const result = await db
+        .prepare(
+          'INSERT OR IGNORE INTO shop_purchases (name_key, purchase_id, item, cost, created_at) VALUES (?, ?, ?, ?, ?)',
+        )
+        .bind(key, purchaseId, item, cost, now)
+        .run();
+      const changes = result && result.meta ? Number(result.meta.changes) : 0;
+      return changes > 0;
+    },
+    async deleteShopPurchase(key, purchaseId) {
+      await ready();
+      await db
+        .prepare('DELETE FROM shop_purchases WHERE name_key = ? AND purchase_id = ?')
+        .bind(key, purchaseId)
+        .run();
+      return true;
+    },
+    async getShopSpend(key) {
+      await ready();
+      const row = await db
+        .prepare('SELECT COALESCE(SUM(cost), 0) AS total FROM shop_purchases WHERE name_key = ?')
+        .bind(key)
+        .first();
+      return row ? Number(row.total) || 0 : 0;
     },
     async getRoom(code) {
       await ready();
@@ -1118,11 +1229,22 @@ export async function saveAccountProgress(
   const name = await store.getName(key);
   if (!name) return fail('bad_session');
   await store.touchPresence(key, now);
-  const incoming = normalizeProfile(raw);
+  // Variants are owned by the server: a save from a device can never add or
+  // change a variant. Only shop purchases set them.
+  const incoming = { ...normalizeProfile(raw), variants: {} };
   let next = incoming;
   if (!reset) {
     const row = await store.getProgress(key);
-    next = mergeProfiles(row ? row.profile : null, incoming);
+    const savedVariants = normalizeProfile(row ? row.profile : null).variants;
+    next = { ...mergeProfiles(row ? row.profile : null, incoming), variants: savedVariants };
+  }
+  // Coins spent in the shop are kept by the server. A save from another device
+  // can never give those coins back.
+  const shopSpend = typeof store.getShopSpend === 'function' ? await store.getShopSpend(key) : 0;
+  if (shopSpend > next.coinsSpent) {
+    const coinsSpent = shopSpend;
+    const coinsEarned = Math.max(next.coinsEarned, coinsSpent);
+    next = { ...next, coinsSpent, coinsEarned, coins: Math.max(0, coinsEarned - coinsSpent) };
   }
   next = applySpecialCards(name, next);
   await store.putProgress(key, next, now);
@@ -1990,6 +2112,152 @@ export async function claimDailyQuest(store, { token, questId, now = Date.now() 
 }
 
 // ---------------------------------------------------------------------------
+// Coin shop purchases (server checked, saved in the account)
+// ---------------------------------------------------------------------------
+
+function parseRawProfile(rawRow) {
+  if (!rawRow || typeof rawRow.data !== 'string') return null;
+  try {
+    const data = JSON.parse(rawRow.data);
+    return data && typeof data === 'object' ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Run one shop purchase. The purchase id is claimed first in shop_purchases:
+ * a replayed request with the same id is refused (purchase_used). The progress
+ * row is then changed with a compare-and-set loop, so two buys at the same time
+ * cannot both spend the same coins. A failed buy removes its claim.
+ */
+async function runShopPurchase(store, { token, purchaseId, item, prepare, now }) {
+  const key = await sessionNameKey(store, token, now);
+  if (!key) return fail('bad_session');
+  const name = await store.getName(key);
+  if (!name) return fail('bad_session');
+  await store.touchPresence(key, now);
+  const pid = normalizePurchaseId(purchaseId);
+  if (!pid) return fail('bad_purchase');
+  const claimed = await store.claimShopPurchase(key, pid, item.kind, item.cost, now);
+  if (!claimed) return fail('purchase_used');
+  try {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const rawRow = await store.getProgressRaw(key);
+      const current = applySpecialCards(name, normalizeProfile(parseRawProfile(rawRow)));
+      const applied = prepare(current);
+      if (!applied.ok) {
+        await store.deleteShopPurchase(key, pid);
+        return fail(applied.error);
+      }
+      const next = applySpecialCards(name, normalizeProfile(applied.next));
+      const saved = await store.putProgressIf(key, rawRow ? rawRow.data : null, next, now);
+      if (saved) return { ok: true, name, cost: item.cost, progress: next, ...applied.result };
+    }
+    await store.deleteShopPurchase(key, pid);
+    return fail('server_error');
+  } catch (error) {
+    try {
+      await store.deleteShopPurchase(key, pid);
+    } catch {
+      // Keep the original error.
+    }
+    throw error;
+  }
+}
+
+function spendCoinsOnShop(current, cost) {
+  return {
+    ...current,
+    coins: current.coins - cost,
+    coinsSpent: current.coinsSpent + cost,
+  };
+}
+
+/** Buy one card pack with coins. Gives one normal card of the pack rarity or better. */
+export async function buyShopPack(store, { token, packId, purchaseId, now = Date.now(), rng = Math.random } = {}) {
+  const pack = getShopPack(packId);
+  if (!pack) return fail('bad_item');
+  const rolled = rollShopPack(pack.id, rng);
+  if (!rolled) return fail('server_error');
+  const { card } = rolled;
+  return runShopPurchase(store, {
+    token,
+    purchaseId,
+    item: { kind: `pack:${pack.id}`, cost: pack.cost },
+    now,
+    prepare: (current) => {
+      if (current.coins < pack.cost) return { ok: false, error: 'not_enough_coins' };
+      const owned = current.collection[card.id] ?? 0;
+      const collection = { ...current.collection, [card.id]: owned + 1 };
+      return {
+        ok: true,
+        next: { ...spendCoinsOnShop(current, pack.cost), collection },
+        result: {
+          packId: pack.id,
+          cardId: card.id,
+          card,
+          rarity: card.rarity,
+          isNew: owned === 0,
+          duplicate: owned > 0,
+        },
+      };
+    },
+  });
+}
+
+/** Buy one art variant for an owned normal card. The border does not change stats. */
+export async function buyShopVariant(
+  store,
+  { token, cardId, style: rawStyle, purchaseId, now = Date.now() } = {},
+) {
+  const card = getCard(cardId);
+  if (!card) return fail('bad_item');
+  const style = normalizeVariantStyle(rawStyle);
+  const variant = getShopVariant(style);
+  if (!variant) return fail('bad_item');
+  if (!RARITIES.includes(card.rarity) || isSpecialCard(card)) return fail('card_not_variantable');
+  return runShopPurchase(store, {
+    token,
+    purchaseId,
+    item: { kind: `variant:${card.id}:${style}`, cost: variant.cost },
+    now,
+    prepare: (current) => {
+      if (!((current.collection[card.id] ?? 0) > 0)) return { ok: false, error: 'card_not_owned' };
+      if (variantRank(current.variants[card.id]) >= variantRank(style)) {
+        return { ok: false, error: 'variant_owned' };
+      }
+      if (current.coins < variant.cost) return { ok: false, error: 'not_enough_coins' };
+      const variants = { ...current.variants, [card.id]: style };
+      return {
+        ok: true,
+        next: { ...spendCoinsOnShop(current, variant.cost), variants },
+        result: { cardId: card.id, style, variant: variant.name },
+      };
+    },
+  });
+}
+
+/** Buy one extra rip with coins at a fixed price. */
+export async function buyShopExtraRips(store, { token, purchaseId, now = Date.now() } = {}) {
+  return runShopPurchase(store, {
+    token,
+    purchaseId,
+    item: { kind: 'rips', cost: SHOP_EXTRA_RIP_COST },
+    now,
+    prepare: (current) => {
+      if (current.coins < SHOP_EXTRA_RIP_COST) return { ok: false, error: 'not_enough_coins' };
+      const next = {
+        ...spendCoinsOnShop(current, SHOP_EXTRA_RIP_COST),
+        extraRips: current.extraRips + 1,
+        ripsEarned: current.ripsEarned + 1,
+      };
+      return { ok: true, next, result: { extraRips: next.extraRips } };
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
 // HTTP layer (used by site/worker.js)
 // ---------------------------------------------------------------------------
 
@@ -2200,6 +2468,37 @@ export async function handleOnlineRequest(request, store, options = {}) {
     if (request.method === 'POST' && path === '/api/daily/claim') {
       const body = await readJson(request);
       const result = await claimDailyQuest(store, { token: body.token, questId: body.questId, now });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/shop/pack') {
+      const body = await readJson(request);
+      const result = await buyShopPack(store, {
+        token: body.token,
+        packId: body.packId,
+        purchaseId: body.purchaseId,
+        now,
+        rng,
+      });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/shop/variant') {
+      const body = await readJson(request);
+      const result = await buyShopVariant(store, {
+        token: body.token,
+        cardId: body.cardId,
+        style: body.style,
+        purchaseId: body.purchaseId,
+        now,
+      });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/shop/rips') {
+      const body = await readJson(request);
+      const result = await buyShopExtraRips(store, {
+        token: body.token,
+        purchaseId: body.purchaseId,
+        now,
+      });
       return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
     }
     return jsonResponse(fail('not_found'), 404);

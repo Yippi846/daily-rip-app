@@ -76,6 +76,16 @@ import {
   STREAK_DAY30_COINS,
   streakLabel,
 } from './daily.js';
+import {
+  SHOP_EXTRA_RIP_COST,
+  SHOP_PACKS,
+  SHOP_VARIANTS,
+  getShopPack,
+  getShopVariant,
+  normalizeVariantStyle,
+  packOddsText,
+  variantRank,
+} from './shop.js';
 
 const PVP_P2 = 'p2';
 
@@ -163,6 +173,17 @@ const daily = {
 };
 let dailyAnnounceDone = false;
 let dailyDayCheck = null;
+
+// Coin shop state.
+let shopBusy = false;
+let shopError = '';
+let shopReveal = null;
+let shopSeq = 0;
+function newPurchaseId(prefix) {
+  shopSeq += 1;
+  const rand = Math.random().toString(36).slice(2, 10);
+  return `${prefix}_${Date.now().toString(36)}_${rand}_${shopSeq}`;
+}
 
 const view = document.getElementById('view');
 const overlay = document.getElementById('overlay');
@@ -607,13 +628,14 @@ function runUpgradeAction(action, cardId) {
 // Reusable HTML
 // ---------------------------------------------------------------------------
 
-function cardFaceHtml(card, { isNew = false } = {}) {
+function cardFaceHtml(card, { isNew = false, variant = null } = {}) {
   const ability = card.ability;
   const loser = isLoserCard(card);
+  const style = normalizeVariantStyle(variant);
   const marker = hasForm(card) ? `<span class="badge lvl cf-lvl">${formLabel(card.level, card.stage)}</span>` : '';
   const loserTag = loser ? '<span class="badge new cf-new">🤡 LOSER</span>' : '';
   return `
-    <div class="card-face r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${loser ? 'loser-card' : ''}">
+    <div class="card-face r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${loser ? 'loser-card' : ''} ${style ? `v-${style}` : ''}">
       ${isNew ? '<span class="badge new cf-new">NEW!</span>' : ''}
       ${loserTag}
       ${marker}
@@ -698,6 +720,7 @@ function render() {
   else if (tab === 'battle') renderBattleTab();
   else if (tab === 'online') renderOnline();
   else if (tab === 'quests') renderQuests();
+  else if (tab === 'shop') renderShop();
   else renderProfile();
 }
 
@@ -891,6 +914,9 @@ async function signOutNow({ notifyServer = true } = {}) {
   daily.error = '';
   dailyAnnounceDone = false;
   dailyDayCheck = null;
+  shopBusy = false;
+  shopError = '';
+  shopReveal = null;
   render();
 }
 
@@ -1203,8 +1229,9 @@ function renderCollection() {
           const isOwned = quantity > 0;
           const disp = isOwned ? displayCard(card.id) || card : card;
           const loser = isLoserCard(disp);
+          const variant = isOwned ? normalizeVariantStyle(profile.variants[card.id]) : null;
           return `
-          <button type="button" class="card-tile r-${card.rarity} ${isOwned ? '' : 'unowned'} ${disp.evolved ? 'evolved' : ''} ${loser ? 'loser-card' : ''}"
+          <button type="button" class="card-tile r-${card.rarity} ${isOwned ? '' : 'unowned'} ${disp.evolved ? 'evolved' : ''} ${loser ? 'loser-card' : ''} ${variant ? `v-${variant}` : ''}"
             data-action="detail" data-card="${card.id}">
             <span class="ct-art"><img src="${esc(disp.image)}" alt="" loading="lazy" decoding="async"></span>
             <span class="ct-name">${esc(loser ? shownName(disp) : disp.name)}</span>
@@ -1225,6 +1252,8 @@ function openCardDetail(cardId) {
   const info = cardProgress(profile, card.id);
   const loser = isLoserCard(card);
   const owned = qty > 0;
+  const variant = normalizeVariantStyle(profile.variants[card.id]);
+  const variantInfo = getShopVariant(variant);
   const attackText = loser ? shownAttack(card) : info ? info.attack : card.attack;
   const healthText = loser ? shownHealth(card) : info ? info.health : card.health;
   let upgradeHtml = '';
@@ -1264,7 +1293,7 @@ function openCardDetail(cardId) {
   overlay.innerHTML = `
     <div class="overlay-panel narrow">
       <div class="detail">
-        <div class="detail-card">${cardFaceHtml(disp)}</div>
+        <div class="detail-card">${cardFaceHtml(disp, { variant })}</div>
         <div>
           <div class="detail-info" style="margin-bottom:10px">
             <div class="stat-box"><div class="sb-label">Attack</div><div class="sb-value ${bigNum(attackText) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">⚔️ ${attackText}</div></div>
@@ -1284,6 +1313,7 @@ function openCardDetail(cardId) {
           </div>`
             : ''}
           ${upgradeHtml}
+          ${owned && variantInfo ? `<p class="variant-line">✨ ${esc(variantInfo.name)}</p>` : ''}
           <p class="owned-line">${qty > 0 ? `In your collection ×${qty}` : card.rarity === SPECIAL_RARITY ? 'Only the username Freddie_Mercury can own this card.' : card.rarity === SUSHI_RARITY ? 'Only the username Sushi can own this card.' : 'Not in your collection yet. Rip packs to find it.'}</p>
         </div>
       </div>
@@ -3174,6 +3204,179 @@ async function restartForUpdate() {
 // Profile
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Coin shop
+// ---------------------------------------------------------------------------
+
+function renderShop() {
+  const coins = profile.coins;
+  const ownedNormal = collectionRows(profile).filter(({ card }) => RARITIES.includes(card.rarity));
+  const packsHtml = SHOP_PACKS.map((pack) => {
+    const canBuy = !shopBusy && coins >= pack.cost;
+    return `
+      <div class="shop-pack">
+        <div class="shop-pack-title">${esc(pack.name)}</div>
+        <div class="shop-pack-sub">1 card · ${RARITY_INFO[Object.keys(pack.odds)[0]].label} or better</div>
+        <button type="button" class="btn primary big" data-action="shop-pack" data-pack="${pack.id}" ${canBuy ? '' : 'disabled'}>Buy · ${pack.cost} 🪙</button>
+        <div class="shop-odds">${esc(packOddsText(pack))}</div>
+      </div>`;
+  }).join('');
+  const variantRows = ownedNormal
+    .map(({ card }) => {
+      const current = normalizeVariantStyle(profile.variants[card.id]);
+      const currentInfo = getShopVariant(current);
+      const buttons = SHOP_VARIANTS.map((variant) => {
+        const have = variantRank(current) >= variantRank(variant.id);
+        const short = coins < variant.cost;
+        const label = have
+          ? current === variant.id
+            ? `${variant.name} ✓`
+            : `${variant.name} (owned)`
+          : `${variant.name} · ${variant.cost} 🪙`;
+        return `<button type="button" class="btn small ${have ? '' : 'primary'}" data-action="shop-variant" data-card="${card.id}" data-style="${variant.id}" ${shopBusy || have || short ? 'disabled' : ''}>${esc(label)}</button>`;
+      }).join('');
+      return `
+        <div class="shop-row">
+          <div class="shop-row-main">
+            <b>${esc(card.name)}</b>
+            <span class="shop-row-meta">${esc(rarityLabel(card.rarity))}${currentInfo ? ` · ${esc(currentInfo.name)}` : ''}</span>
+          </div>
+          <div class="shop-actions">${buttons}</div>
+        </div>`;
+    })
+    .join('');
+  view.innerHTML = `
+    <div class="battle-top">
+      <div class="bt-title">🛒 Coin shop</div>
+      <div class="spacer"></div>
+      <span class="chip">🪙 <b>${coins}</b></span>
+    </div>
+    ${shopError ? `<p class="online-error">${esc(shopError)}</p>` : ''}
+    <section class="panel stack">
+      <div class="section-title">🎴 Card packs</div>
+      <p class="shop-help">Each pack gives one card. Duplicates add a copy, like a rip.</p>
+      <div class="shop-packs">${packsHtml}</div>
+    </section>
+    <section class="panel stack">
+      <div class="section-title">🎟️ Extra rips</div>
+      <p class="shop-help">One extra rip costs ${SHOP_EXTRA_RIP_COST} coins and opens one pack of ${PACK_SIZE} cards. You have ${profile.extraRips} extra rips.</p>
+      <button type="button" class="btn primary big" data-action="shop-rip" ${!shopBusy && coins >= SHOP_EXTRA_RIP_COST ? '' : 'disabled'}>Buy 1 rip · ${SHOP_EXTRA_RIP_COST} 🪙</button>
+      ${coins < SHOP_EXTRA_RIP_COST ? '<span class="shop-note">Not enough coins</span>' : ''}
+    </section>
+    <section class="panel stack">
+      <div class="section-title">✨ Card variants</div>
+      <p class="shop-help">A border for a card you own. It does not change attack or health, and it cannot be traded.</p>
+      <div class="shop-variants">
+        ${variantRows || '<p class="muted">Own a card to buy its variant.</p>'}
+      </div>
+    </section>`;
+}
+
+function showShopRevealOverlay() {
+  if (!shopReveal) return;
+  const { pack, card, isNew } = shopReveal;
+  overlay.className = 'overlay';
+  overlay.innerHTML = `
+    <div class="overlay-panel narrow shop-reveal">
+      <div class="rip-title">${esc(pack ? pack.name : 'Card pack')}</div>
+      <div class="shop-pop">${cardFaceHtml(card, { isNew })}</div>
+      <p class="muted">${isNew ? 'New card! It is in your collection.' : 'Duplicate. One more copy is in your collection.'}</p>
+      <div class="rip-actions">
+        <button type="button" class="btn primary big" data-action="shop-done">OK</button>
+      </div>
+    </div>`;
+}
+
+async function shopBuyPack(packId) {
+  if (!auth || !auth.token || shopBusy) return;
+  const pack = getShopPack(packId);
+  if (!pack) return;
+  shopBusy = true;
+  shopError = '';
+  renderShop();
+  const token = auth.token;
+  let result = null;
+  try {
+    result = await onlineClient.buyPack(token, pack.id, newPurchaseId('pack'));
+  } catch {
+    result = null;
+  }
+  if (!auth || auth.token !== token) return;
+  shopBusy = false;
+  if (!result || !result.ok) {
+    if (result && result.error === 'bad_session') {
+      handleBadSession(token);
+      return;
+    }
+    shopError = (result && result.message) || ONLINE_MESSAGES.server_error;
+    toast(shopError);
+    renderShop();
+    return;
+  }
+  if (result.progress) applyServerProgress(result.progress);
+  shopReveal = { pack, card: result.card, isNew: Boolean(result.isNew) };
+  renderShop();
+  showShopRevealOverlay();
+}
+
+async function shopBuyVariant(cardId, style) {
+  if (!auth || !auth.token || shopBusy) return;
+  shopBusy = true;
+  shopError = '';
+  renderShop();
+  const token = auth.token;
+  let result = null;
+  try {
+    result = await onlineClient.buyVariant(token, cardId, style, newPurchaseId('variant'));
+  } catch {
+    result = null;
+  }
+  if (!auth || auth.token !== token) return;
+  shopBusy = false;
+  if (!result || !result.ok) {
+    if (result && result.error === 'bad_session') {
+      handleBadSession(token);
+      return;
+    }
+    shopError = (result && result.message) || ONLINE_MESSAGES.server_error;
+    toast(shopError);
+    renderShop();
+    return;
+  }
+  if (result.progress) applyServerProgress(result.progress);
+  toast(`✨ ${result.variant || 'Variant'} added`);
+  renderShop();
+}
+
+async function shopBuyExtraRips() {
+  if (!auth || !auth.token || shopBusy) return;
+  shopBusy = true;
+  shopError = '';
+  renderShop();
+  const token = auth.token;
+  let result = null;
+  try {
+    result = await onlineClient.buyExtraRips(token, newPurchaseId('rip'));
+  } catch {
+    result = null;
+  }
+  if (!auth || auth.token !== token) return;
+  shopBusy = false;
+  if (!result || !result.ok) {
+    if (result && result.error === 'bad_session') {
+      handleBadSession(token);
+      return;
+    }
+    shopError = (result && result.message) || ONLINE_MESSAGES.server_error;
+    toast(shopError);
+    renderShop();
+    return;
+  }
+  if (result.progress) applyServerProgress(result.progress);
+  toast('🎟️ +1 extra rip');
+  renderShop();
+}
+
 function renderProfile() {
   const record = profile.record;
   const battles = record.wins + record.losses;
@@ -3424,6 +3627,15 @@ function handleViewClick(event) {
     case 'quest-claim':
       claimDailyQuest(el.dataset.quest);
       break;
+    case 'shop-pack':
+      shopBuyPack(el.dataset.pack);
+      break;
+    case 'shop-variant':
+      shopBuyVariant(el.dataset.card, el.dataset.style);
+      break;
+    case 'shop-rip':
+      shopBuyExtraRips();
+      break;
     case 'lobby-create':
       onlineCreateLobby();
       break;
@@ -3501,6 +3713,11 @@ async function handleOverlayClick(event) {
       break;
     case 'rip-done':
       hideOverlay();
+      render();
+      break;
+    case 'shop-done':
+      hideOverlay();
+      shopReveal = null;
       render();
       break;
     case 'rip-again':

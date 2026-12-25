@@ -363,6 +363,9 @@ test('d1 store adapter keeps progress in the progress table', async () => {
             const row = tables.progress.get(stmt.args[0]);
             return row ? { data: row.data, updated_at: row.updated } : null;
           }
+          if (sql.startsWith('SELECT COALESCE(SUM(cost), 0) AS total FROM shop_purchases')) {
+            return { total: 0 };
+          }
           throw new Error(`Unexpected SQL: ${sql}`);
         },
       };

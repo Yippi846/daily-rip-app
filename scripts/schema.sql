@@ -19,3 +19,5 @@ CREATE INDEX IF NOT EXISTS trade_offers_to ON trade_offers (to_key);
 CREATE TABLE IF NOT EXISTS daily_quests (name_key TEXT NOT NULL, day TEXT NOT NULL, quest_id TEXT NOT NULL, progress INTEGER NOT NULL DEFAULT 0, claimed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (name_key, day, quest_id));
 CREATE INDEX IF NOT EXISTS daily_quests_day ON daily_quests (day);
 CREATE TABLE IF NOT EXISTS login_streaks (name_key TEXT PRIMARY KEY, streak INTEGER NOT NULL, last_day TEXT NOT NULL, updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS shop_purchases (name_key TEXT NOT NULL, purchase_id TEXT NOT NULL, item TEXT NOT NULL, cost INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (name_key, purchase_id));
+CREATE INDEX IF NOT EXISTS shop_purchases_name ON shop_purchases (name_key);

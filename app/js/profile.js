@@ -1,9 +1,20 @@
 // Player profile: the local save data for Daily Rip.
 // Pure functions over a plain object. The caller loads and saves it.
 
-import { CARDS, RARITIES, SPECIAL_RARITY, getCard } from './cards.js';
+import { CARDS, NORMAL_CARDS, RARITIES, SPECIAL_RARITY, getCard } from './cards.js';
 import { BATTLE_REWARD, DEFAULT_USER, openRip, ripStatus } from './game.js';
 import { mergeUpgrades, normalizeUpgrades, upgradeSpend } from './upgrade.js';
+import { normalizeVariantStyle, variantRank } from './shop.js';
+
+function normalizeVariants(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const card of NORMAL_CARDS) {
+    const style = normalizeVariantStyle(raw[card.id]);
+    if (style) out[card.id] = style;
+  }
+  return out;
+}
 
 export const PROFILE_VERSION = 1;
 
@@ -24,6 +35,8 @@ export function defaultProfile() {
     collection: {},
     levels: {},
     evolved: {},
+    // Shop art variants by card id: 'gold' or 'holo'. Border only, no stats.
+    variants: {},
     // Time stamp of the last trade that changed each card on this account.
     // A save from another device with an older time stamp cannot bring a
     // traded-away card back or undo a card received in a trade.
@@ -95,6 +108,7 @@ export function normalizeProfile(raw) {
 
   // Card levels and evolved forms. Band cards and unknown ids are dropped.
   const { levels, evolved } = normalizeUpgrades(raw.levels, raw.evolved);
+  const variants = normalizeVariants(raw.variants);
   // Every coin spent on upgrades is also in the coinsSpent counter.
   const spentOnUpgrades = upgradeSpend({ levels, evolved });
   const coinsSpent = Math.max(coins.spent, spentOnUpgrades);
@@ -113,6 +127,7 @@ export function normalizeProfile(raw) {
     collection,
     levels,
     evolved,
+    variants,
     traded,
     record: { wins, losses, streak, bestStreak },
   };
@@ -316,6 +331,7 @@ export function hasProgress(profile) {
     Object.keys(current.collection).length > 0 ||
     Object.keys(current.levels).length > 0 ||
     Object.keys(current.evolved).length > 0 ||
+    Object.keys(current.variants).length > 0 ||
     current.coins > 0 ||
     current.extraRips > 0 ||
     current.lastRipDay !== null ||
@@ -332,6 +348,8 @@ export function hasProgress(profile) {
  *   evolved card the copy count comes from the side with the higher stage, so
  *   an older save with 3 copies never gives back the copies that evolving took.
  * - Card levels and evolution: the higher level and the higher stage win.
+ * - Card variants: the better style wins (holo over gold). A variant is only
+ *   a border on the card, so a trade never moves it.
  * - Coins and extra rips: earned and spent are tracked separately. The higher
  *   earned total is kept. For coins the spent total also covers every upgrade
  *   and evolution in the merged save, so upgrading on two devices is paid for
@@ -345,6 +363,13 @@ export function mergeProfiles(a, b) {
   const left = normalizeProfile(a);
   const right = normalizeProfile(b);
   const { levels, evolved } = mergeUpgrades(left, right);
+  const variants = {};
+  for (const card of NORMAL_CARDS) {
+    const leftStyle = left.variants[card.id];
+    const rightStyle = right.variants[card.id];
+    const style = variantRank(leftStyle) >= variantRank(rightStyle) ? leftStyle : rightStyle;
+    if (style) variants[card.id] = style;
+  }
   const collection = {};
   const traded = {};
   for (const card of CARDS) {
@@ -413,6 +438,7 @@ export function mergeProfiles(a, b) {
     collection,
     levels,
     evolved,
+    variants,
     traded,
     record: {
       wins: Math.max(left.record.wins, right.record.wins),

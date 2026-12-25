@@ -50,6 +50,12 @@ export const ONLINE_MESSAGES = {
   quest_not_found: 'That quest is not here today.',
   quest_not_done: 'Finish the quest first.',
   quest_already_claimed: 'You already claimed this quest.',
+  bad_item: 'That shop item is not there.',
+  not_enough_coins: 'Not enough coins.',
+  purchase_used: 'This purchase was already done.',
+  bad_purchase: 'That purchase is not valid.',
+  variant_owned: 'You already have this variant.',
+  card_not_variantable: 'That card cannot get a variant.',
   server_error: 'The online service had a problem. Try again.',
   no_service: 'Online play needs internet.',
 };
@@ -194,5 +200,9 @@ export function createOnlineClient({
     visitDaily: (token) => call('POST', '/api/daily/visit', { token }),
     dailyEvent: (token, event, count = 1) => call('POST', '/api/daily/event', { token, event, count }),
     claimDailyQuest: (token, questId) => call('POST', '/api/daily/claim', { token, questId }),
+    buyPack: (token, packId, purchaseId) => call('POST', '/api/shop/pack', { token, packId, purchaseId }),
+    buyVariant: (token, cardId, style, purchaseId) =>
+      call('POST', '/api/shop/variant', { token, cardId, style, purchaseId }),
+    buyExtraRips: (token, purchaseId) => call('POST', '/api/shop/rips', { token, purchaseId }),
   };
 }
