@@ -1,0 +1,28 @@
+name: Apply 1.22.0 files
+
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download and apply archives
+        run: |
+          curl -fsSL -o /tmp/images.tar.gz https://temp-122-transfer-9bmvhg-preview.freebuff.site/new122-images.tar.gz
+          curl -fsSL -o /tmp/text.tar.gz https://temp-122-transfer-9bmvhg-preview.freebuff.site/new122-text.tar.gz
+          echo "4ef795fb20e286917ef6cee601daa976ce415db67d8b9bc56fd4949da98ad3d1  /tmp/images.tar.gz" | sha256sum -c -
+          echo "677c625fc629f3fd0eaf5f7d34d490ef1d9b51a26ff799a3c0234374d0299e0f  /tmp/text.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/text.tar.gz
+          tar -xzf /tmp/images.tar.gz
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A README.md package.json release-notes/1.22.0.md app test android/app/build.gradle ios/App/App.xcodeproj/project.pbxproj
+          git rm -q .github/workflows/apply122.yml
+          git commit -m "Release 1.22.0: four new rarity tiers, 80 cards and packs [skip ci]"
+          git push origin HEAD:main
