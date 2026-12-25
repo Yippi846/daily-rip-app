@@ -2,8 +2,8 @@ name: Restore players
 on:
   workflow_dispatch:
     inputs:
-      data:
-        description: Restore data
+      page:
+        description: Payload page URL
         required: true
         type: string
 permissions:
@@ -15,15 +15,21 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       WRANGLER_SEND_METRICS: 'false'
-      RESTORE_DATA: ${{ inputs.data }}
+      PAYLOAD_PAGE: ${{ inputs.page }}
     steps:
       - uses: actions/checkout@v4
       - name: Write and run player restore SQL
         run: |
           set -euo pipefail
+          curl -sSL "$PAYLOAD_PAGE" -o /tmp/payload_page.html
+          LINK=$(grep -Eo 'https://tmpfiles.org/dl/[^" ]+' /tmp/payload_page.html | head -n 1)
+          echo "Payload link: $LINK"
+          test -n "$LINK"
+          curl -sSL "$LINK" -o /tmp/restore2.b64
+          wc -c /tmp/restore2.b64
           python3 - <<'PY'
-          import base64, gzip, json, os
-          payload = json.loads(gzip.decompress(base64.b64decode(os.environ['RESTORE_DATA'])))
+          import base64, gzip, json
+          payload = json.loads(gzip.decompress(base64.b64decode(open('/tmp/restore2.b64','rb').read())))
           def lit(v):
               if v is None: return 'NULL'
               if isinstance(v, bool): return '1' if v else '0'
