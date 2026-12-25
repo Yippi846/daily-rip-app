@@ -1,0 +1,34 @@
+name: Apply 1.18.0 leaderboard patch
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Decode and apply patch
+        run: |
+          set -euo pipefail
+          cat .daily-patch/chunk-00 .daily-patch/chunk-01 .daily-patch/chunk-02 | gzip -dc > /tmp/changes.diff
+          wc -c /tmp/changes.diff
+          patch -p1 < /tmp/changes.diff
+          git status --short
+      - name: Test
+        run: |
+          set -euo pipefail
+          npm ci
+          npm test
+      - name: Commit and remove temp files
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git rm -r .daily-patch .github/workflows/leader118.yml
+          git commit -m 'Release 1.18.0: leaderboard, phone layout fixes'
+          git pull --rebase origin main || true
+          git push
