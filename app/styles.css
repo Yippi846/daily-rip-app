@@ -388,7 +388,7 @@ h1, h2, h3, p { margin: 0; }
   text-transform: uppercase; letter-spacing: 6px; text-align: center;
   font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 26px;
 }
-.online-error { color: var(--bad); font-size: 14px; font-weight: 700; text-align: center; }
+.online-error { color: var(--bad); font-size: 14px; font-weight: 700; text-align: center; overflow-wrap: anywhere; line-height: 1.35; max-width: 100%; }
 .online-you { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .online-wait { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--muted); font-weight: 700; font-size: 14px; text-align: center; }
 .online-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); animation: onlinePulse 1s ease infinite; flex: none; }
@@ -987,6 +987,23 @@ h1, h2, h3, p { margin: 0; }
 @keyframes ascendedGlow {
   from { filter: brightness(1); }
   to { filter: brightness(1.08); }
+}
+
+/* ---- 1.24.1: change password and keep sign-in details on failure ---- */
+.password-form {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  gap: 10px;
+}
+.password-form .online-input { min-width: 0; }
+.password-form .row { flex-wrap: wrap; gap: 8px; }
+@media (max-width: 360px) {
+  .auth-card { padding-left: 12px; padding-right: 12px; }
+  .auth-field .online-input, .password-form .online-input { padding-left: 10px; padding-right: 10px; font-size: 16px; }
+  .password-form { padding: 10px; }
 }
 
 /* ---- 1.24.0: monthly seasons and the Season Crown reward card ---- */

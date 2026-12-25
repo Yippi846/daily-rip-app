@@ -177,6 +177,8 @@ export function createOnlineClient({
     signIn: (name, password) => call('POST', '/api/account/signin', { name, password }),
     getAccount: (token) => call('GET', `/api/account?token=${encodeURIComponent(token)}`),
     signOut: (token) => call('POST', '/api/account/signout', { token }),
+    changePassword: (token, currentPassword, newPassword) =>
+      call('POST', '/api/account/change-password', { token, currentPassword, newPassword }),
     getProgress: (token) => call('GET', `/api/progress?token=${encodeURIComponent(token)}`),
     saveProgress: (token, progress, { reset = false } = {}) =>
       call('POST', '/api/progress', reset ? { token, progress, reset: true } : { token, progress }),

@@ -6,6 +6,7 @@ import {
   SIGNIN_MAX_FAILURES,
   SIGNIN_MAX_IP_FAILURES,
   SIGNIN_WINDOW_MS,
+  changePasswordAccount,
   claimUsername,
   d1Store,
   getAccountProgress,
@@ -346,6 +347,7 @@ test('client helpers call the account routes and report offline in plain words',
   await client.signIn('Ani', PASSWORD);
   await client.getAccount('abc');
   await client.signOut('abc');
+  await client.changePassword('abc', PASSWORD, 'newpass123');
   assert.equal(calls[0].url, 'https://example.test/api/account/signup');
   assert.equal(calls[0].init.method, 'POST');
   assert.deepEqual(JSON.parse(calls[0].init.body), { name: 'Ani', password: PASSWORD });
@@ -354,6 +356,9 @@ test('client helpers call the account routes and report offline in plain words',
   assert.equal(calls[2].init.method, 'GET');
   assert.equal(calls[3].url, 'https://example.test/api/account/signout');
   assert.deepEqual(JSON.parse(calls[3].init.body), { token: 'abc' });
+  assert.equal(calls[4].url, 'https://example.test/api/account/change-password');
+  assert.equal(calls[4].init.method, 'POST');
+  assert.deepEqual(JSON.parse(calls[4].init.body), { token: 'abc', currentPassword: PASSWORD, newPassword: 'newpass123' });
 
   const offline = createOnlineClient({
     base: 'https://example.invalid',
@@ -366,6 +371,7 @@ test('client helpers call the account routes and report offline in plain words',
     () => offline.signIn('Ani', PASSWORD),
     () => offline.getAccount('abc'),
     () => offline.signOut('abc'),
+    () => offline.changePassword('abc', PASSWORD, 'newpass123'),
   ]) {
     const result = await call();
     assert.equal(result.ok, false);
@@ -405,6 +411,12 @@ test('d1 store adapter: accounts, password hashes and sessions in D1 tables', as
           if (sql.startsWith('INSERT OR IGNORE INTO credentials')) {
             const [key, hash, created] = stmt.args;
             if (tables.credentials.has(key)) return { meta: { changes: 0 } };
+            tables.credentials.set(key, { hash, created });
+            return { meta: { changes: 1 } };
+          }
+          if (sql.startsWith('UPDATE credentials SET password_hash = ?, created_at = ? WHERE name_key = ?')) {
+            const [hash, created, key] = stmt.args;
+            if (!tables.credentials.has(key)) return { meta: { changes: 0 } };
             tables.credentials.set(key, { hash, created });
             return { meta: { changes: 1 } };
           }
@@ -472,6 +484,92 @@ test('d1 store adapter: accounts, password hashes and sessions in D1 tables', as
   const back = await signInAccount(store, { name: 'Ani', password: PASSWORD, now: T0 + 2 });
   assert.equal(back.ok, true);
   assert.equal((await getSessionAccount(store, { token: back.token, now: T0 + 3 })).name, 'Ani');
+  const oldHash = tables.credentials.get('ani').hash;
+  const changed = await changePasswordAccount(store, {
+    token: back.token,
+    currentPassword: PASSWORD,
+    newPassword: 'newpass123',
+    now: T0 + 2,
+  });
+  assert.equal(changed.ok, true);
+  assert.notEqual(tables.credentials.get('ani').hash, oldHash, 'the D1 credential row is updated with a new hash');
+  assert.equal((await signInAccount(store, { name: 'Ani', password: PASSWORD, now: T0 + 2 })).error, 'bad_credentials');
+  assert.equal((await signInAccount(store, { name: 'Ani', password: 'newpass123', now: T0 + 2 })).ok, true);
   await signOutAccount(store, { token: back.token });
   assert.equal((await getSessionAccount(store, { token: back.token, now: T0 + 3 })).error, 'bad_session');
+});
+
+test('change password needs the current password, a valid new password, a new salt, and keeps lockout', async () => {
+  const store = memoryStore();
+  const created = await signUpAccount(store, { name: 'Ani', password: PASSWORD, now: T0 });
+  const oldHash = store.credentials.get('ani').hash;
+
+  // A bad or missing session cannot change a password.
+  assert.equal((await changePasswordAccount(store, { token: 'nope', currentPassword: PASSWORD, newPassword: 'newpass123', now: T0 + 1 })).error, 'bad_session');
+  assert.equal((await changePasswordAccount(store, { token: '', currentPassword: PASSWORD, newPassword: 'newpass123', now: T0 + 1 })).error, 'bad_session');
+
+  // New password length rules: 6 to 128 characters.
+  for (const bad of ['short', 'x'.repeat(129)]) {
+    const result = await changePasswordAccount(store, { token: created.token, currentPassword: PASSWORD, newPassword: bad, now: T0 + 2 });
+    assert.equal(result.ok, false);
+    assert.equal(result.error, 'password_invalid');
+  }
+  assert.equal(store.credentials.get('ani').hash, oldHash, 'a rejected new password changes nothing');
+
+  // A wrong current password gets the same generic reply as a wrong sign in.
+  const wrong = await changePasswordAccount(store, { token: created.token, currentPassword: 'wrongpass', newPassword: 'newpass123', now: T0 + 3 });
+  assert.equal(wrong.ok, false);
+  assert.equal(wrong.error, 'bad_credentials');
+  assert.equal(wrong.message, 'That username and password do not match. Try again.');
+  assert.equal(store.credentials.get('ani').hash, oldHash);
+
+  // Wrong current passwords count toward the same account lockout as sign in.
+  for (let i = 0; i < SIGNIN_MAX_FAILURES; i += 1) {
+    await changePasswordAccount(store, { token: created.token, currentPassword: 'wrongpass', newPassword: 'newpass123', now: T0 + 10 + i });
+  }
+  const locked = await changePasswordAccount(store, { token: created.token, currentPassword: PASSWORD, newPassword: 'newpass123', now: T0 + 50 });
+  assert.equal(locked.ok, false);
+  assert.equal(locked.error, 'too_many_attempts');
+  const unlockAt = T0 + 10 + SIGNIN_WINDOW_MS + 100;
+
+  // After the lockout the change works and uses a new random salt.
+  const ok = await changePasswordAccount(store, { token: created.token, currentPassword: PASSWORD, newPassword: 'newpass123', now: unlockAt });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.name, 'Ani');
+  assert.ok(!JSON.stringify(ok).includes('newpass123'));
+  const newHash = store.credentials.get('ani').hash;
+  assert.notEqual(newHash, oldHash);
+  assert.notEqual(newHash.split('$')[2], oldHash.split('$')[2], 'a new salt is used');
+  assert.equal(await verifyPassword(PASSWORD, newHash), false);
+  assert.equal(await verifyPassword('newpass123', newHash), true);
+  assert.equal((await getSessionAccount(store, { token: created.token, now: unlockAt })).ok, true, 'the current session stays valid');
+
+  // Sign in now needs the new password; the old one is refused.
+  assert.equal((await signInAccount(store, { name: 'Ani', password: PASSWORD, now: unlockAt })).error, 'bad_credentials');
+  assert.equal((await signInAccount(store, { name: 'Ani', password: 'newpass123', now: unlockAt })).ok, true);
+
+  // HTTP route status codes.
+  const call = (body) =>
+    handleOnlineRequest(
+      new Request('https://daily-rip.daily-rip-5e3e69.workers.dev/api/account/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+      store,
+      { now: () => unlockAt },
+    );
+  const badSession = await call({ token: 'nope', currentPassword: 'newpass123', newPassword: 'thirdpass1' });
+  assert.equal(badSession.status, 401);
+  assert.equal((await badSession.json()).error, 'bad_session');
+  const badNew = await call({ token: created.token, currentPassword: 'newpass123', newPassword: '123' });
+  assert.equal(badNew.status, 400);
+  assert.equal((await badNew.json()).error, 'password_invalid');
+  const httpWrong = await call({ token: created.token, currentPassword: 'not it', newPassword: 'thirdpass1' });
+  assert.equal(httpWrong.status, 401);
+  assert.equal((await httpWrong.json()).error, 'bad_credentials');
+  const httpOk = await call({ token: created.token, currentPassword: 'newpass123', newPassword: 'thirdpass1' });
+  assert.equal(httpOk.status, 200);
+  assert.equal((await httpOk.json()).ok, true);
+  assert.equal((await signInAccount(store, { name: 'Ani', password: 'thirdpass1', now: unlockAt })).ok, true);
 });

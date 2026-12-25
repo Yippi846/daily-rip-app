@@ -73,6 +73,7 @@ import {
   loadPendingProgress,
   saveAuth,
   savePendingProgress,
+  validatePassword,
 } from './auth.js';
 import { ANDROID_DOWNLOAD_URL, APP_VERSION, RELEASES_URL, UPDATE_MANIFEST_URL } from './version.js';
 import { evaluateUpdate, formatBytes } from './updater.js';
@@ -113,7 +114,8 @@ let tab = 'home';
 // session token are kept on the device, never the password.
 let auth = loadAuth(storage);
 let legacyName = null;
-let authForm = { mode: 'signin', name: '', error: '', busy: false };
+let authForm = { mode: 'signin', name: '', password: '', error: '', busy: false };
+let passwordForm = { open: false, current: '', next: '', error: '', busy: false };
 if (!auth) {
   const oldIdentity = loadOnlineIdentity(storage);
   if (oldIdentity) {
@@ -824,7 +826,7 @@ function renderAuth() {
         </label>
         <label class="auth-field">
           <span class="section-title">Password</span>
-          <input id="authPasswordInput" class="online-input" type="password" maxlength="128" autocomplete="${signup ? 'new-password' : 'current-password'}" placeholder="At least 6 characters">
+          <input id="authPasswordInput" class="online-input" type="password" maxlength="128" autocomplete="${signup ? 'new-password' : 'current-password'}" value="${esc(authForm.password || '')}" placeholder="At least 6 characters">
         </label>
         ${authForm.error ? `<p class="online-error">${esc(authForm.error)}</p>` : ''}
         <button type="button" class="btn primary big" data-action="auth-submit" ${authForm.busy ? 'disabled' : ''}>${
@@ -852,6 +854,7 @@ async function submitAuth() {
   const passEl = document.getElementById('authPasswordInput');
   authForm.name = nameEl ? nameEl.value : authForm.name;
   const password = passEl ? passEl.value : '';
+  authForm.password = password;
   const signup = authForm.mode === 'signup';
   if (!signup && password.length === 0) {
     authForm.error = 'Type your password.';
@@ -891,7 +894,7 @@ async function submitAuth() {
   online.screen = 'menu';
   online.error = '';
   online.checked = false;
-  authForm = { mode: 'signin', name: result.name, error: '', busy: false };
+  authForm = { mode: 'signin', name: result.name, password: '', error: '', busy: false };
   legacyName = null;
   // Keep the progress that was on this device (an old local save or changes
   // made offline). It is merged into the account save on the online service.
@@ -980,7 +983,8 @@ async function signOutNow({ notifyServer = true } = {}) {
   profileRev += 1;
   progressDirty = false;
   syncState = 'idle';
-  authForm = { mode: 'signin', name: '', error: '', busy: false };
+  authForm = { mode: 'signin', name: '', password: '', error: '', busy: false };
+  passwordForm = { open: false, current: '', next: '', error: '', busy: false };
   legacyName = null;
   tab = 'home';
   daily.loaded = false;
@@ -3910,6 +3914,53 @@ function achievementsHtml() {
     .join('');
 }
 
+async function submitPasswordChange() {
+  if (passwordForm.busy || !auth) return;
+  const currentEl = document.getElementById('passwordCurrentInput');
+  const nextEl = document.getElementById('passwordNewInput');
+  passwordForm.current = currentEl ? currentEl.value : passwordForm.current;
+  passwordForm.next = nextEl ? nextEl.value : passwordForm.next;
+  if (passwordForm.current.length === 0) {
+    passwordForm.error = 'Type your current password.';
+    renderProfile();
+    return;
+  }
+  const checked = validatePassword(passwordForm.next);
+  if (!checked.ok) {
+    passwordForm.error = checked.message;
+    renderProfile();
+    return;
+  }
+  passwordForm.busy = true;
+  passwordForm.error = '';
+  renderProfile();
+  const token = auth.token;
+  let result;
+  try {
+    result = await onlineClient.changePassword(token, passwordForm.current, checked.password);
+  } catch {
+    result = null;
+  }
+  if (!auth || auth.token !== token) return;
+  passwordForm.busy = false;
+  if (!result || !result.ok) {
+    if (result && result.error === 'bad_session') {
+      handleBadSession(token);
+      return;
+    }
+    if (!result || result.error === 'offline' || result.error === 'no_service') {
+      passwordForm.error = AUTH_OFFLINE_MESSAGE;
+    } else {
+      passwordForm.error = result.message || ONLINE_MESSAGES.server_error;
+    }
+    renderProfile();
+    return;
+  }
+  passwordForm = { open: false, current: '', next: '', error: '', busy: false };
+  toast('Password changed.');
+  renderProfile();
+}
+
 function renderProfile() {
   const record = profile.record;
   const battles = record.wins + record.losses;
@@ -3934,8 +3985,26 @@ function renderProfile() {
       <p class="muted" style="font-size:14px">Signed in as <b style="color:var(--text)">${esc(auth ? auth.username : '')}</b>. Your cards, coins, rips and battle record are saved to this account. Sign in with the same username and password on any device to get them back.</p>
       <p class="muted" style="font-size:13px;margin-top:8px" id="syncStatus">${esc(syncStatusText())}</p>
       <div class="row" style="margin-top:12px">
+        ${passwordForm.open ? '' : '<button type="button" class="btn small ghost" data-action="password-open">Change password</button>'}
         <button type="button" class="btn small ghost" data-action="sign-out">Sign out</button>
       </div>
+      ${passwordForm.open
+        ? `<div class="password-form stack">
+        <label class="auth-field">
+          <span class="section-title">Current password</span>
+          <input id="passwordCurrentInput" class="online-input" type="password" maxlength="128" autocomplete="current-password" value="${esc(passwordForm.current)}" placeholder="Your current password">
+        </label>
+        <label class="auth-field">
+          <span class="section-title">New password</span>
+          <input id="passwordNewInput" class="online-input" type="password" maxlength="128" autocomplete="new-password" value="${esc(passwordForm.next)}" placeholder="6 to 128 characters">
+        </label>
+        ${passwordForm.error ? `<p class="online-error">${esc(passwordForm.error)}</p>` : ''}
+        <div class="row">
+          <button type="button" class="btn small primary" data-action="password-submit" ${passwordForm.busy ? 'disabled' : ''}>${passwordForm.busy ? 'Please wait…' : 'Save new password'}</button>
+          <button type="button" class="btn small ghost" data-action="password-cancel" ${passwordForm.busy ? 'disabled' : ''}>Cancel</button>
+        </div>
+      </div>`
+        : ''}
     </section>
 
     <section class="panel" style="margin-top:14px">
@@ -4122,6 +4191,17 @@ function handleViewClick(event) {
       break;
     case 'sign-out':
       signOutNow();
+      break;
+    case 'password-open':
+      passwordForm = { open: true, current: '', next: '', error: '', busy: false };
+      renderProfile();
+      break;
+    case 'password-cancel':
+      passwordForm = { open: false, current: '', next: '', error: '', busy: false };
+      renderProfile();
+      break;
+    case 'password-submit':
+      submitPasswordChange();
       break;
     case 'online-retry':
       enterOnline();
@@ -4400,13 +4480,29 @@ view.addEventListener('input', (event) => {
     collectionState.query = event.target.value;
     renderCollection(true);
   }
+  if (event.target && event.target.id === 'authNameInput') {
+    authForm.name = event.target.value;
+  }
+  if (event.target && event.target.id === 'authPasswordInput') {
+    authForm.password = event.target.value;
+  }
+  if (event.target && event.target.id === 'passwordCurrentInput') {
+    passwordForm.current = event.target.value;
+  }
+  if (event.target && event.target.id === 'passwordNewInput') {
+    passwordForm.next = event.target.value;
+  }
 });
 
 view.addEventListener('keydown', (event) => {
-  if (event.key !== 'Enter' || auth) return;
-  if (event.target && (event.target.id === 'authNameInput' || event.target.id === 'authPasswordInput')) {
+  if (event.key !== 'Enter') return;
+  if (!auth && event.target && (event.target.id === 'authNameInput' || event.target.id === 'authPasswordInput')) {
     event.preventDefault();
     submitAuth();
+  }
+  if (auth && event.target && (event.target.id === 'passwordCurrentInput' || event.target.id === 'passwordNewInput')) {
+    event.preventDefault();
+    submitPasswordChange();
   }
 });
 

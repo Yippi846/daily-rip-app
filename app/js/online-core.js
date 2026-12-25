@@ -8,6 +8,7 @@
 //   POST /api/account/signin            { name, password }       -> { ok, name, token, granted? }
 //   GET  /api/account?token=..          -> { ok, name }           (checks a saved session)
 //   POST /api/account/signout           { token }                -> { ok }
+//   POST /api/account/change-password   { token, currentPassword, newPassword } -> { ok, name }
 //   GET  /api/progress?token=..         -> { ok, name, progress, updatedAt, achievements }
 //   POST /api/progress                  { token, progress, reset? } -> { ok, name, progress, updatedAt, achievements, newAchievements }
 //   POST /api/username                  { name }                 -> { ok, name, granted? }  (older apps, no password)
@@ -395,6 +396,11 @@ export function memoryStore() {
     },
     async putCredential(key, hash, now) {
       if (credentials.has(key)) return false;
+      credentials.set(key, { hash, createdAt: now });
+      return true;
+    },
+    async updateCredential(key, hash, now) {
+      if (!credentials.has(key)) return false;
       credentials.set(key, { hash, createdAt: now });
       return true;
     },
@@ -831,6 +837,15 @@ export function d1Store(db) {
       const result = await db
         .prepare('INSERT OR IGNORE INTO credentials (name_key, password_hash, created_at) VALUES (?, ?, ?)')
         .bind(key, hash, now)
+        .run();
+      const changes = result && result.meta ? Number(result.meta.changes) : 0;
+      return changes > 0;
+    },
+    async updateCredential(key, hash, now) {
+      await ready();
+      const result = await db
+        .prepare('UPDATE credentials SET password_hash = ?, created_at = ? WHERE name_key = ?')
+        .bind(hash, now, key)
         .run();
       const changes = result && result.meta ? Number(result.meta.changes) : 0;
       return changes > 0;
@@ -1515,6 +1530,42 @@ export async function getSessionAccount(store, { token, now = Date.now() } = {})
   const granted = grantedCardsFor(name);
   if (granted.length > 0) result.granted = granted;
   return result;
+}
+
+/**
+ * Change the password of the signed-in account. The current password must
+ * match and the new password must be 6 to 128 characters. The new password
+ * gets a new random salt and hash. Wrong current passwords use the same
+ * lockout and the same generic wrong-details reply as sign in.
+ */
+export async function changePasswordAccount(
+  store,
+  { token, currentPassword, newPassword, now = Date.now(), ip = '' } = {},
+) {
+  const key = await sessionNameKey(store, token, now);
+  if (!key) return fail('bad_session');
+  const next = validatePassword(newPassword);
+  if (!next.ok) return next;
+  const limits = limitKeys(key, ip);
+  if (await signinLocked(store, limits, now)) return fail('too_many_attempts');
+  const name = await store.getName(key);
+  if (!name) return fail('bad_session');
+  const credential = await store.getCredential(key);
+  const current = typeof currentPassword === 'string' ? currentPassword : '';
+  let good = false;
+  if (credential && current.length > 0 && current.length <= PASSWORD_MAX) {
+    good = await verifyPassword(current, credential.hash);
+  } else {
+    await verifyPassword(current || 'x', DUMMY_PASSWORD_HASH);
+  }
+  if (!good) {
+    await recordSigninFailure(store, limits, now);
+    return fail('bad_credentials');
+  }
+  const updated = await store.updateCredential(key, await hashPassword(next.password), now);
+  if (!updated) return fail('bad_credentials');
+  await store.deleteSigninAttempt(`acct:${key}`);
+  return { ok: true, name };
 }
 
 /** Sign out: the session token stops working. */
@@ -3142,6 +3193,20 @@ export async function handleOnlineRequest(request, store, options = {}) {
     if (request.method === 'POST' && path === '/api/account/signout') {
       const body = await readJson(request);
       return jsonResponse(await signOutAccount(store, { token: body.token }));
+    }
+    if (request.method === 'POST' && path === '/api/account/change-password') {
+      const body = await readJson(request);
+      const ip =
+        request.headers.get('CF-Connecting-IP') ||
+        String(request.headers.get('X-Forwarded-For') || '').split(',')[0].trim();
+      const result = await changePasswordAccount(store, {
+        token: body.token,
+        currentPassword: body.currentPassword,
+        newPassword: body.newPassword,
+        now,
+        ip,
+      });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
     }
     if (request.method === 'GET' && path === '/api/progress') {
       const result = await getAccountProgress(store, { token: url.searchParams.get('token'), now });

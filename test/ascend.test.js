@@ -535,7 +535,7 @@ test('the UI and rules explain Ascend, show the warning and marker, and handle o
   }
   assert.ok(css.includes('.ascended-badge') && css.includes('.binder-tile .ct-stage.is-ascended'));
   assert.ok(css.includes('.ascend-warning'));
-  assert.ok(sw.includes('daily-rip-web-v35'));
+  assert.ok(sw.includes('daily-rip-web-v36'));
   assert.ok(sw.includes("'images/ascended/nibbles-sock-goblin.jpg'"));
   assert.equal((sw.match(/images\/ascended\//g) || []).length, 580, 'all 580 ascended images are cached offline');
   assert.ok(existsSync(path.join(root, 'release-notes', '1.23.0.md')));
