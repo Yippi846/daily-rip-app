@@ -1,0 +1,50 @@
+name: Security check (temporary)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Find the database
+        run: node scripts/cf-create-db.mjs
+      - name: Dump tables
+        run: |
+          set -euo pipefail
+          cat > /tmp/show.mjs <<'EOF'
+          let s = '';
+          process.stdin.on('data', (c) => { s += c; }).on('end', () => {
+            const i = s.indexOf('[');
+            try {
+              const j = JSON.parse(s.slice(i));
+              console.log(JSON.stringify(j[0] && j[0].results));
+            } catch {
+              console.log(s);
+            }
+          });
+          EOF
+          run() {
+            echo "### $1"
+            npx --yes wrangler@4 d1 execute daily-rip-online --remote --json --command "$1" | node /tmp/show.mjs
+          }
+          run "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
+          run "SELECT name_key, name, created_at FROM usernames ORDER BY name_key"
+          run "SELECT name_key, substr(password_hash,1,32) AS prefix, length(password_hash) AS len, created_at FROM credentials ORDER BY name_key"
+          run "SELECT name_key, created_at FROM sessions ORDER BY name_key"
+          run "SELECT name_key, updated_at FROM progress ORDER BY name_key"
+          run "SELECT name_key, friend_key FROM friends"
+          run "SELECT name_key, last_seen FROM presence ORDER BY name_key"
+          run "SELECT to_key, created_at FROM invites"
+          run "SELECT code, expires_at FROM rooms"
