@@ -1,0 +1,42 @@
+name: Apply daily quests patch
+
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply the patch
+        run: |
+          cat .daily-patch/chunk-* | tr -d '\n' > /tmp/chunks.b64
+          base64 -d /tmp/chunks.b64 | gunzip > /tmp/daily.patch
+          patch -p1 --batch --forward < /tmp/daily.patch
+      - name: Install packages and run tests
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+      - name: Commit the new version
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'Add daily quests and login streak and bump version to 1.16.0'
+          git fetch origin main
+          git rebase origin/main || (git rebase --abort; exit 1)
+          git push origin HEAD:main
+      - name: Remove the temporary patch files
+        run: |
+          git fetch origin main
+          git rebase origin/main || (git rebase --abort; exit 1)
+          git rm -r .daily-patch .github/workflows/daily-apply.yml
+          git commit -m 'Remove temporary daily patch files [skip ci]'
+          git fetch origin main
+          git rebase origin/main || (git rebase --abort; exit 1)
+          git push origin HEAD:main
