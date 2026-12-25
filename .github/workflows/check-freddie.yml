@@ -11,22 +11,18 @@ jobs:
       WRANGLER_SEND_METRICS: 'false'
     steps:
       - uses: actions/checkout@v4
-      - name: Query Freddie and account overview
+      - name: List databases and check counts
         run: |
           set -e
           {
-            echo '# Freddie D1 check 2'
-            echo '## tables'; npx --yes wrangler@4 d1 execute daily-rip-online --remote --yes --json --command "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;"
-            echo '## counts'; npx --yes wrangler@4 d1 execute daily-rip-online --remote --yes --json --command "SELECT (SELECT COUNT(*) FROM usernames) AS usernames, (SELECT COUNT(*) FROM credentials) AS credentials, (SELECT COUNT(*) FROM progress) AS progress, (SELECT COUNT(*) FROM sessions) AS sessions;"
-            echo '## usernames containing freddie'; npx --yes wrangler@4 d1 execute daily-rip-online --remote --yes --json --command "SELECT name_key, name, created_at FROM usernames WHERE lower(name) LIKE '%freddie%' OR lower(name_key) LIKE '%freddie%' OR lower(name) LIKE '%mercury%' OR lower(name_key) LIKE '%mercury%';"
-            echo '## all usernames'; npx --yes wrangler@4 d1 execute daily-rip-online --remote --yes --json --command "SELECT name_key, name, created_at FROM usernames ORDER BY created_at;"
-            echo '## progress containing freddie (keys and names)'; npx --yes wrangler@4 d1 execute daily-rip-online --remote --yes --json --command "SELECT name_key, updated_at, length(data) AS len, substr(data, 1, 300) AS data_start FROM progress WHERE lower(name_key) LIKE '%freddie%' OR lower(data) LIKE '%freddie%' OR lower(data) LIKE '%mercury%';"
-            echo '## signin attempts'; npx --yes wrangler@4 d1 execute daily-rip-online --remote --yes --json --command "SELECT limit_key, count, window_start, locked_until FROM signin_attempts ORDER BY limit_key;"
-            echo '## credentials keys'; npx --yes wrangler@4 d1 execute daily-rip-online --remote --yes --json --command "SELECT name_key, created_at FROM credentials ORDER BY created_at;"
+            echo '# Freddie D1 check 3'
+            echo '## d1 list'; npx --yes wrangler@4 d1 list --json || true
+            echo '## counts on daily-rip-online'; npx --yes wrangler@4 d1 execute daily-rip-online --remote --yes --json --command "SELECT (SELECT COUNT(*) FROM usernames) AS usernames, (SELECT COUNT(*) FROM credentials) AS credentials, (SELECT COUNT(*) FROM progress) AS progress, (SELECT COUNT(*) FROM sessions) AS sessions, (SELECT COUNT(*) FROM signin_attempts) AS attempts;"
+            echo '## worker bindings'; npx --yes wrangler@4 deploy --dry-run 2>&1 | tail -40 || true
             echo 'FREDDIE_CHECK_DONE'
           } > FREDDIE_CHECK.md
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add FREDDIE_CHECK.md
-          git commit -m 'Temp Freddie check result 2 [skip ci]'
+          git commit -m 'Temp Freddie check result 3 [skip ci]'
           git push
