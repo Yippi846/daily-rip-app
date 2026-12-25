@@ -1,0 +1,175 @@
+--- a/test/auth.test.js
++++ b/test/auth.test.js
+@@ -4,0 +5,4 @@
++  SESSION_TTL_MS,
++  SIGNIN_MAX_FAILURES,
++  SIGNIN_MAX_IP_FAILURES,
++  SIGNIN_WINDOW_MS,
+@@ -6,0 +11 @@
++  getAccountProgress,
+@@ -93,2 +98,2 @@
+-  assert.equal((await getSessionAccount(store, { token: created.token })).name, 'Ani');
+-  assert.equal((await getSessionAccount(store, { token: second.token })).name, 'Ani');
++  assert.equal((await getSessionAccount(store, { token: created.token, now: T0 + 10 })).name, 'Ani');
++  assert.equal((await getSessionAccount(store, { token: second.token, now: T0 + 10 })).name, 'Ani');
+@@ -100,0 +106 @@
++  // An unknown name gets the same reply as a wrong password, so the reply does not show if a name exists.
+@@ -103,2 +109,2 @@
+-  assert.equal(unknown.error, 'no_account');
+-  assert.equal(unknown.message, 'No account with that name. Create an account to make one.');
++  assert.equal(unknown.error, 'bad_credentials');
++  assert.equal(unknown.message, wrong.message);
+@@ -122 +128 @@
+-  assert.equal((await getSessionAccount(store, { token: auth.token })).ok, true);
++  assert.equal((await getSessionAccount(store, { token: auth.token, now: T0 + 10 })).ok, true);
+@@ -127 +133 @@
+-  const gone = await getSessionAccount(store, { token: auth.token });
++  const gone = await getSessionAccount(store, { token: auth.token, now: T0 + 10 });
+@@ -130 +136 @@
+-  assert.equal((await getSessionAccount(store, { token: second.token })).ok, true);
++  assert.equal((await getSessionAccount(store, { token: second.token, now: T0 + 10 })).ok, true);
+@@ -156 +162 @@
+-  const session = await getSessionAccount(store, { token: signedIn.token });
++  const session = await getSessionAccount(store, { token: signedIn.token, now: T0 + 10 });
+@@ -171 +177 @@
+-test('old saved usernames without a password: the first sign in or sign up claims the name', async () => {
++test('an old name without a password cannot be claimed by signing in or signing up', async () => {
+@@ -176 +182 @@
+-  // Signing in without a password yet claims the name with the typed password.
++  // Nobody can set a password on it by signing in.
+@@ -178,3 +184,4 @@
+-  assert.equal(claimed.ok, true);
+-  assert.equal(claimed.name, 'Ani');
+-  assert.equal((await getSessionAccount(store, { token: claimed.token })).name, 'Ani');
++  assert.equal(claimed.ok, false);
++  assert.equal(claimed.error, 'bad_credentials');
++  assert.equal(await store.getCredential('ani'), null, 'no password was set on the reserved name');
++  assert.equal(store.sessions.size, 0, 'no session was made');
+@@ -182,4 +189 @@
+-  // The password is now set: the old name cannot be claimed again with another password.
+-  const wrong = await signInAccount(store, { name: 'Ani', password: 'otherpass', now: T0 + 20 });
+-  assert.equal(wrong.ok, false);
+-  assert.equal(wrong.error, 'bad_credentials');
++  // Nobody can take it over by signing up either.
+@@ -188,0 +193 @@
++  assert.equal(await store.getCredential('ani'), null);
+@@ -190,2 +195 @@
+-  // The same rule works through sign up on an old name.
+-  await claimUsername(store, 'Bob', { now: T0 });
++  // A brand new name still works.
+@@ -194 +198 @@
+-  assert.equal(bob.name, 'Bob', 'the original capital letters are kept');
++  assert.equal(bob.name, 'bob');
+@@ -197 +201,60 @@
+-  assert.equal(bobAgain.name, 'Bob');
++  assert.equal(bobAgain.name, 'bob');
++});
++
++test('too many wrong sign-in tries lock the account and the address for 15 minutes', async () => {
++  const store = memoryStore();
++  await signUpAccount(store, { name: 'Ani', password: PASSWORD, now: T0 });
++
++  // 10 wrong tries on one account lock it.
++  for (let i = 0; i < SIGNIN_MAX_FAILURES; i += 1) {
++    const wrong = await signInAccount(store, { name: 'Ani', password: 'wrongpass', now: T0 + 1000 * (i + 1), ip: '1.1.1.1' });
++    assert.equal(wrong.ok, false);
++    assert.equal(wrong.error, 'bad_credentials');
++  }
++  const locked = await signInAccount(store, { name: 'Ani', password: PASSWORD, now: T0 + 12000, ip: '1.1.1.1' });
++  assert.equal(locked.ok, false);
++  assert.equal(locked.error, 'too_many_attempts');
++  assert.equal(locked.message, 'Too many wrong tries. Wait 15 minutes and try again.');
++  // Another address does not unlock the account.
++  const otherIp = await signInAccount(store, { name: 'Ani', password: PASSWORD, now: T0 + 13000, ip: '2.2.2.2' });
++  assert.equal(otherIp.ok, false);
++  assert.equal(otherIp.error, 'too_many_attempts');
++  // After 15 minutes the right password works again.
++  const later = await signInAccount(store, {
++    name: 'Ani',
++    password: PASSWORD,
++    now: T0 + 1000 * SIGNIN_MAX_FAILURES + SIGNIN_WINDOW_MS + 1,
++    ip: '1.1.1.1',
++  });
++  assert.equal(later.ok, true);
++
++  // 30 wrong tries from one address lock that address for every name.
++  const base = T0 + 3000000;
++  for (let i = 0; i < SIGNIN_MAX_IP_FAILURES; i += 1) {
++    const res = await signInAccount(store, { name: `Ghost${i}`, password: 'wrongpass', now: base + i, ip: '9.9.9.9' });
++    assert.equal(res.error, 'bad_credentials');
++  }
++  const ipLocked = await signInAccount(store, { name: 'Ani', password: PASSWORD, now: base + 100, ip: '9.9.9.9' });
++  assert.equal(ipLocked.ok, false);
++  assert.equal(ipLocked.error, 'too_many_attempts');
++  const otherIpOk = await signInAccount(store, { name: 'Ani', password: PASSWORD, now: base + 101, ip: '8.8.8.8' });
++  assert.equal(otherIpOk.ok, true);
++});
++
++test('session tokens are long random values that expire', async () => {
++  const store = memoryStore();
++  const first = await signUpAccount(store, { name: 'Ani', password: PASSWORD, now: T0 });
++  const second = await signInAccount(store, { name: 'Ani', password: PASSWORD, now: T0 + 1 });
++  assert.match(first.token, /^[0-9a-f]{64}$/);
++  assert.match(second.token, /^[0-9a-f]{64}$/);
++  assert.notEqual(first.token, second.token);
++
++  const almost = T0 + SESSION_TTL_MS - 1;
++  assert.equal((await getSessionAccount(store, { token: first.token, now: almost })).ok, true);
++  const expired = await getSessionAccount(store, { token: first.token, now: T0 + SESSION_TTL_MS });
++  assert.equal(expired.ok, false);
++  assert.equal(expired.error, 'bad_session');
++  assert.equal(store.sessions.size, 1, 'the expired session row is deleted');
++  const progress = await getAccountProgress(store, { token: second.token, now: T0 + 1 + SESSION_TTL_MS });
++  assert.equal(progress.ok, false);
++  assert.equal(progress.error, 'bad_session');
+@@ -239,0 +303,6 @@
++  const unknown = await call('POST', '/api/account/signin', { name: 'Nobody', password: PASSWORD });
++  assert.equal(unknown.status, 401);
++  const unknownBody = await unknown.json();
++  assert.equal(unknownBody.error, 'bad_credentials');
++  assert.equal(unknownBody.message, 'That username and password do not match. Try again.');
++
+@@ -253,0 +323,8 @@
++
++  // 10 wrong tries in a row lock the account with HTTP 429.
++  for (let i = 0; i < SIGNIN_MAX_FAILURES; i += 1) {
++    await call('POST', '/api/account/signin', { name: 'Ani', password: 'wrongpass' });
++  }
++  const limited = await call('POST', '/api/account/signin', { name: 'Ani', password: PASSWORD });
++  assert.equal(limited.status, 429);
++  assert.equal((await limited.json()).error, 'too_many_attempts');
+@@ -301 +378,7 @@
+-  const tables = { usernames: new Map(), credentials: new Map(), sessions: new Map(), presence: new Map() };
++  const tables = {
++    usernames: new Map(),
++    credentials: new Map(),
++    sessions: new Map(),
++    presence: new Map(),
++    signinAttempts: new Map(),
++  };
+@@ -336,0 +420,9 @@
++          if (sql.startsWith('INSERT INTO signin_attempts')) {
++            const [key, count, windowStart, lockedUntil] = stmt.args;
++            tables.signinAttempts.set(key, { count, window_start: windowStart, locked_until: lockedUntil });
++            return { meta: { changes: 1 } };
++          }
++          if (sql.startsWith('DELETE FROM signin_attempts')) {
++            tables.signinAttempts.delete(stmt.args[0]);
++            return { meta: { changes: 1 } };
++          }
+@@ -354 +446 @@
+-          if (sql.startsWith('SELECT name_key FROM sessions')) {
++          if (sql.startsWith('SELECT name_key, created_at FROM sessions')) {
+@@ -356 +448,5 @@
+-            return row ? { name_key: row.nameKey } : null;
++            return row ? { name_key: row.nameKey, created_at: row.created } : null;
++          }
++          if (sql.startsWith('SELECT count, window_start, locked_until FROM signin_attempts')) {
++            const row = tables.signinAttempts.get(stmt.args[0]);
++            return row ? { count: row.count, window_start: row.window_start, locked_until: row.locked_until } : null;
+@@ -373 +469 @@
+-  assert.equal((await getSessionAccount(store, { token: back.token })).name, 'Ani');
++  assert.equal((await getSessionAccount(store, { token: back.token, now: T0 + 3 })).name, 'Ani');
+@@ -375 +471 @@
+-  assert.equal((await getSessionAccount(store, { token: back.token })).error, 'bad_session');
++  assert.equal((await getSessionAccount(store, { token: back.token, now: T0 + 3 })).error, 'bad_session');
