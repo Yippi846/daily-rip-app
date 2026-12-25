@@ -39,6 +39,14 @@ export const ONLINE_MESSAGES = {
   friend_not_found: 'No account with that name.',
   friend_limit: 'Your friends list is full (50 friends).',
   not_friends: 'Add this player as a friend first.',
+  card_not_tradable: 'Special cards cannot be traded.',
+  card_not_owned: 'You do not have that card any more.',
+  friend_no_card: 'Your friend does not have that card any more.',
+  trade_limit: 'You have too many open trade offers. Cancel one or wait for a reply.',
+  trade_not_found: 'That trade offer is no longer there.',
+  trade_expired: 'That trade offer has expired.',
+  trade_unavailable: 'A card in this offer is no longer available. The offer was cancelled.',
+  not_your_trade: 'Only the players in this trade can accept or cancel it.',
   server_error: 'The online service had a problem. Try again.',
   no_service: 'Online play needs internet.',
 };
@@ -171,5 +179,13 @@ export function createOnlineClient({
     removeFriend: (token, name) => call('POST', '/api/friends/remove', { token, name }),
     inviteFriend: (token, name) => call('POST', '/api/friends/invite', { token, name }),
     listLobbies: () => call('GET', '/api/lobbies'),
+    getTrades: (token) => call('GET', `/api/trades?token=${encodeURIComponent(token)}`),
+    getFriendCards: (token, name) =>
+      call('GET', `/api/trades/friend?token=${encodeURIComponent(token)}&name=${encodeURIComponent(name)}`),
+    createTrade: (token, name, giveCard, wantCard) =>
+      call('POST', '/api/trades', { token, name, giveCard, wantCard }),
+    acceptTrade: (token, id) => call('POST', '/api/trades/accept', { token, id }),
+    declineTrade: (token, id) => call('POST', '/api/trades/decline', { token, id }),
+    cancelTrade: (token, id) => call('POST', '/api/trades/cancel', { token, id }),
   };
 }

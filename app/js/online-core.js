@@ -24,9 +24,16 @@
 //   POST /api/friends/invite            { token, name }          -> room { code, token, role } for the host
 //   GET  /api/lobbies                   -> { ok, lobbies }        (open public rooms)
 //   POST /api/rooms { name, public: true } makes an open public lobby
+//   GET  /api/trades?token=..           -> { ok, incoming, outgoing }  (card trade offers)
+//   GET  /api/trades/friend?token=..&name=.. -> { ok, name, cards }  (a friend's collection)
+//   POST /api/trades                    { token, name, giveCard, wantCard } -> offer
+//   POST /api/trades/accept             { token, id }            -> swap the two cards
+//   POST /api/trades/decline            { token, id }
+//   POST /api/trades/cancel             { token, id }
 
 import {
   ALL_SPECIAL_CARD_IDS,
+  CARDS,
   SPECIAL_CARD_IDS,
   SUSHI_CARD_ID,
   SUSHI_USERNAME,
@@ -35,8 +42,8 @@ import {
 } from './cards.js';
 import { BATTLE_REWARD, applyAction, createBattle } from './game.js';
 import { chooseAiAction } from './ai.js';
-import { mergeProfiles, normalizeProfile } from './profile.js';
-import { battleCard } from './upgrade.js';
+import { collectionRows, mergeProfiles, normalizeProfile } from './profile.js';
+import { MAX_LEVEL, MAX_STAGE, battleCard, canUpgrade, evolvedName } from './upgrade.js';
 
 // The four special band cards belong to this username only.
 export const SPECIAL_USERNAME = 'Freddie_Mercury';
@@ -64,6 +71,10 @@ export const SESSION_TTL_MS = 180 * 24 * 60 * 60 * 1000;
 export const SIGNIN_WINDOW_MS = 15 * 60 * 1000;
 export const SIGNIN_MAX_FAILURES = 10;
 export const SIGNIN_MAX_IP_FAILURES = 30;
+// A trade offer expires 24 hours after it is sent. One player can have at most
+// 20 open offers out at a time.
+export const TRADE_TTL_MS = 24 * 60 * 60 * 1000;
+export const MAX_OPEN_TRADES = 20;
 
 export const ERROR_MESSAGES = {
   offline: 'Online play needs internet.',
@@ -92,6 +103,14 @@ export const ERROR_MESSAGES = {
   friend_not_found: 'No account with that name.',
   friend_limit: 'Your friends list is full (50 friends).',
   not_friends: 'Add this player as a friend first.',
+  card_not_tradable: 'Special cards cannot be traded.',
+  card_not_owned: 'You do not have that card any more.',
+  friend_no_card: 'Your friend does not have that card any more.',
+  trade_limit: 'You have too many open trade offers. Cancel one or wait for a reply.',
+  trade_not_found: 'That trade offer is no longer there.',
+  trade_expired: 'That trade offer has expired.',
+  trade_unavailable: 'A card in this offer is no longer available. The offer was cancelled.',
+  not_your_trade: 'Only the players in this trade can accept or cancel it.',
   server_error: 'The online service had a problem. Try again.',
   no_service: 'Online play needs internet.',
 };
@@ -261,6 +280,7 @@ export function memoryStore() {
   const presence = new Map();
   const invites = new Map();
   const signinAttempts = new Map();
+  const tradeOffers = new Map();
   const store = {
     usernames,
     rooms,
@@ -271,6 +291,7 @@ export function memoryStore() {
     presence,
     invites,
     signinAttempts,
+    tradeOffers,
     async init() {},
     async claimUsername(key, name, now) {
       if (usernames.has(key)) return false;
@@ -370,6 +391,30 @@ export function memoryStore() {
       invites.delete(toKey);
       return true;
     },
+    async putTradeOffer(offer) {
+      tradeOffers.set(offer.id, clone(offer));
+      return true;
+    },
+    async getTradeOffer(id) {
+      const row = tradeOffers.get(id);
+      return row ? clone(row) : null;
+    },
+    async deleteTradeOffer(id) {
+      const had = tradeOffers.has(id);
+      if (had) tradeOffers.delete(id);
+      return had;
+    },
+    async listTradeOffers(key) {
+      return [...tradeOffers.values()]
+        .filter((offer) => offer.fromKey === key || offer.toKey === key)
+        .map(clone);
+    },
+    async pruneTradeOffers(now) {
+      for (const [id, offer] of tradeOffers) {
+        if (offer.expiresAt <= now) tradeOffers.delete(id);
+      }
+      return true;
+    },
     async listPublicRooms(now) {
       const out = [];
       for (const room of rooms.values()) {
@@ -431,6 +476,11 @@ export function d1Store(db) {
         await db
           .prepare(
             'CREATE TABLE IF NOT EXISTS signin_attempts (limit_key TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL, locked_until INTEGER NOT NULL)',
+          )
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS trade_offers (id TEXT PRIMARY KEY, from_key TEXT NOT NULL, to_key TEXT NOT NULL, give_card TEXT NOT NULL, want_card TEXT NOT NULL, give_stage INTEGER NOT NULL, want_stage INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)',
           )
           .run();
       })().catch((error) => {
@@ -626,6 +676,50 @@ export function d1Store(db) {
     async deleteInvite(toKey) {
       await ready();
       await db.prepare('DELETE FROM invites WHERE to_key = ?').bind(toKey).run();
+      return true;
+    },
+    async putTradeOffer(offer) {
+      await ready();
+      await db
+        .prepare(
+          'INSERT INTO trade_offers (id, from_key, to_key, give_card, want_card, give_stage, want_stage, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        )
+        .bind(
+          offer.id,
+          offer.fromKey,
+          offer.toKey,
+          offer.giveCard,
+          offer.wantCard,
+          offer.giveStage,
+          offer.wantStage,
+          offer.createdAt,
+          offer.expiresAt,
+        )
+        .run();
+      return true;
+    },
+    async getTradeOffer(id) {
+      await ready();
+      const row = await db.prepare('SELECT * FROM trade_offers WHERE id = ?').bind(id).first();
+      return row ? tradeOfferFromRow(row) : null;
+    },
+    async deleteTradeOffer(id) {
+      await ready();
+      const result = await db.prepare('DELETE FROM trade_offers WHERE id = ?').bind(id).run();
+      const changes = result && result.meta ? Number(result.meta.changes) : 0;
+      return changes > 0;
+    },
+    async listTradeOffers(key) {
+      await ready();
+      const rows = await db
+        .prepare('SELECT * FROM trade_offers WHERE from_key = ? OR to_key = ? ORDER BY created_at DESC')
+        .bind(key, key)
+        .all();
+      return ((rows && rows.results) || []).map(tradeOfferFromRow);
+    },
+    async pruneTradeOffers(now) {
+      await ready();
+      await db.prepare('DELETE FROM trade_offers WHERE expires_at <= ?').bind(now).run();
       return true;
     },
     async listPublicRooms(now) {
@@ -1300,6 +1394,329 @@ export async function listLobbies(store, { now = Date.now() } = {}) {
 }
 
 // ---------------------------------------------------------------------------
+// Card trading between friends (one card for one card, no special cards)
+// ---------------------------------------------------------------------------
+
+function tradeOfferFromRow(row) {
+  return {
+    id: row.id,
+    fromKey: row.from_key,
+    toKey: row.to_key,
+    giveCard: row.give_card,
+    wantCard: row.want_card,
+    giveStage: row.give_stage,
+    wantStage: row.want_stage,
+    createdAt: row.created_at,
+    expiresAt: row.expires_at,
+  };
+}
+
+/** A card that can be traded: a real card that is not one of the special cards. */
+function tradableCard(cardId) {
+  const card = getCard(cardId);
+  if (!card) return fail('bad_card');
+  if (isSpecialCard(card)) return fail('card_not_tradable');
+  return { ok: true, card };
+}
+
+/** The saved account profile, with the special-card rule applied. */
+async function accountProfile(store, key) {
+  const name = await store.getName(key);
+  const row = await store.getProgress(key);
+  return applySpecialCards(name || '', normalizeProfile(row ? row.profile : null));
+}
+
+function cardStage(profile, cardId) {
+  const raw = Number(profile && profile.evolved ? profile.evolved[cardId] : 1);
+  if (!Number.isFinite(raw) || raw < 2) return 1;
+  return Math.min(MAX_STAGE, Math.floor(raw));
+}
+
+function cardLevel(profile, cardId) {
+  const raw = Number(profile && profile.levels ? profile.levels[cardId] : 1);
+  if (!Number.isFinite(raw) || raw < 2) return 1;
+  return Math.min(MAX_LEVEL, Math.floor(raw));
+}
+
+/** Name shown in an offer: the evolved name when the card is evolved. */
+function tradedCardName(cardId, stage) {
+  const card = getCard(cardId);
+  if (!card) return String(cardId ?? '');
+  if (Number(stage) > 1) {
+    const name = evolvedName(cardId, stage);
+    if (name) return name;
+  }
+  return card.name;
+}
+
+function tradeOfferView(offer, fromName, toName) {
+  return {
+    id: offer.id,
+    from: fromName,
+    to: toName,
+    giveCard: offer.giveCard,
+    giveStage: offer.giveStage || 1,
+    giveName: tradedCardName(offer.giveCard, offer.giveStage || 1),
+    wantCard: offer.wantCard,
+    wantStage: offer.wantStage || 1,
+    wantName: tradedCardName(offer.wantCard, offer.wantStage || 1),
+    createdAt: offer.createdAt,
+    expiresAt: offer.expiresAt,
+  };
+}
+
+function moveUpgrade(levels, evolved, cardId, fromLevel, fromStage) {
+  const card = getCard(cardId);
+  if (!card || !canUpgrade(card)) return;
+  const level = Math.max(cardLevel({ levels }, cardId), fromLevel);
+  const stage = Math.max(cardStage({ evolved }, cardId), fromStage);
+  if (level > 1) levels[cardId] = level;
+  else delete levels[cardId];
+  if (stage > 1) evolved[cardId] = stage;
+  else delete evolved[cardId];
+}
+
+/**
+ * Swap one card each way between two profiles. Pure: returns the two new
+ * profiles. Copies are counted one by one, so duplicates stay right. The
+ * traded card carries its level and evolved stage to the new owner; the old
+ * owner keeps them while any copy is left. A trade time stamp is set for both
+ * cards on both accounts, so a stale save from another device cannot undo it.
+ */
+export function swapTradeCards(giverRaw, receiverRaw, giveCardId, wantCardId, now = Date.now()) {
+  const giver = normalizeProfile(giverRaw);
+  const receiver = normalizeProfile(receiverRaw);
+  const givenLevel = cardLevel(giver, giveCardId);
+  const givenStage = cardStage(giver, giveCardId);
+  const wantedLevel = cardLevel(receiver, wantCardId);
+  const wantedStage = cardStage(receiver, wantCardId);
+
+  const giverCollection = { ...giver.collection };
+  const receiverCollection = { ...receiver.collection };
+  giverCollection[giveCardId] = (giverCollection[giveCardId] ?? 0) - 1;
+  if (giverCollection[giveCardId] <= 0) delete giverCollection[giveCardId];
+  giverCollection[wantCardId] = (giverCollection[wantCardId] ?? 0) + 1;
+  receiverCollection[wantCardId] = (receiverCollection[wantCardId] ?? 0) - 1;
+  if (receiverCollection[wantCardId] <= 0) delete receiverCollection[wantCardId];
+  receiverCollection[giveCardId] = (receiverCollection[giveCardId] ?? 0) + 1;
+
+  const giverLevels = { ...giver.levels };
+  const giverEvolved = { ...giver.evolved };
+  const receiverLevels = { ...receiver.levels };
+  const receiverEvolved = { ...receiver.evolved };
+
+  if (!giverCollection[giveCardId]) {
+    delete giverLevels[giveCardId];
+    delete giverEvolved[giveCardId];
+  }
+  if (!receiverCollection[wantCardId]) {
+    delete receiverLevels[wantCardId];
+    delete receiverEvolved[wantCardId];
+  }
+  moveUpgrade(receiverLevels, receiverEvolved, giveCardId, givenLevel, givenStage);
+  moveUpgrade(giverLevels, giverEvolved, wantCardId, wantedLevel, wantedStage);
+
+  const giverTraded = { ...giver.traded };
+  const receiverTraded = { ...receiver.traded };
+  for (const cardId of new Set([giveCardId, wantCardId])) {
+    const stamp = Math.max(now, (giverTraded[cardId] ?? 0) + 1, (receiverTraded[cardId] ?? 0) + 1);
+    giverTraded[cardId] = stamp;
+    receiverTraded[cardId] = stamp;
+  }
+
+  return {
+    giver: normalizeProfile({
+      ...giver,
+      collection: giverCollection,
+      levels: giverLevels,
+      evolved: giverEvolved,
+      traded: giverTraded,
+    }),
+    receiver: normalizeProfile({
+      ...receiver,
+      collection: receiverCollection,
+      levels: receiverLevels,
+      evolved: receiverEvolved,
+      traded: receiverTraded,
+    }),
+  };
+}
+
+/** Send a trade offer: one of my cards for one card from a friend's collection. */
+export async function createTradeOffer(
+  store,
+  { token, name: rawName, giveCard, wantCard, now = Date.now(), rng = Math.random } = {},
+) {
+  const fromKey = await sessionNameKey(store, token, now);
+  if (!fromKey) return fail('bad_session');
+  const fromName = await store.getName(fromKey);
+  if (!fromName) return fail('bad_session');
+  const checked = validateUsername(rawName);
+  if (!checked.ok) return checked;
+  const toKey = usernameKey(checked.name);
+  if (toKey === fromKey) return fail('friend_self');
+  const toName = await store.getName(toKey);
+  if (!toName) return fail('friend_not_found');
+  const friends = await store.listFriends(fromKey);
+  if (!friends.includes(toKey)) return fail('not_friends');
+  const give = tradableCard(giveCard);
+  if (!give.ok) return give;
+  const want = tradableCard(wantCard);
+  if (!want.ok) return want;
+  await store.touchPresence(fromKey, now);
+  await store.pruneTradeOffers(now);
+  const mine = await accountProfile(store, fromKey);
+  if (!((mine.collection[give.card.id] ?? 0) > 0)) return fail('card_not_owned');
+  const theirs = await accountProfile(store, toKey);
+  if (!((theirs.collection[want.card.id] ?? 0) > 0)) return fail('friend_no_card');
+  const open = (await store.listTradeOffers(fromKey)).filter(
+    (offer) => offer.fromKey === fromKey && offer.expiresAt > now,
+  );
+  if (open.length >= MAX_OPEN_TRADES) return fail('trade_limit');
+  let id = randomToken(rng);
+  // eslint-disable-next-line no-await-in-loop
+  while (await store.getTradeOffer(id)) id = randomToken(rng);
+  const offer = {
+    id,
+    fromKey,
+    toKey,
+    giveCard: give.card.id,
+    wantCard: want.card.id,
+    giveStage: cardStage(mine, give.card.id),
+    wantStage: cardStage(theirs, want.card.id),
+    createdAt: now,
+    expiresAt: now + TRADE_TTL_MS,
+  };
+  await store.putTradeOffer(offer);
+  return { ok: true, offer: tradeOfferView(offer, fromName, toName) };
+}
+
+/** The signed-in player's open trade offers: incoming (to accept or decline) and outgoing. */
+export async function getTradeOffers(store, { token, now = Date.now() } = {}) {
+  const key = await sessionNameKey(store, token, now);
+  if (!key) return fail('bad_session');
+  const me = await store.getName(key);
+  if (!me) return fail('bad_session');
+  await store.touchPresence(key, now);
+  await store.pruneTradeOffers(now);
+  const rows = await store.listTradeOffers(key);
+  const incoming = [];
+  const outgoing = [];
+  for (const offer of rows) {
+    if (offer.expiresAt <= now) continue;
+    if (offer.toKey === key) {
+      // eslint-disable-next-line no-await-in-loop
+      const fromName = (await store.getName(offer.fromKey)) || 'Player';
+      incoming.push(tradeOfferView(offer, fromName, me));
+    } else if (offer.fromKey === key) {
+      // eslint-disable-next-line no-await-in-loop
+      const toName = (await store.getName(offer.toKey)) || 'Player';
+      outgoing.push(tradeOfferView(offer, me, toName));
+    }
+  }
+  return { ok: true, incoming, outgoing };
+}
+
+/** A friend's owned cards, so a player can pick one to ask for. Friends only. */
+export async function getFriendCollection(store, { token, name: rawName, now = Date.now() } = {}) {
+  const key = await sessionNameKey(store, token, now);
+  if (!key) return fail('bad_session');
+  const me = await store.getName(key);
+  if (!me) return fail('bad_session');
+  const checked = validateUsername(rawName);
+  if (!checked.ok) return checked;
+  const friendKey = usernameKey(checked.name);
+  if (friendKey === key) return fail('friend_self');
+  const friendName = await store.getName(friendKey);
+  if (!friendName) return fail('friend_not_found');
+  const friends = await store.listFriends(key);
+  if (!friends.includes(friendKey)) return fail('not_friends');
+  await store.touchPresence(key, now);
+  const profile = await accountProfile(store, friendKey);
+  const cards = collectionRows(profile).map(({ card, quantity }) => ({
+    id: card.id,
+    quantity,
+    stage: cardStage(profile, card.id),
+    tradable: !isSpecialCard(card),
+  }));
+  return { ok: true, name: friendName, cards };
+}
+
+/** Accept an incoming offer. Only the receiver can accept, and only once. */
+export async function acceptTradeOffer(store, { token, id, now = Date.now() } = {}) {
+  const key = await sessionNameKey(store, token, now);
+  if (!key) return fail('bad_session');
+  const me = await store.getName(key);
+  if (!me) return fail('bad_session');
+  const offerId = String(id ?? '').trim();
+  const offer = offerId ? await store.getTradeOffer(offerId) : null;
+  if (!offer) return fail('trade_not_found');
+  if (offer.fromKey === key) return fail('not_your_trade');
+  if (offer.toKey !== key) return fail('trade_not_found');
+  if (now >= offer.expiresAt) {
+    await store.deleteTradeOffer(offer.id);
+    return fail('trade_expired');
+  }
+  const friends = await store.listFriends(offer.fromKey);
+  if (!friends.includes(key)) {
+    await store.deleteTradeOffer(offer.id);
+    return fail('not_friends');
+  }
+  await store.touchPresence(key, now);
+  // Claim the offer first: only one accept can win, so it can never be accepted twice.
+  const claimed = await store.deleteTradeOffer(offer.id);
+  if (!claimed) return fail('trade_not_found');
+  const fromName = await store.getName(offer.fromKey);
+  const giver = await accountProfile(store, offer.fromKey);
+  const receiver = await accountProfile(store, key);
+  const give = tradableCard(offer.giveCard);
+  const want = tradableCard(offer.wantCard);
+  if (
+    !give.ok ||
+    !want.ok ||
+    !((giver.collection[offer.giveCard] ?? 0) > 0) ||
+    !((receiver.collection[offer.wantCard] ?? 0) > 0)
+  ) {
+    // A card was traded away or is no longer there: the offer cancels itself.
+    return fail('trade_unavailable');
+  }
+  const swapped = swapTradeCards(giver, receiver, offer.giveCard, offer.wantCard, now);
+  await store.putProgress(offer.fromKey, swapped.giver, now);
+  await store.putProgress(key, swapped.receiver, now);
+  return {
+    ok: true,
+    offer: tradeOfferView(offer, fromName || 'Player', me),
+    progress: swapped.receiver,
+  };
+}
+
+/** Decline an incoming offer. Only the receiver can decline. */
+export async function declineTradeOffer(store, { token, id, now = Date.now() } = {}) {
+  const key = await sessionNameKey(store, token, now);
+  if (!key) return fail('bad_session');
+  const offerId = String(id ?? '').trim();
+  const offer = offerId ? await store.getTradeOffer(offerId) : null;
+  if (!offer) return fail('trade_not_found');
+  if (offer.fromKey === key) return fail('not_your_trade');
+  if (offer.toKey !== key) return fail('trade_not_found');
+  await store.deleteTradeOffer(offer.id);
+  return { ok: true };
+}
+
+/** Cancel your own offer. Only the sender can cancel. */
+export async function cancelTradeOffer(store, { token, id, now = Date.now() } = {}) {
+  const key = await sessionNameKey(store, token, now);
+  if (!key) return fail('bad_session');
+  const offerId = String(id ?? '').trim();
+  const offer = offerId ? await store.getTradeOffer(offerId) : null;
+  if (!offer) return fail('trade_not_found');
+  if (offer.toKey === key) return fail('not_your_trade');
+  if (offer.fromKey !== key) return fail('trade_not_found');
+  await store.deleteTradeOffer(offer.id);
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
 // HTTP layer (used by site/worker.js)
 // ---------------------------------------------------------------------------
 
@@ -1448,6 +1865,45 @@ export async function handleOnlineRequest(request, store, options = {}) {
     }
     if (request.method === 'GET' && path === '/api/lobbies') {
       return jsonResponse(await listLobbies(store, { now }));
+    }
+    if (request.method === 'GET' && path === '/api/trades') {
+      const result = await getTradeOffers(store, { token: url.searchParams.get('token'), now });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'GET' && path === '/api/trades/friend') {
+      const result = await getFriendCollection(store, {
+        token: url.searchParams.get('token'),
+        name: url.searchParams.get('name'),
+        now,
+      });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/trades') {
+      const body = await readJson(request);
+      const result = await createTradeOffer(store, {
+        token: body.token,
+        name: body.name,
+        giveCard: body.giveCard,
+        wantCard: body.wantCard,
+        now,
+        rng,
+      });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/trades/accept') {
+      const body = await readJson(request);
+      const result = await acceptTradeOffer(store, { token: body.token, id: body.id, now });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/trades/decline') {
+      const body = await readJson(request);
+      const result = await declineTradeOffer(store, { token: body.token, id: body.id, now });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/trades/cancel') {
+      const body = await readJson(request);
+      const result = await cancelTradeOffer(store, { token: body.token, id: body.id, now });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
     }
     return jsonResponse(fail('not_found'), 404);
   } catch {

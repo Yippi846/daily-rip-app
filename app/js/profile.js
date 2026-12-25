@@ -24,6 +24,10 @@ export function defaultProfile() {
     collection: {},
     levels: {},
     evolved: {},
+    // Time stamp of the last trade that changed each card on this account.
+    // A save from another device with an older time stamp cannot bring a
+    // traded-away card back or undo a card received in a trade.
+    traded: {},
     record: { wins: 0, losses: 0, streak: 0, bestStreak: 0 },
   };
 }
@@ -81,6 +85,14 @@ export function normalizeProfile(raw) {
   const coins = settleWallet(raw.coinsEarned, raw.coinsSpent, raw.coins);
   const rips = settleWallet(raw.ripsEarned, raw.ripsSpent, raw.extraRips);
 
+  const traded = {};
+  if (raw.traded && typeof raw.traded === 'object') {
+    for (const card of CARDS) {
+      const stamp = Math.floor(Number(raw.traded[card.id]));
+      if (Number.isFinite(stamp) && stamp > 0) traded[card.id] = stamp;
+    }
+  }
+
   // Card levels and evolved forms. Band cards and unknown ids are dropped.
   const { levels, evolved } = normalizeUpgrades(raw.levels, raw.evolved);
   // Every coin spent on upgrades is also in the coinsSpent counter.
@@ -101,6 +113,7 @@ export function normalizeProfile(raw) {
     collection,
     levels,
     evolved,
+    traded,
     record: { wins, losses, streak, bestStreak },
   };
 }
@@ -333,17 +346,36 @@ export function mergeProfiles(a, b) {
   const right = normalizeProfile(b);
   const { levels, evolved } = mergeUpgrades(left, right);
   const collection = {};
+  const traded = {};
   for (const card of CARDS) {
     const leftCount = left.collection[card.id] ?? 0;
     const rightCount = right.collection[card.id] ?? 0;
-    let qty = Math.max(leftCount, rightCount);
-    const mergedStage = evolved[card.id] ?? 1;
-    if (mergedStage > 1) {
-      const leftStage = left.evolved[card.id] ?? 1;
-      const rightStage = right.evolved[card.id] ?? 1;
-      if (leftStage === rightStage) qty = Math.max(leftCount, rightCount);
-      else if (leftStage === mergedStage) qty = leftCount;
-      else qty = rightCount;
+    const leftStamp = left.traded[card.id] ?? 0;
+    const rightStamp = right.traded[card.id] ?? 0;
+    const stamp = Math.max(leftStamp, rightStamp);
+    if (stamp > 0) traded[card.id] = stamp;
+    let qty;
+    if (leftStamp !== rightStamp) {
+      // A trade changed this card on one side. The side with the newer trade
+      // time stamp wins, so a stale save cannot undo the trade.
+      const winner = leftStamp > rightStamp ? left : right;
+      qty = winner.collection[card.id] ?? 0;
+      const level = winner.levels[card.id] ?? 1;
+      const stage = winner.evolved[card.id] ?? 1;
+      if (level > 1 || stage > 1) levels[card.id] = level;
+      else delete levels[card.id];
+      if (stage > 1) evolved[card.id] = stage;
+      else delete evolved[card.id];
+    } else {
+      qty = Math.max(leftCount, rightCount);
+      const mergedStage = evolved[card.id] ?? 1;
+      if (mergedStage > 1) {
+        const leftStage = left.evolved[card.id] ?? 1;
+        const rightStage = right.evolved[card.id] ?? 1;
+        if (leftStage === rightStage) qty = Math.max(leftCount, rightCount);
+        else if (leftStage === mergedStage) qty = leftCount;
+        else qty = rightCount;
+      }
     }
     if (qty > 0) collection[card.id] = qty;
   }
@@ -381,6 +413,7 @@ export function mergeProfiles(a, b) {
     collection,
     levels,
     evolved,
+    traded,
     record: {
       wins: Math.max(left.record.wins, right.record.wins),
       losses: Math.max(left.record.losses, right.record.losses),

@@ -13,3 +13,6 @@ CREATE TABLE IF NOT EXISTS friends (name_key TEXT NOT NULL, friend_key TEXT NOT 
 CREATE TABLE IF NOT EXISTS presence (name_key TEXT PRIMARY KEY, last_seen INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS invites (to_key TEXT PRIMARY KEY, data TEXT NOT NULL, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS signin_attempts (limit_key TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL, locked_until INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS trade_offers (id TEXT PRIMARY KEY, from_key TEXT NOT NULL, to_key TEXT NOT NULL, give_card TEXT NOT NULL, want_card TEXT NOT NULL, give_stage INTEGER NOT NULL, want_stage INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS trade_offers_from ON trade_offers (from_key);
+CREATE INDEX IF NOT EXISTS trade_offers_to ON trade_offers (to_key);

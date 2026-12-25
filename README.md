@@ -209,13 +209,30 @@ An older copy stays on Freebuff Sites at <https://daily-rip-ivlhbq.freebuff.site
   collection, coins and extra rips (with `coinsEarned`, `coinsSpent`, `ripsEarned` and
   `ripsSpent` counters), `lastRipDay`, and the battle record. The four band cards are
   added to the `Freddie_Mercury` save by the service and removed from every other account's
-  save.
+  save. `trade_offers` holds open card trade offers between friends: `id`, both players'
+  name keys, the card given and the card wanted (with their evolved stage), `created_at`
+  and `expires_at` (24 hours after the offer). Expired offers are deleted.
 - **Progress routes:** `GET /api/progress?token=..` returns `{ ok, name, progress, updatedAt }`;
   `POST /api/progress` `{ token, progress }` cleans the save, merges it with the account save
   and returns the merged `{ ok, name, progress, updatedAt }`. `{ token, progress, reset: true }`
   replaces the account save (used by Reset all progress). A bad token gives `bad_session`
   (HTTP 401). Merging keeps every card from both sides, the higher earned and spent totals of
   each wallet (so a spend is never undone), the later reset day and the best battle record.
+- **Trade routes:** `GET /api/trades?token=..` returns `{ ok, incoming, outgoing }`; each
+  offer shows both usernames and both cards (`giveCard`, `giveStage`, `giveName`, `wantCard`,
+  `wantStage`, `wantName`, `expiresAt`). `GET /api/trades/friend?token=..&name=..` returns a
+  friend's owned cards (id, quantity, stage, tradable) for a friend only.
+  `POST /api/trades` `{ token, name, giveCard, wantCard }` sends an offer. The server checks
+  that the two players are friends, that the giver owns the card and the friend owns the
+  wanted card, and that both cards are normal cards (Sushi the Loser and the four band
+  cards give `card_not_tradable`). `POST /api/trades/accept` `{ token, id }` swaps one copy
+  each way in both account saves (evolved stage and level move with the card, copies stay
+  right, no coins move). Only the receiver can accept or decline (`decline` route); only the
+  sender can cancel (`cancel` route). An offer is claimed with one atomic delete, so it can
+  never be accepted twice. If a card is no longer there (traded away or the friend was
+  removed), the offer cancels itself with `trade_unavailable` or `not_friends`. A trade
+  time stamp per card keeps a stale save from another device from bringing a traded card
+  back. Checks are in `test/trade.test.js`.
 - **Account routes:** `POST /api/account/signup` `{ name, password }` creates the account and
   returns `{ ok, name, token, granted? }`; `POST /api/account/signin` `{ name, password }` signs
   in on any device; `GET /api/account?token=..` checks a saved session; `POST /api/account/signout`
@@ -522,7 +539,7 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-200 tests with Node's built-in test runner:
+219 tests with Node's built-in test runner:
 
 - `test/cards.test.js` – 500 normal cards plus the 4 special band cards and 1 joke card
   (505 total), all 500 normal cards valid, unique and inside their rarity attack, health and
@@ -588,6 +605,13 @@ npm test
   battles last 3 to 9 turns, upgrade/evolve spend, merge across devices and stages, account
   save and online battle cards use the real stage 2 or stage 3 form, and the 400 newer cards
   evolve through both stages.
+- `test/trade.test.js` – card trading between friends: one card for one card, copies and
+  duplicates stay right, evolved forms and levels move with the card, only friends can trade,
+  only owned cards can be offered, Sushi the Loser and the four band cards are refused,
+  offers show both usernames and cards and expire after 24 hours, accept swaps both accounts,
+  an offer cannot be accepted twice, only the two players can accept, decline or cancel, a
+  card gone (traded away or friend removed) cancels the offer, a stale save cannot undo a
+  trade, HTTP routes, D1 `trade_offers` adapter and the trade screen actions.
 - `test/export.test.js` – the `/api/export` function (no secret = 404, missing or wrong token
   = 401, only GET, no CORS header, private `_cf_*`/`sqlite_*` tables skipped, rows read in
   pages, empty tables kept), both Worker entries (static asset fallback, online route, no

@@ -13,6 +13,7 @@ import {
   SUSHI_USERNAME,
   PACK_SIZE,
   getCard,
+  isSpecialCard,
 } from './cards.js';
 import { BATTLE_REWARD, applyAction, canAct, createBattle, sideCard } from './game.js';
 import { AI_ID, DIFFICULTIES, PLAYER_ID, chooseAiAction, createRematchBattle } from './ai.js';
@@ -44,6 +45,8 @@ import {
   cardProgress,
   effectiveCard,
   evolveCard,
+  evolvedImage,
+  evolvedName,
   upgradeCard,
 } from './upgrade.js';
 import { STORAGE_KEY, detectStorage } from './storage.js';
@@ -131,7 +134,15 @@ const online = {
   invitedName: null,
   friendDraft: '',
   friendError: '',
-  social: { friends: [], invites: [], lobbies: [], loaded: false, busy: false },
+  social: {
+    friends: [],
+    invites: [],
+    lobbies: [],
+    trades: { incoming: [], outgoing: [] },
+    loaded: false,
+    busy: false,
+  },
+  trade: null,
 };
 let socialPollTimer = null;
 
@@ -1571,10 +1582,12 @@ async function refreshSocial() {
   online.social.busy = true;
   let friendsResult;
   let lobbiesResult;
+  let tradesResult;
   try {
-    [friendsResult, lobbiesResult] = await Promise.all([
+    [friendsResult, lobbiesResult, tradesResult] = await Promise.all([
       onlineClient.getFriends(auth.token),
       onlineClient.listLobbies(),
+      onlineClient.getTrades(auth.token),
     ]);
   } finally {
     online.social.busy = false;
@@ -1587,14 +1600,62 @@ async function refreshSocial() {
   if (lobbiesResult && lobbiesResult.ok) {
     online.social.lobbies = Array.isArray(lobbiesResult.lobbies) ? lobbiesResult.lobbies : [];
   }
+  if (tradesResult && tradesResult.ok) {
+    online.social.trades = {
+      incoming: Array.isArray(tradesResult.incoming) ? tradesResult.incoming : [],
+      outgoing: Array.isArray(tradesResult.outgoing) ? tradesResult.outgoing : [],
+    };
+  }
   online.social.loaded = true;
   updateSocialDom();
 }
 
-function friendsPanelHtml() {
-  const { friends, invites } = online.social;
+// Card trading with a friend: names and pictures of the two cards in an offer.
+function tradeCardName(cardId, stage = 1) {
+  const card = getCard(cardId);
+  if (!card) return 'Card';
+  if ((Number(stage) || 1) > 1) {
+    const name = evolvedName(cardId, stage);
+    if (name) return name;
+  }
+  return card.name;
+}
+
+function tradeCardImage(cardId, stage = 1) {
+  const card = getCard(cardId);
+  if (!card) return '';
+  if ((Number(stage) || 1) > 1) return evolvedImage(cardId, stage);
+  return card.image;
+}
+
+function incomingTradeRow(offer) {
   return `
-    <div class="section-title">👥 Friends</div>
+          <div class="social-row trade-row">
+            <span>🔁 <b>${esc(offer.from)}</b> gives <b>${esc(tradeCardName(offer.giveCard, offer.giveStage))}</b> for your <b>${esc(tradeCardName(offer.wantCard, offer.wantStage))}</b></span>
+            <span class="social-actions">
+              <button type="button" class="btn small primary" data-action="trade-accept" data-id="${esc(offer.id)}">Accept</button>
+              <button type="button" class="btn small" data-action="trade-decline" data-id="${esc(offer.id)}">Decline</button>
+            </span>
+          </div>`;
+}
+
+function outgoingTradeRow(offer) {
+  return `
+          <div class="social-row trade-row">
+            <span>📤 To <b>${esc(offer.to)}</b>: you give <b>${esc(tradeCardName(offer.giveCard, offer.giveStage))}</b> for <b>${esc(tradeCardName(offer.wantCard, offer.wantStage))}</b></span>
+            <span class="social-actions">
+              <button type="button" class="btn small" data-action="trade-cancel" data-id="${esc(offer.id)}">Cancel</button>
+            </span>
+          </div>`;
+}
+
+function friendsPanelHtml() {
+  const { friends, invites, trades } = online.social;
+  const incoming = trades && Array.isArray(trades.incoming) ? trades.incoming : [];
+  const outgoing = trades && Array.isArray(trades.outgoing) ? trades.outgoing : [];
+  const tradeCount = incoming.length + outgoing.length;
+  return `
+    <div class="section-title">👥 Friends${tradeCount > 0 ? ` <span class="trade-count">${tradeCount} trade${tradeCount === 1 ? '' : 's'}</span>` : ''}</div>
     <div class="social-add">
       <input id="friendNameInput" class="online-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Friend's username" value="${esc(online.friendDraft)}">
       <button type="button" class="btn primary" data-action="friend-add">Add friend</button>
@@ -1610,6 +1671,9 @@ function friendsPanelHtml() {
           )
           .join('')}</div>`
       : ''}
+    ${tradeCount > 0
+      ? `<div class="trade-list">${incoming.map(incomingTradeRow).join('')}${outgoing.map(outgoingTradeRow).join('')}</div>`
+      : ''}
     ${friends.length === 0
       ? `<p class="muted social-empty">No friends yet. Type a username above to add one.</p>`
       : `<div class="friend-list">${friends
@@ -1618,12 +1682,115 @@ function friendsPanelHtml() {
           <div class="social-row">
             <span class="friend-name"><span class="online-dot ${friend.online ? 'is-online' : 'is-offline'}"></span>${esc(friend.name)} <small class="muted">${friend.online ? 'Online' : 'Offline'}</small></span>
             <span class="social-actions">
+              <button type="button" class="btn small" data-action="trade-open" data-name="${esc(friend.name)}">Trade</button>
               ${friend.online ? `<button type="button" class="btn small primary" data-action="friend-invite" data-name="${esc(friend.name)}">Invite</button>` : ''}
               <button type="button" class="btn small" data-action="friend-remove" data-name="${esc(friend.name)}">Remove</button>
             </span>
           </div>`,
           )
           .join('')}</div>`}`;
+}
+
+async function onlineOpenTrade(name) {
+  if (!auth || !auth.token) return;
+  online.trade = {
+    friend: name,
+    friendCards: [],
+    friendLoaded: false,
+    giveCard: '',
+    wantCard: '',
+    error: '',
+    note: '',
+    busy: false,
+  };
+  online.screen = 'trade';
+  renderOnline();
+  // Make sure the account has this device's newest cards, then load the friend's cards.
+  await syncProgress({ quiet: true });
+  const result = await onlineClient.getFriendCards(auth.token, name);
+  if (tab !== 'online' || !online.trade || online.trade.friend !== name) return;
+  online.trade.friendLoaded = true;
+  if (result && result.ok && Array.isArray(result.cards)) {
+    online.trade.friendCards = result.cards;
+  } else {
+    online.trade.error = (result && result.message) || ONLINE_MESSAGES.server_error;
+  }
+  renderOnline();
+}
+
+function onlineTradePick(kind, cardId) {
+  const trade = online.trade;
+  if (!trade || trade.busy) return;
+  const card = getCard(cardId);
+  if (!card) return;
+  if (isSpecialCard(card)) {
+    trade.note = ONLINE_MESSAGES.card_not_tradable;
+    renderOnline();
+    return;
+  }
+  trade.note = '';
+  if (kind === 'give') trade.giveCard = cardId;
+  else if (kind === 'want') trade.wantCard = cardId;
+  renderOnline();
+}
+
+async function onlineSendTrade() {
+  const trade = online.trade;
+  if (!trade || trade.busy || !auth || !auth.token) return;
+  if (!trade.giveCard || !trade.wantCard) {
+    trade.error = "Pick one of your cards and one of your friend's cards.";
+    renderOnline();
+    return;
+  }
+  trade.busy = true;
+  trade.error = '';
+  const result = await onlineClient.createTrade(auth.token, trade.friend, trade.giveCard, trade.wantCard);
+  if (tab !== 'online') return;
+  trade.busy = false;
+  if (!result || !result.ok) {
+    const message = (result && result.message) || ONLINE_MESSAGES.server_error;
+    if (result && result.error === 'card_not_tradable') trade.note = message;
+    else trade.error = message;
+    renderOnline();
+    return;
+  }
+  const friendName = trade.friend;
+  online.trade = null;
+  online.screen = 'menu';
+  renderOnline();
+  toast(`Trade offer sent to ${friendName}.`);
+  await refreshSocial();
+}
+
+async function onlineTradeAccept(id) {
+  if (!auth || !auth.token) return;
+  const result = await onlineClient.acceptTrade(auth.token, id);
+  if (tab !== 'online') return;
+  if (!result || !result.ok) {
+    toast((result && result.message) || ONLINE_MESSAGES.server_error);
+    await refreshSocial();
+    return;
+  }
+  const offer = result.offer || {};
+  toast(`Trade done! You got ${tradeCardName(offer.giveCard, offer.giveStage)} and gave ${tradeCardName(offer.wantCard, offer.wantStage)}.`);
+  await syncProgress();
+  await refreshSocial();
+}
+
+async function onlineTradeDecline(id) {
+  if (!auth || !auth.token) return;
+  const result = await onlineClient.declineTrade(auth.token, id);
+  if (tab !== 'online') return;
+  toast(result && result.ok ? 'Trade declined.' : (result && result.message) || ONLINE_MESSAGES.server_error);
+  await refreshSocial();
+}
+
+async function onlineTradeCancel(id) {
+  if (!auth || !auth.token) return;
+  const result = await onlineClient.cancelTrade(auth.token, id);
+  if (tab !== 'online') return;
+  toast(result && result.ok ? 'Trade offer cancelled.' : (result && result.message) || ONLINE_MESSAGES.server_error);
+  await refreshSocial();
 }
 
 function lobbiesPanelHtml() {
@@ -2243,12 +2410,91 @@ function renderOnline() {
       </section>
       <section class="panel">
         <div class="section-title">How it works</div>
-        <p class="muted" style="font-size:14px">1. One player taps <b>Create a code</b> and sends the 6-character code to a friend.<br>2. The friend taps <b>Join with a code</b> and types the code.<br>3. Both pick one card. Then the battle starts.<br><br><b>Friends:</b> add a player by username. See who is online, invite an online friend to a battle, or remove them. The list is saved to your account.<br><b>Open lobbies:</b> create a public lobby or join one from the list. The list refreshes by itself. A lobby that has already closed will tell you when you try to join.</p>
+        <p class="muted" style="font-size:14px">1. One player taps <b>Create a code</b> and sends the 6-character code to a friend.<br>2. The friend taps <b>Join with a code</b> and types the code.<br>3. Both pick one card. Then the battle starts.<br><br><b>Friends:</b> add a player by username. See who is online, invite an online friend to a battle, trade cards, or remove them. The list is saved to your account.<br><b>Trading:</b> tap <b>Trade</b> on a friend to offer one of your cards for one of their cards. They can accept or decline. Only one card goes each way, and special cards cannot be traded.<br><b>Open lobbies:</b> create a public lobby or join one from the list. The list refreshes by itself. A lobby that has already closed will tell you when you try to join.</p>
       </section>`;
     if (!socialPollTimer) startSocialPoll();
     return;
   }
   stopSocialPoll();
+
+  if (online.screen === 'trade') {
+    const trade = online.trade;
+    if (!trade) {
+      online.screen = 'menu';
+      renderOnline();
+      return;
+    }
+    const owned = collectionRows(profile);
+    const mine = owned
+      .map(({ card, quantity }) => {
+        const disp = effectiveCard(profile, card.id) || card;
+        const special = isSpecialCard(card);
+        const selected = trade.giveCard === card.id;
+        return `
+          <button type="button" class="card-tile r-${card.rarity} ${selected ? 'selected' : ''} ${special ? 'trade-special' : ''}"
+            data-action="trade-pick-give" data-card="${card.id}">
+            <span class="ct-art"><img src="${esc(disp.image)}" alt="" loading="lazy" decoding="async"></span>
+            <span class="ct-name">${esc(isLoserCard(card) ? shownName(card) : disp.name)}</span>
+            ${hasForm(disp) ? `<span class="ct-level">${formLabel(disp.level, disp.stage)}</span>` : ''}
+            <span class="ct-qty">${special ? 'Not tradable' : `×${quantity}`}</span>
+          </button>`;
+      })
+      .join('');
+    const theirs = trade.friendCards
+      .map((item) => {
+        const card = getCard(item.id);
+        if (!card) return '';
+        const selected = trade.wantCard === item.id;
+        const special = item.tradable === false || isSpecialCard(card);
+        const stage = Number(item.stage) || 1;
+        return `
+          <button type="button" class="card-tile r-${card.rarity} ${selected ? 'selected' : ''} ${special ? 'trade-special' : ''}"
+            data-action="trade-pick-want" data-card="${card.id}">
+            <span class="ct-art"><img src="${esc(tradeCardImage(item.id, stage))}" alt="" loading="lazy" decoding="async"></span>
+            <span class="ct-name">${esc(isLoserCard(card) ? shownName(card) : tradeCardName(item.id, stage))}</span>
+            ${stage > 1 ? `<span class="ct-level">Stage ${stage}</span>` : ''}
+            <span class="ct-qty">${special ? 'Not tradable' : `×${item.quantity}`}</span>
+          </button>`;
+      })
+      .join('');
+    const myPick = trade.giveCard ? effectiveCard(profile, trade.giveCard) : null;
+    const giveLabel = trade.giveCard ? tradeCardName(trade.giveCard, myPick ? myPick.stage : 1) : 'Pick a card';
+    const theirPick = trade.friendCards.find((item) => item.id === trade.wantCard);
+    const wantLabel = trade.wantCard ? tradeCardName(trade.wantCard, theirPick ? theirPick.stage : 1) : 'Pick a card';
+    const ready = Boolean(trade.giveCard && trade.wantCard) && !trade.busy;
+    view.innerHTML = `
+      <div class="battle-top"><div class="bt-title">🔁 Trade with ${esc(trade.friend)}</div></div>
+      <section class="panel stack">
+        <p class="muted" style="font-size:14px">One card for one card. Pick one of your cards to give, and one of ${esc(trade.friend)}'s cards to ask for.</p>
+        ${trade.note ? `<p class="trade-note">${esc(trade.note)}</p>` : ''}
+        ${trade.error ? `<p class="online-error">${esc(trade.error)}</p>` : ''}
+        <div class="trade-summary">
+          <div><small class="muted">You give</small><br><b>${esc(giveLabel)}</b></div>
+          <div class="trade-arrow">⇄</div>
+          <div><small class="muted">You get</small><br><b>${esc(wantLabel)}</b></div>
+        </div>
+      </section>
+      <section class="panel stack">
+        <div class="section-title">1. Pick one of your cards to give</div>
+        ${owned.length === 0
+          ? `<p class="muted social-empty">You have no cards to trade. Rip a pack first.</p>`
+          : `<div class="card-grid trade-grid">${mine}</div>`}
+      </section>
+      <section class="panel stack">
+        <div class="section-title">2. Pick a card to ask from ${esc(trade.friend)}</div>
+        ${!trade.friendLoaded
+          ? `<p class="muted social-empty">Loading ${esc(trade.friend)}'s cards…</p>`
+          : trade.friendCards.length === 0
+            ? `<p class="muted social-empty">${esc(trade.friend)} has no cards to trade right now.</p>`
+            : `<div class="card-grid trade-grid">${theirs}</div>`}
+      </section>
+      <section class="panel stack">
+        <p class="muted" style="font-size:13px">Special cards cannot be traded: Sushi the Loser and the Freddie, Brian, Roger and John band cards. An offer expires after 24 hours.</p>
+        <button type="button" class="btn primary big" data-action="trade-send" ${ready ? '' : 'disabled'}>${trade.busy ? 'Sending…' : 'Send offer'}</button>
+        <button type="button" class="btn big" data-action="trade-back">Back</button>
+      </section>`;
+    return;
+  }
 
   if (online.screen === 'join') {
     view.innerHTML = `
@@ -2921,6 +3167,32 @@ function handleViewClick(event) {
       break;
     case 'invite-accept':
       onlineJoinCode(el.dataset.code, true);
+      break;
+    case 'trade-open':
+      onlineOpenTrade(el.dataset.name);
+      break;
+    case 'trade-pick-give':
+      onlineTradePick('give', el.dataset.card);
+      break;
+    case 'trade-pick-want':
+      onlineTradePick('want', el.dataset.card);
+      break;
+    case 'trade-send':
+      onlineSendTrade();
+      break;
+    case 'trade-accept':
+      onlineTradeAccept(el.dataset.id);
+      break;
+    case 'trade-decline':
+      onlineTradeDecline(el.dataset.id);
+      break;
+    case 'trade-cancel':
+      onlineTradeCancel(el.dataset.id);
+      break;
+    case 'trade-back':
+      online.trade = null;
+      online.screen = 'menu';
+      renderOnline();
       break;
     case 'lobby-create':
       onlineCreateLobby();
