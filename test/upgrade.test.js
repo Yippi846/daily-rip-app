@@ -41,10 +41,10 @@ import { seededRng } from './helpers.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rich = (extra = {}) => ({ ...defaultProfile(), coins: 9999, coinsEarned: 9999, ...extra });
 const T0 = Date.UTC(2026, 5, 1, 12, 0, 0);
-const RARITIES = ['common', 'rare', 'epic', 'legendary'];
+const RARITIES = ['common', 'rare', 'epic', 'legendary', 'mythic', 'ancient', 'celestial', 'divine'];
 
-test('all 500 normal cards have 3 stages with unique fresh names and art; band cards and Sushi cannot evolve', () => {
-  assert.equal(NORMAL_CARDS.length, 500);
+test('all 580 normal cards have 3 stages with unique fresh names and art; band cards and Sushi cannot evolve', () => {
+  assert.equal(NORMAL_CARDS.length, 580);
   assert.equal(EVOLVE_STAGES, 3);
   assert.equal(MAX_STAGE, 3);
   const baseNames = new Set(NORMAL_CARDS.map((card) => card.name.toLowerCase()));
@@ -76,9 +76,9 @@ test('all 500 normal cards have 3 stages with unique fresh names and art; band c
     }
     assert.notEqual(names[2], names[3], `${card.id} stage 2 and 3 names differ`);
   }
-  assert.equal(Object.keys(EVOLVED_NAMES).length, 500);
-  assert.equal(stageNames.length, 1000);
-  assert.equal(new Set(stageNames).size, 1000, 'all 1000 evolved names are unique');
+  assert.equal(Object.keys(EVOLVED_NAMES).length, 580);
+  assert.equal(stageNames.length, 1160);
+  assert.equal(new Set(stageNames).size, 1160, 'all 1160 evolved names are unique');
   // No two evolved pictures share the same bytes.
   const hashes = new Set();
   for (const card of NORMAL_CARDS) {
@@ -87,7 +87,7 @@ test('all 500 normal cards have 3 stages with unique fresh names and art; band c
       hashes.add(createHash('sha256').update(bytes).digest('hex'));
     }
   }
-  assert.equal(hashes.size, 1000, 'all 1000 evolved pictures are unique');
+  assert.equal(hashes.size, 1160, 'all 1160 evolved pictures are unique');
   // Stage 2 and stage 3 pictures differ from the base picture.
   const baseHashes = new Set(
     NORMAL_CARDS.map((card) =>
@@ -382,8 +382,9 @@ test('evolve needs 3 copies and enough coins at every stage; upgrade needs enoug
 });
 
 test('stage 3 stats stay in balance, keep rarity order and stage 3 battles last 3 to 9 turns', () => {
-  // Base bands: common 22-24, rare 29-30, epic 34-35, legendary 40-42 (attack + health).
-  const band = { common: [22, 24], rare: [29, 30], epic: [34, 35], legendary: [40, 42] };
+  // Base bands: common 22-24, rare 29-30, epic 34-35, legendary 40-42,
+  // mythic 46-48, ancient 52-54, celestial 58-60, divine 64-66 (attack + health).
+  const band = { common: [22, 24], rare: [29, 30], epic: [34, 35], legendary: [40, 42], mythic: [46, 48], ancient: [52, 54], celestial: [58, 60], divine: [64, 66] };
   const avg = {};
   for (const stage of [1, 2, 3]) {
     for (const rarity of RARITIES) {
@@ -408,6 +409,10 @@ test('stage 3 stats stay in balance, keep rarity order and stage 3 battles last 
     assert.ok(avg[`${stage}-common`] < avg[`${stage}-rare`]);
     assert.ok(avg[`${stage}-rare`] < avg[`${stage}-epic`]);
     assert.ok(avg[`${stage}-epic`] < avg[`${stage}-legendary`]);
+    assert.ok(avg[`${stage}-legendary`] < avg[`${stage}-mythic`]);
+    assert.ok(avg[`${stage}-mythic`] < avg[`${stage}-ancient`]);
+    assert.ok(avg[`${stage}-ancient`] < avg[`${stage}-celestial`]);
+    assert.ok(avg[`${stage}-celestial`] < avg[`${stage}-divine`]);
   }
   // Every stage 3 card has more health than the highest stage 3 attack, so a
   // stage 3 battle cannot end in one hit.
@@ -567,9 +572,9 @@ test('the account service saves stage 3 and online battles use the real stage 3 
   assert.equal(stage2Battle.image, `images/evolved/${card.id}.jpg`);
 });
 
-test('the 400 newer cards also have full 3-stage chains with unique names and art', () => {
+test('the 480 newer cards also have full 3-stage chains with unique names and art', () => {
   const newer = NORMAL_CARDS.slice(100);
-  assert.equal(newer.length, 400);
+  assert.equal(newer.length, 480);
   for (const rarity of RARITIES) {
     const card = newer.find((c) => c.rarity === rarity);
     assert.ok(card, `a new ${rarity} card exists`);

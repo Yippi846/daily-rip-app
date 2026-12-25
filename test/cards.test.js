@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  BASE_RARITIES,
   CARDS,
   NORMAL_CARDS,
   PACK_SIZE,
@@ -33,6 +34,10 @@ const POWER_BANDS = {
   rare: [29, 30],
   epic: [34, 35],
   legendary: [40, 42],
+  mythic: [46, 48],
+  ancient: [52, 54],
+  celestial: [58, 60],
+  divine: [64, 66],
 };
 
 // Allowed ability values per rarity.
@@ -41,9 +46,13 @@ const ABILITY_VALUES = {
   rare: { heal: [3], boost: [3], shield: [3], stun: [0], drain: [2] },
   epic: { heal: [4], boost: [4], shield: [4], stun: [0], drain: [3] },
   legendary: { heal: [5], boost: [4, 5], shield: [5], stun: [0], drain: [4] },
+  mythic: { heal: [6], boost: [6], shield: [6], stun: [0], drain: [5] },
+  ancient: { heal: [7], boost: [7], shield: [7], stun: [0], drain: [6] },
+  celestial: { heal: [9], boost: [8], shield: [9], stun: [0], drain: [8] },
+  divine: { heal: [12], boost: [10], shield: [12], stun: [0], drain: [10] },
 };
 
-const RARITY_COUNTS = { common: 180, rare: 150, epic: 110, legendary: 60 };
+const RARITY_COUNTS = { common: 180, rare: 150, epic: 110, legendary: 60, mythic: 20, ancient: 20, celestial: 20, divine: 20 };
 
 // Attack and health ranges per rarity (unchanged from the original 100 cards).
 const STAT_RANGES = {
@@ -51,13 +60,17 @@ const STAT_RANGES = {
   rare: { attack: [7, 8], health: [21, 23] },
   epic: { attack: [9, 11], health: [24, 26] },
   legendary: { attack: [11, 13], health: [28, 30] },
+  mythic: { attack: [12, 14], health: [34, 36] },
+  ancient: { attack: [13, 15], health: [39, 41] },
+  celestial: { attack: [13, 15], health: [44, 46] },
+  divine: { attack: [14, 15], health: [49, 52] },
 };
 const FIRST_CARD_COUNT = 100; // the original 100 cards, kept unchanged
-const NEW_CARD_COUNT = 400;
+const NEW_CARD_COUNT = 480;
 
-test('card catalog has 500 normal cards, 4 special Untouchable cards and 1 joke card', () => {
-  assert.equal(CARDS.length, 505);
-  assert.equal(NORMAL_CARDS.length, 500);
+test('card catalog has 580 normal cards, 4 special Untouchable cards and 1 joke card', () => {
+  assert.equal(CARDS.length, 585);
+  assert.equal(NORMAL_CARDS.length, 580);
   assert.equal(SPECIAL_CARDS.length, 4);
   const ids = new Set();
   const names = new Set();
@@ -89,10 +102,10 @@ test('card catalog has 500 normal cards, 4 special Untouchable cards and 1 joke 
 });
 
 test('rarity pools match the planned counts', () => {
-  const counts = { common: 0, rare: 0, epic: 0, legendary: 0 };
+  const counts = Object.fromEntries(RARITIES.map((rarity) => [rarity, 0]));
   for (const card of NORMAL_CARDS) counts[card.rarity] += 1;
   assert.deepEqual(counts, RARITY_COUNTS);
-  assert.equal(Object.values(counts).reduce((sum, n) => sum + n, 0), 500);
+  assert.equal(Object.values(counts).reduce((sum, n) => sum + n, 0), 580);
 });
 
 test('stats stay in a fair band per rarity; the special card is far stronger', () => {
@@ -119,6 +132,7 @@ test('every normal card has more health than before, so a normal battle needs at
   let maxAttack = 0;
   let minHealth = Infinity;
   for (const card of NORMAL_CARDS) {
+    if (!oldHealth[card.rarity]) continue;
     const [, oldMax] = oldHealth[card.rarity];
     assert.ok(card.health > oldMax, `${card.id} health ${card.health} must be higher than the old max ${oldMax}`);
     maxAttack = Math.max(maxAttack, card.attack);
@@ -134,6 +148,10 @@ test('every normal card has more health than before, so a normal battle needs at
   assert.ok(avgPower('common') < avgPower('rare'));
   assert.ok(avgPower('rare') < avgPower('epic'));
   assert.ok(avgPower('epic') < avgPower('legendary'));
+  assert.ok(avgPower('legendary') < avgPower('mythic'));
+  assert.ok(avgPower('mythic') < avgPower('ancient'));
+  assert.ok(avgPower('ancient') < avgPower('celestial'));
+  assert.ok(avgPower('celestial') < avgPower('divine'));
 });
 
 test('ability values fit the rarity and the text matches the value', () => {
@@ -188,9 +206,9 @@ test('every card has its own picture file, and it is a small JPEG', () => {
   assert.equal(readdirSync(imageDir).length, CARDS.length, 'no extra or missing image files');
 });
 
-test('all 500 normal cards are valid, unique and inside their rarity ranges', () => {
+test('all 580 normal cards are valid, unique and inside their rarity ranges', () => {
   assert.equal(NORMAL_CARDS.length, FIRST_CARD_COUNT + NEW_CARD_COUNT);
-  assert.equal(NORMAL_CARDS.length, 500);
+  assert.equal(NORMAL_CARDS.length, 580);
   const ids = new Set();
   const names = new Set();
   for (const card of NORMAL_CARDS) {
@@ -211,14 +229,17 @@ test('all 500 normal cards are valid, unique and inside their rarity ranges', ()
     assert.ok(card.emoji && card.ability.name && card.ability.text, `${card.id} missing text`);
     assert.equal(card.moves, undefined, `${card.id} must keep the normal one-ability format`);
   }
-  assert.equal(ids.size, 500);
-  assert.equal(names.size, 500);
+  assert.equal(ids.size, 580);
+  assert.equal(names.size, 580);
   // The 400 new cards keep the same rarity proportions as the old 100.
-  for (const rarity of RARITIES) {
+  for (const rarity of BASE_RARITIES) {
     const oldCount = { common: 36, rare: 30, epic: 22, legendary: 12 }[rarity];
     const newCount = NORMAL_CARDS.filter((card) => card.rarity === rarity).length;
     assert.equal(newCount, RARITY_COUNTS[rarity], `${rarity} count`);
     assert.ok(RARITY_COUNTS[rarity] > oldCount, `${rarity} grew`);
+  }
+  for (const rarity of ['mythic', 'ancient', 'celestial', 'divine']) {
+    assert.equal(NORMAL_CARDS.filter((card) => card.rarity === rarity).length, 20, `${rarity} count`);
   }
   // The original 100 card ids are still present.
   assert.equal(getCard('nibbles-sock-goblin').name, 'Nibbles the Sock Goblin');
@@ -245,23 +266,28 @@ test('the offline cache lists all card pictures and core files', () => {
   assert.ok(sw.includes('js/main.js'));
 });
 
-test('every rarity has cards and weights add up', () => {
+test('every rarity has cards, base weights add up and new tiers never roll in free rips', () => {
   for (const rarity of RARITIES) {
     assert.ok(CARDS.some((card) => card.rarity === rarity), `no cards for ${rarity}`);
-    const info = RARITY_INFO[rarity];
-    assert.ok(info.weight > 0);
-    assert.ok(info.lateWeight >= 0);
+  }
+  for (const rarity of BASE_RARITIES) {
+    assert.ok(RARITY_INFO[rarity].weight > 0);
+    assert.ok(RARITY_INFO[rarity].lateWeight >= 0);
+  }
+  for (const rarity of ['mythic', 'ancient', 'celestial', 'divine']) {
+    assert.equal(RARITY_INFO[rarity].weight, 0, `${rarity} never rolls in a free rip`);
+    assert.equal(RARITY_INFO[rarity].lateWeight, 0, `${rarity} never rolls late`);
   }
   assert.equal(RARITY_INFO.common.weight + RARITY_INFO.rare.weight + RARITY_INFO.epic.weight + RARITY_INFO.legendary.weight, 100);
   assert.equal(RARITY_INFO.common.lateWeight, 0, 'last card in a pack must never be common');
   assert.equal(RARITY_INFO.rare.lateWeight + RARITY_INFO.epic.lateWeight + RARITY_INFO.legendary.lateWeight, 100);
 });
 
-test('rollRarity respects the weighted table and can return every rarity', () => {
+test('rollRarity respects the weighted table and returns every base rarity only', () => {
   const rng = seededRng(1);
   const seen = new Set();
   for (let i = 0; i < 2000; i += 1) seen.add(rollRarity(rng));
-  assert.deepEqual([...seen].sort(), [...RARITIES].sort());
+  assert.deepEqual([...seen].sort(), [...BASE_RARITIES].sort());
 });
 
 test('rollRarity with late=true never picks common', () => {

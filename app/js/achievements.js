@@ -154,10 +154,10 @@ export const ACHIEVEMENTS = [
   {
     id: 'cards-500',
     name: 'Full Binder',
-    description: 'Own all 500 cards.',
+    description: 'Own all 580 cards.',
     icon: '🗃️',
     metric: 'cards',
-    target: 500,
+    target: 580,
     unit: 'cards',
   },
   {
@@ -197,6 +197,33 @@ export const ACHIEVEMENTS = [
     unit: 'card',
   },
   {
+    id: 'mythic-pull',
+    name: 'Mythic Pull',
+    description: 'Pull a Mythic card.',
+    icon: '💠',
+    metric: 'mythic',
+    target: 1,
+    unit: 'card',
+  },
+  {
+    id: 'celestial-pull',
+    name: 'Celestial Pull',
+    description: 'Pull a Celestial card.',
+    icon: '🌌',
+    metric: 'celestial',
+    target: 1,
+    unit: 'card',
+  },
+  {
+    id: 'divine-pull',
+    name: 'Divine Pull',
+    description: 'Pull a Divine card.',
+    icon: '✨',
+    metric: 'divine',
+    target: 1,
+    unit: 'card',
+  },
+  {
     id: 'losses-100',
     name: 'Character Builder',
     description: 'Lose 100 battles.',
@@ -219,11 +246,17 @@ export function achievementValues(profile, facts = {}) {
   const collection = p.collection && typeof p.collection === 'object' ? p.collection : {};
   let cards = 0;
   let legendary = 0;
+  let mythic = 0;
+  let celestial = 0;
+  let divine = 0;
   for (const [id, qty] of Object.entries(collection)) {
     if (!(Number(qty) > 0) || !NORMAL_IDS.has(id)) continue;
     cards += 1;
     const card = getCard(id);
     if (card && card.rarity === 'legendary') legendary = 1;
+    if (card && card.rarity === 'mythic') mythic = 1;
+    if (card && card.rarity === 'celestial') celestial = 1;
+    if (card && card.rarity === 'divine') divine = 1;
   }
   let level5 = 0;
   for (const value of Object.values(p.levels && typeof p.levels === 'object' ? p.levels : {})) {
@@ -256,6 +289,9 @@ export function achievementValues(profile, facts = {}) {
     onlineWin: Math.max(0, Math.floor(Number(p.onlineWins) || 0)) > 0 ? 1 : 0,
     daily: Math.max(0, Math.min(3, Math.floor(Number(facts.dailyClaimed) || 0))),
     legendary,
+    mythic,
+    celestial,
+    divine,
   };
 }
 

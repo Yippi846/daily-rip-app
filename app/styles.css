@@ -17,6 +17,10 @@
   --rare: #3aa0e8;
   --epic: #a66bff;
   --legendary: #f1c40f;
+  --mythic: #ff4f7b;
+  --ancient: #64d96b;
+  --celestial: #22e0e6;
+  --divine: #ffffff;
   --radius: 18px;
   --nav-h: 68px;
   --top-h: 60px;
@@ -189,6 +193,10 @@ h1, h2, h3, p { margin: 0; }
 .r-rare { --rc: var(--rare); }
 .r-epic { --rc: var(--epic); }
 .r-legendary { --rc: var(--legendary); }
+.r-mythic { --rc: var(--mythic); }
+.r-ancient { --rc: var(--ancient); }
+.r-celestial { --rc: var(--celestial); }
+.r-divine { --rc: var(--divine); }
 .r-untouchable { --rc: #ffd700; }
 .rarity-text { color: var(--rc); font-weight: 700; }
 .rarity-text.r-untouchable, .r-untouchable .cf-rarity { color: #ffd700; text-shadow: 0 0 8px rgba(255, 215, 0, 0.55); }

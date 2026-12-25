@@ -35,16 +35,16 @@ export const EVOLVED_DIR = 'images/evolved';
 export const EVOLVED3_DIR = 'images/evolved3';
 
 // Coins to go from level L to level L + 1: cost = base * L.
-export const UPGRADE_COST = { common: 15, rare: 20, epic: 30, legendary: 40 };
+export const UPGRADE_COST = { common: 15, rare: 20, epic: 30, legendary: 40, mythic: 60, ancient: 90, celestial: 130, divine: 180 };
 // Coins for an evolution step (3 copies are also needed).
 // Stage 1 -> stage 2:
-export const EVOLVE_COST = { common: 80, rare: 120, epic: 200, legendary: 300 };
+export const EVOLVE_COST = { common: 80, rare: 120, epic: 200, legendary: 300, mythic: 450, ancient: 700, celestial: 1000, divine: 1500 };
 // Stage 2 -> stage 3:
-export const EVOLVE_STAGE3_COST = { common: 160, rare: 240, epic: 400, legendary: 600 };
+export const EVOLVE_STAGE3_COST = { common: 160, rare: 240, epic: 400, legendary: 600, mythic: 900, ancient: 1400, celestial: 2000, divine: 3000 };
 // Coins per target stage.
 export const EVOLVE_COSTS = { 2: EVOLVE_COST, 3: EVOLVE_STAGE3_COST };
 
-// Fresh stage 2 and stage 3 names for the 500 normal cards. The four band cards
+// Fresh stage 2 and stage 3 names for the 580 normal cards. The four band cards
 // and the Sushi card are not here.
 export const EVOLVED_NAMES = {
   // Common
@@ -68,7 +68,7 @@ export const EVOLVED_NAMES = {
   'grumpy-goat': { 2: 'Jasper Emperor', 3: 'Petal Rex' },
   'bubble-goldfish': { 2: 'Crest Lynx', 3: 'Shade Robin' },
   'snoozy-sloth': { 2: 'Ivory Empress', 3: 'Kelpie Pixie' },
-  'hop-hop-joey': { 2: 'Storm Pegasus', 3: 'Glacier Chimera' },
+  'hop-hop-joey': { 2: 'Thunder Capricorn', 3: 'Glacier Chimera' },
   'muddy-piglet': { 2: 'Willow Empress', 3: 'Moon Colossus' },
   'clucky-hen': { 2: 'Ivory Golem', 3: 'Rune Hare' },
   'bramble-hedgehog': { 2: 'Jade Rex', 3: 'Ember Wyrm' },
@@ -147,7 +147,7 @@ export const EVOLVED_NAMES = {
   'dawn-fox': { 2: 'Solar Wyrm', 3: 'Indigo Empress' },
   'ink-kraken': { 2: 'Gilded Ray', 3: 'Jade Rhino' },
   'sneaky-zebra': { 2: 'Noble Beetle', 3: 'Ochre Pixie' },
-  'wild-flamingo': { 2: 'Gale Snail', 3: 'Crystal Golem' },
+  'wild-flamingo': { 2: 'Gale Snail', 3: 'Prism Colossus' },
   'jade-sheep': { 2: 'Lotus Hydra', 3: 'Moon Wisp' },
   'mossy-axolotl': { 2: 'Noble Wyrm', 3: 'Spruce Lizard' },
   'magma-angler': { 2: 'Solar Pixie', 3: 'Scarlet Revenant' },
@@ -326,7 +326,7 @@ export const EVOLVED_NAMES = {
   'sunbeam-pigeon': { 2: 'Thistle Empress', 3: 'Frost Lynx' },
   'gentle-serpent': { 2: 'Wisp Rex', 3: 'Sage Baron' },
   'willow-toad': { 2: 'Zenith Pegasus', 3: 'Blaze Rhino' },
-  'golden-serpent': { 2: 'Thorn Moose', 3: 'Ivory Oracle' },
+  'golden-serpent': { 2: 'Thorn Moose', 3: 'Amber Sphinx' },
   'cheery-llama': { 2: 'Willow Sovereign', 3: 'Cinder Revenant' },
   'sugar-flamingo': { 2: 'Thistle Swan', 3: 'Willow Eel' },
   'mint-panda': { 2: 'Spectral Wisp', 3: 'Soothe Raven' },
@@ -426,7 +426,7 @@ export const EVOLVED_NAMES = {
   'giant-frog': { 2: 'Dusk Raven', 3: 'Dusk Owl' },
   'chalk-mantis': { 2: 'Storm Dino', 3: 'Onyx Lindworm' },
   'shadow-kiwi': { 2: 'Noble Titan', 3: 'Petal Wyvern' },
-  'nova-kraken': { 2: 'Cinder Hydra', 3: 'Crystal Crane' },
+  'nova-kraken': { 2: 'Magma Behemoth', 3: 'Crystal Crane' },
   'mango-griffin': { 2: 'Gloam Pixie', 3: 'Spectral Stag' },
   'lucky-hamster': { 2: 'Wisp Otter', 3: 'Blaze Beetle' },
   'meadow-firefly': { 2: 'Shade Whale', 3: 'Dune Lindworm' },
@@ -551,9 +551,89 @@ export const EVOLVED_NAMES = {
   'lavender-owl': { 2: 'Verdant Herald', 3: 'Noble Squid' },
   'dune-pelican': { 2: 'Wisp Raven', 3: 'Lunar Dryad' },
   'prism-otter': { 2: 'Lunar Herald', 3: 'Nectar Dryad' },
+  'ember-griffin': { 2: 'Astral Leviathan', 3: 'Ethereal Leviathan' },
+  'frost-unicorn': { 2: 'Sovereign Leviathan', 3: 'Celestial Leviathan' },
+  'storm-pegasus': { 2: 'Eternal Leviathan', 3: 'Radiant Leviathan' },
+  'crystal-golem': { 2: 'Abyssal Leviathan', 3: 'Primordial Leviathan' },
+  'shadow-lynx': { 2: 'Mythic Leviathan', 3: 'Ancient Leviathan' },
+  'dawn-phoenix': { 2: 'Arcane Leviathan', 3: 'Divine Leviathan' },
+  'tide-leviathan': { 2: 'Thunder Griffin', 3: 'Thunder Kraken' },
+  'thunder-roc': { 2: 'Runic Leviathan', 3: 'Titanic Leviathan' },
+  'jade-kirin': { 2: 'Golden Leviathan', 3: 'Obsidian Leviathan' },
+  'obsidian-hydra': { 2: 'Lunar Leviathan', 3: 'Crystal Leviathan' },
+  'prism-fox': { 2: 'Frost Leviathan', 3: 'Storm Leviathan' },
+  'moonveil-moth': { 2: 'Verdant Leviathan', 3: 'Cosmic Leviathan' },
+  'solar-tortoise': { 2: 'Sacred Leviathan', 3: 'Royal Leviathan' },
+  'mist-serpent': { 2: 'Dread Leviathan', 3: 'Glorious Leviathan' },
+  'rune-stag': { 2: 'Infinite Leviathan', 3: 'Serene Leviathan' },
+  'comet-wyvern': { 2: 'Thunder Leviathan', 3: 'Shadow Leviathan' },
+  'golden-sphinx': { 2: 'Dawn Leviathan', 3: 'Dusk Leviathan' },
+  'emerald-behemoth': { 2: 'Jade Leviathan', 3: 'Silver Leviathan' },
+  'sapphire-kraken': { 2: 'Amber Leviathan', 3: 'Ivory Leviathan' },
+  'ruby-chimera': { 2: 'Sapphire Leviathan', 3: 'Thunder Pegasus' },
+  'fossil-dragon': { 2: 'Emerald Leviathan', 3: 'Opal Leviathan' },
+  'amber-titan': { 2: 'Nebula Leviathan', 3: 'Comet Leviathan' },
+  'sandstone-colossus': { 2: 'Aurora Leviathan', 3: 'Zenith Leviathan' },
+  'iron-minotaur': { 2: 'Astral Wyvern', 3: 'Ethereal Wyvern' },
+  'bronze-centaur': { 2: 'Sovereign Wyvern', 3: 'Celestial Wyvern' },
+  'ivory-oracle': { 2: 'Eternal Wyvern', 3: 'Radiant Wyvern' },
+  'onyx-scorpion': { 2: 'Abyssal Wyvern', 3: 'Primordial Wyvern' },
+  'magma-mastodon': { 2: 'Mythic Wyvern', 3: 'Ancient Wyvern' },
+  'glacier-wyrm': { 2: 'Arcane Wyvern', 3: 'Divine Wyvern' },
+  'crowned-basilisk': { 2: 'Starlit Wyvern', 3: 'Luminous Wyvern' },
+  'tomb-guardian': { 2: 'Runic Wyvern', 3: 'Titanic Wyvern' },
+  'golden-scarab': { 2: 'Thunder Sphinx', 3: 'Obsidian Wyvern' },
+  'abyss-leviathan': { 2: 'Solar Wyvern', 3: 'Lunar Wyvern' },
+  'dune-reaper': { 2: 'Crystal Wyvern', 3: 'Ember Wyvern' },
+  'moss-golem': { 2: 'Frost Wyvern', 3: 'Storm Wyvern' },
+  'coral-guardian': { 2: 'Verdant Wyvern', 3: 'Cosmic Wyvern' },
+  'vine-titan': { 2: 'Sacred Wyvern', 3: 'Royal Wyvern' },
+  'bone-pegasus': { 2: 'Dread Wyvern', 3: 'Glorious Wyvern' },
+  'cinder-hydra': { 2: 'Infinite Wyvern', 3: 'Serene Wyvern' },
+  'granite-griffin': { 2: 'Thunder Wyvern', 3: 'Shadow Wyvern' },
+  'starfall-dragon': { 2: 'Dawn Wyvern', 3: 'Dusk Wyvern' },
+  'nebula-phoenix': { 2: 'Jade Wyvern', 3: 'Silver Wyvern' },
+  'eclipse-wolf': { 2: 'Amber Wyvern', 3: 'Ivory Wyvern' },
+  'aurora-swan': { 2: 'Sapphire Wyvern', 3: 'Ruby Wyvern' },
+  'zodiac-lion': { 2: 'Emerald Wyvern', 3: 'Opal Wyvern' },
+  'galaxy-whale': { 2: 'Nebula Wyvern', 3: 'Aurora Wyvern' },
+  'meteor-bear': { 2: 'Zenith Wyvern', 3: 'Astral Chimera' },
+  'moonlit-sphinx': { 2: 'Ethereal Chimera', 3: 'Sovereign Chimera' },
+  'sun-eater': { 2: 'Celestial Chimera', 3: 'Eternal Chimera' },
+  'void-raven': { 2: 'Radiant Chimera', 3: 'Abyssal Chimera' },
+  'astral-tiger': { 2: 'Primordial Chimera', 3: 'Mythic Chimera' },
+  'cosmic-otter': { 2: 'Ancient Chimera', 3: 'Arcane Chimera' },
+  'cloud-kirin': { 2: 'Divine Chimera', 3: 'Starlit Chimera' },
+  'planet-golem': { 2: 'Luminous Chimera', 3: 'Runic Chimera' },
+  'nova-mermaid': { 2: 'Titanic Chimera', 3: 'Golden Chimera' },
+  'saturn-serpent': { 2: 'Obsidian Chimera', 3: 'Solar Chimera' },
+  'galactic-mantis': { 2: 'Lunar Chimera', 3: 'Ember Chimera' },
+  'starlight-fox': { 2: 'Storm Chimera', 3: 'Cosmic Chimera' },
+  'orbit-elephant': { 2: 'Sacred Chimera', 3: 'Royal Chimera' },
+  'meteor-owl': { 2: 'Dread Chimera', 3: 'Glorious Chimera' },
+  'divine-dragon': { 2: 'Infinite Chimera', 3: 'Serene Chimera' },
+  'seraph-phoenix': { 2: 'Thunder Chimera', 3: 'Shadow Chimera' },
+  'godlight-lion': { 2: 'Dawn Chimera', 3: 'Dusk Chimera' },
+  'holy-unicorn': { 2: 'Jade Chimera', 3: 'Silver Chimera' },
+  'radiant-seraph': { 2: 'Ivory Chimera', 3: 'Sapphire Chimera' },
+  'eternal-guardian': { 2: 'Emerald Chimera', 3: 'Opal Chimera' },
+  'heavenly-leviathan': { 2: 'Nebula Chimera', 3: 'Comet Chimera' },
+  'starborn-empress': { 2: 'Aurora Chimera', 3: 'Astral Sphinx' },
+  'sacred-griffin': { 2: 'Ethereal Sphinx', 3: 'Sovereign Sphinx' },
+  'angelic-pegasus': { 2: 'Celestial Sphinx', 3: 'Eternal Sphinx' },
+  'golden-cherub': { 2: 'Radiant Sphinx', 3: 'Abyssal Sphinx' },
+  'solar-deity': { 2: 'Primordial Sphinx', 3: 'Mythic Sphinx' },
+  'lunar-deity': { 2: 'Ancient Sphinx', 3: 'Arcane Sphinx' },
+  'sanctuary-turtle': { 2: 'Divine Sphinx', 3: 'Starlit Sphinx' },
+  'ark-serpent': { 2: 'Luminous Sphinx', 3: 'Runic Sphinx' },
+  'dawnbringer': { 2: 'Titanic Sphinx', 3: 'Obsidian Sphinx' },
+  'lightbringer': { 2: 'Solar Sphinx', 3: 'Lunar Sphinx' },
+  'elysium-stag': { 2: 'Crystal Sphinx', 3: 'Ember Sphinx' },
+  'miracle-moth': { 2: 'Frost Sphinx', 3: 'Storm Sphinx' },
+  'pearl-guardian': { 2: 'Verdant Sphinx', 3: 'Cosmic Sphinx' },
 };
 
-/** True when the card can be upgraded and evolved (the 500 normal cards). */
+/** True when the card can be upgraded and evolved (the 580 normal cards). */
 export function canUpgrade(card) {
   return (
     Boolean(card) &&
@@ -613,7 +693,7 @@ export function clampLevel(raw) {
 }
 
 /**
- * Clean the upgrade maps of a save. Only the 500 normal cards are kept.
+ * Clean the upgrade maps of a save. Only the 580 normal cards are kept.
  * `evolved` keeps the stage number (2 or 3). An old save with `true` counts as
  * stage 2. Band cards never have upgrades.
  */

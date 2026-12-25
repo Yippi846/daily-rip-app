@@ -4,6 +4,7 @@
 import { RARITIES, RARITY_INFO, isSpecialCard, rollCard } from './cards.js';
 
 // Each pack gives one card of the pack rarity or better. Odds add up to 100.
+// The four new tiers above Legendary come only from these shop packs.
 export const SHOP_PACKS = [
   {
     id: 'common',
@@ -22,6 +23,30 @@ export const SHOP_PACKS = [
     name: 'Epic pack',
     cost: 220,
     odds: { epic: 85, legendary: 15 },
+  },
+  {
+    id: 'mythic',
+    name: 'Mythic pack',
+    cost: 500,
+    odds: { mythic: 80, ancient: 14, celestial: 5, divine: 1 },
+  },
+  {
+    id: 'ancient',
+    name: 'Ancient pack',
+    cost: 900,
+    odds: { ancient: 82, celestial: 14, divine: 4 },
+  },
+  {
+    id: 'celestial',
+    name: 'Celestial pack',
+    cost: 1400,
+    odds: { celestial: 88, divine: 12 },
+  },
+  {
+    id: 'divine',
+    name: 'Divine pack',
+    cost: 2200,
+    odds: { divine: 100 },
   },
 ];
 

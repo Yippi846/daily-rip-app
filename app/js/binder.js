@@ -10,12 +10,12 @@ import {
 import { normalizeProfile } from './profile.js';
 import { evolvedName, upgradesFor } from './upgrade.js';
 
-export const BINDER_TOTAL = 500;
+export const BINDER_TOTAL = NORMAL_CARDS.length;
 
 const NORMAL_NUMBER = new Map(NORMAL_CARDS.map((card, index) => [card.id, index + 1]));
 const SPECIAL_NUMBER = new Map(ALL_SPECIAL_CARD_IDS.map((id, index) => [id, `S${index + 1}`]));
 
-/** Catalog number for a card: #001 to #500 for normal cards, #S1 to #S5 for special cards. */
+/** Catalog number for a card: #001 to #580 for normal cards, #S1 to #5 for special cards. */
 export function binderNumber(cardOrId) {
   const id = typeof cardOrId === 'string' ? cardOrId : cardOrId && cardOrId.id;
   if (NORMAL_NUMBER.has(id)) return `#${String(NORMAL_NUMBER.get(id)).padStart(3, '0')}`;
@@ -25,7 +25,7 @@ export function binderNumber(cardOrId) {
 
 /**
  * Build the binder rows from a saved profile and the current binder controls.
- * All 500 normal cards are listed. A special card is listed only when this
+ * All 580 normal cards are listed. A special card is listed only when this
  * player owns it, the same rule as the rest of the collection.
  */
 export function binderSummary(profile, filters = {}) {

@@ -593,6 +593,7 @@ function formatDuration(ms) {
 }
 
 const rarityLabel = (rarity) => RARITY_INFO[rarity].label;
+const FREE_RARITIES = RARITIES.filter((rarity) => RARITY_INFO[rarity].weight > 0);
 
 // Large numbers (band cards: 3939) get a smaller font class, never a rounded value.
 const bigNum = (...values) => values.some((value) => Number(value) >= 1000);
@@ -1042,7 +1043,7 @@ function renderHome() {
       <section class="panel">
         <div class="section-title">Pack odds</div>
         <div class="odds">
-          ${RARITIES.map(
+          ${FREE_RARITIES.map(
             (rarity) => `
             <div class="r-${rarity}">
               <div class="odds-label rarity-text">${RARITY_INFO[rarity].label}</div>
@@ -3424,6 +3425,12 @@ async function restartForUpdate() {
 // Coin shop
 // ---------------------------------------------------------------------------
 
+function packSubtitle(pack) {
+  const keys = Object.keys(pack.odds);
+  const label = RARITY_INFO[keys[0]].label;
+  return keys.length === 1 ? `1 card · ${label}` : `1 card · ${label} or better`;
+}
+
 function renderShop() {
   const coins = profile.coins;
   const ownedNormal = collectionRows(profile).filter(({ card }) => RARITIES.includes(card.rarity));
@@ -3432,7 +3439,7 @@ function renderShop() {
     return `
       <div class="shop-pack">
         <div class="shop-pack-title">${esc(pack.name)}</div>
-        <div class="shop-pack-sub">1 card · ${RARITY_INFO[Object.keys(pack.odds)[0]].label} or better</div>
+        <div class="shop-pack-sub">${esc(packSubtitle(pack))}</div>
         <button type="button" class="btn primary big" data-action="shop-pack" data-pack="${pack.id}" ${canBuy ? '' : 'disabled'}>Buy · ${pack.cost} 🪙</button>
         <div class="shop-odds">${esc(packOddsText(pack))}</div>
       </div>`;
@@ -3626,7 +3633,7 @@ function renderLeaderboard() {
   const active = LEADERBOARD_BOARDS.find((b) => b.id === leaderboard.board) || LEADERBOARD_BOARDS[0];
   const data = leaderboard.data;
   const board = data && Array.isArray(data.boards) ? data.boards.find((b) => b.id === active.id) : null;
-  const totalCards = data && data.totalCards ? data.totalCards : 500;
+  const totalCards = data && data.totalCards ? data.totalCards : 580;
   const tabs = `
     <div class="seg three lb-tabs" role="tablist" aria-label="Leaderboards">
       ${LEADERBOARD_BOARDS.map(
@@ -3804,7 +3811,8 @@ function renderProfile() {
         <h3>🎁 Daily rip</h3>
         <ul>
           <li>One free pack of 3 cards every day. The day resets at <b>00:00 UTC</b>.</li>
-          <li>The game has <b>500 normal cards</b>: 180 Common, 150 Rare, 110 Epic and 60 Legendary. Each normal card has two moves: <b>Attack</b> and one <b>ability</b>.</li>
+          <li>The game has <b>580 normal cards</b>: 180 Common, 150 Rare, 110 Epic, 60 Legendary, 20 Mythic, 20 Ancient, 20 Celestial and 20 Divine. Each normal card has two moves: <b>Attack</b> and one <b>ability</b>.</li>
+          <li>The four tiers above Legendary (Mythic, Ancient, Celestial and Divine) come only from their own Coin shop packs. The free daily rips and the Common, Rare and Epic packs stay as they are.</li>
           <li>Duplicates add up (×2, ×3, …). You keep every card you rip.</li>
           <li>Card 3 of every pack is never Common.</li>
           <li>Win battles to earn extra rips. Extra rips work on the same day.</li>
@@ -3828,9 +3836,9 @@ function renderProfile() {
       <ul class="help-list">
         <li>Use coins to level up any normal card from <b>level 1 to level ${MAX_LEVEL}</b>. Each level adds <b>+1 attack</b> and <b>+1 health</b>.</li>
         <li>The card keeps its level, its new stats and its new name in your collection and in battle. Online friend battles show your real level.</li>
-        <li>Upgrade cost: base cost × the card's current level. Base cost: Common ${UPGRADE_COST.common}, Rare ${UPGRADE_COST.rare}, Epic ${UPGRADE_COST.epic}, Legendary ${UPGRADE_COST.legendary} coins. Total to level ${MAX_LEVEL}: Common ${UPGRADE_COST.common * 10}, Rare ${UPGRADE_COST.rare * 10}, Epic ${UPGRADE_COST.epic * 10}, Legendary ${UPGRADE_COST.legendary * 10} coins.</li>
+        <li>Upgrade cost: base cost × the card's current level. Base cost: Common ${UPGRADE_COST.common}, Rare ${UPGRADE_COST.rare}, Epic ${UPGRADE_COST.epic}, Legendary ${UPGRADE_COST.legendary}, Mythic ${UPGRADE_COST.mythic}, Ancient ${UPGRADE_COST.ancient}, Celestial ${UPGRADE_COST.celestial}, Divine ${UPGRADE_COST.divine} coins. Total to level ${MAX_LEVEL}: Common ${UPGRADE_COST.common * 10}, Rare ${UPGRADE_COST.rare * 10}, Epic ${UPGRADE_COST.epic * 10}, Legendary ${UPGRADE_COST.legendary * 10}, Mythic ${UPGRADE_COST.mythic * 10}, Ancient ${UPGRADE_COST.ancient * 10}, Celestial ${UPGRADE_COST.celestial * 10}, Divine ${UPGRADE_COST.divine * 10} coins.</li>
         <li>Every normal card has <b>${EVOLVE_STAGES} stages</b>: stage 1 is the base card, then stage 2 and stage 3. To evolve a card to the next stage you need <b>${EVOLVE_COPIES} copies</b> of it and coins. Copies stack in your collection, and any mix of levels works. A card can evolve at any level, not only level ${MAX_LEVEL}.</li>
-        <li>Stage 1 → Stage 2 cost: <b>Common ${EVOLVE_COST.common}, Rare ${EVOLVE_COST.rare}, Epic ${EVOLVE_COST.epic}, Legendary ${EVOLVE_COST.legendary} coins</b>. Stage 2 → Stage 3 cost: <b>Common ${EVOLVE_STAGE3_COST.common}, Rare ${EVOLVE_STAGE3_COST.rare}, Epic ${EVOLVE_STAGE3_COST.epic}, Legendary ${EVOLVE_STAGE3_COST.legendary} coins</b>. Each step takes the ${EVOLVE_COPIES} copies and the coins and turns them into <b>1 card of the next stage</b>. It keeps its highest level and its moves.</li>
+        <li>Stage 1 → Stage 2 cost: <b>Common ${EVOLVE_COST.common}, Rare ${EVOLVE_COST.rare}, Epic ${EVOLVE_COST.epic}, Legendary ${EVOLVE_COST.legendary}, Mythic ${EVOLVE_COST.mythic}, Ancient ${EVOLVE_COST.ancient}, Celestial ${EVOLVE_COST.celestial}, Divine ${EVOLVE_COST.divine} coins</b>. Stage 2 → Stage 3 cost: <b>Common ${EVOLVE_STAGE3_COST.common}, Rare ${EVOLVE_STAGE3_COST.rare}, Epic ${EVOLVE_STAGE3_COST.epic}, Legendary ${EVOLVE_STAGE3_COST.legendary}, Mythic ${EVOLVE_STAGE3_COST.mythic}, Ancient ${EVOLVE_STAGE3_COST.ancient}, Celestial ${EVOLVE_STAGE3_COST.celestial}, Divine ${EVOLVE_STAGE3_COST.divine} coins</b>. Each step takes the ${EVOLVE_COPIES} copies and the coins and turns them into <b>1 card of the next stage</b>. It keeps its highest level and its moves.</li>
         <li>Each evolution stage adds <b>+${EVOLVE_STAGE_GAIN} attack</b> and <b>+${EVOLVE_STAGE_GAIN} health</b>. Stage 2 is +${EVOLVE_STAGE_GAIN}/+${EVOLVE_STAGE_GAIN} over the base card; stage 3 is +${EVOLVE_STAGE_GAIN * 2}/+${EVOLVE_STAGE_GAIN * 2} over the base card. Each stage has a new creature name, new art, the ★ Evolved marker and its stage number (Stage 2 or Stage 3). It keeps its ability and its moves.</li>
         <li>Band cards (Freddie, Brian, Roger, John) and the Sushi card are special. They cannot be upgraded or evolved.</li>
       </ul>

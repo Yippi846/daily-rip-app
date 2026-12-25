@@ -67,9 +67,9 @@ async function newAccount(store, name, progress) {
 // Pure shop rules
 // ---------------------------------------------------------------------------
 
-test('the shop has three packs with rising prices, odds that add to 100 and a rarity or better', () => {
-  assert.equal(SHOP_PACKS.length, 3);
-  assert.deepEqual(SHOP_PACKS.map((pack) => pack.id), ['common', 'rare', 'epic']);
+test('the shop has seven packs with rising prices, odds that add to 100 and a rarity or better', () => {
+  assert.equal(SHOP_PACKS.length, 7);
+  assert.deepEqual(SHOP_PACKS.map((pack) => pack.id), ['common', 'rare', 'epic', 'mythic', 'ancient', 'celestial', 'divine']);
   for (let i = 1; i < SHOP_PACKS.length; i += 1) {
     assert.ok(SHOP_PACKS[i].cost > SHOP_PACKS[i - 1].cost, 'prices go up');
   }
@@ -110,7 +110,7 @@ test('every shop pack gives only normal cards of the allowed rarities, never a s
     seenByPack.get(pack.id).add(rolled.card.rarity);
   }
   // Common pack can give all four rarities. Rare and epic never give common.
-  assert.deepEqual([...seenByPack.get('common')].sort(), [...RARITIES].sort());
+  assert.deepEqual([...seenByPack.get('common')].sort(), ['common', 'rare', 'epic', 'legendary'].sort());
   assert.equal(seenByPack.get('rare').has('common'), false);
   assert.equal(seenByPack.get('rare').has('rare'), true);
   assert.equal(seenByPack.get('epic').has('common'), false);
@@ -688,5 +688,5 @@ test('the shop UI, schema, cache, version and messages are present in the app', 
   assert.ok(css.includes('.shop-pack') && css.includes('.shop-odds') && css.includes('.v-gold') && css.includes('.v-holo'));
   assert.ok(schema.includes('CREATE TABLE IF NOT EXISTS shop_purchases'));
   assert.ok(schema.includes('PRIMARY KEY (name_key, purchase_id)'));
-  assert.ok(readFileSync(path.join(root, 'app', 'version.json'), 'utf8').includes('1.21.0'));
+  assert.ok(readFileSync(path.join(root, 'app', 'version.json'), 'utf8').includes('1.22.0'));
 });

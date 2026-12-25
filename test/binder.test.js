@@ -25,14 +25,14 @@ function profileWith({ collection = {}, levels = {}, evolved = {} } = {}) {
   return normalizeProfile({ ...defaultProfile(), collection, levels, evolved });
 }
 
-test('the binder has 500 normal cards numbered #001 to #500 and special cards after them', () => {
-  assert.equal(BINDER_TOTAL, 500);
-  assert.equal(NORMAL_CARDS.length, 500);
+test('the binder has 580 normal cards numbered #001 to #580 and special cards after them', () => {
+  assert.equal(BINDER_TOTAL, 580);
+  assert.equal(NORMAL_CARDS.length, 580);
   const numbers = NORMAL_CARDS.map((card) => binderNumber(card));
-  assert.equal(new Set(numbers).size, 500, 'every normal card has its own number');
+  assert.equal(new Set(numbers).size, 580, 'every normal card has its own number');
   assert.equal(numbers[0], '#001');
-  assert.equal(numbers[499], '#500');
-  for (let i = 0; i < 500; i += 1) {
+  assert.equal(numbers[579], '#580');
+  for (let i = 0; i < 580; i += 1) {
     assert.equal(numbers[i], `#${String(i + 1).padStart(3, '0')}`);
   }
   assert.equal(binderNumber(getCard(SPECIAL_CARD_IDS[0])), '#S1');
@@ -43,18 +43,18 @@ test('the binder has 500 normal cards numbered #001 to #500 and special cards af
   assert.equal(binderNumber('not-a-card'), '#—');
 });
 
-test('the default binder lists all 500 normal cards and has zero owned', () => {
+test('the default binder lists all 580 normal cards and has zero owned', () => {
   const summary = binderSummary(defaultProfile());
-  assert.equal(summary.total, 500);
+  assert.equal(summary.total, 580);
   assert.equal(summary.ownedCount, 0);
-  assert.equal(summary.shown, 500);
-  assert.equal(summary.rows.length, 500);
+  assert.equal(summary.shown, 580);
+  assert.equal(summary.rows.length, 580);
   assert.ok(summary.rows.every((row) => row.quantity === 0 && row.owned === false && row.stage === 1));
   assert.deepEqual(summary.rows.map((row) => row.number), NORMAL_CARDS.map((card) => binderNumber(card)));
   assert.equal(summary.rows.some((row) => isSpecialCard(row.card)), false, 'no special cards when none are owned');
 });
 
-test('owned normal cards count out of 500 and quantities and stages are shown per card', () => {
+test('owned normal cards count out of 580 and quantities and stages are shown per card', () => {
   const a = NORMAL_CARDS[0];
   const b = NORMAL_CARDS[1];
   const c = NORMAL_CARDS[10];
@@ -64,8 +64,8 @@ test('owned normal cards count out of 500 and quantities and stages are shown pe
     evolved: { [a.id]: 2, [b.id]: 3 },
   });
   const summary = binderSummary(profile);
-  assert.equal(summary.ownedCount, 3, 'unique normal cards out of 500');
-  assert.equal(summary.shown, 500);
+  assert.equal(summary.ownedCount, 3, 'unique normal cards out of 580');
+  assert.equal(summary.shown, 580);
   const rowA = summary.rows.find((row) => row.card.id === a.id);
   const rowB = summary.rows.find((row) => row.card.id === b.id);
   const rowC = summary.rows.find((row) => row.card.id === c.id);
@@ -80,11 +80,11 @@ test('owned normal cards count out of 500 and quantities and stages are shown pe
   assert.equal(rowA.owned, true);
 });
 
-test('special cards are listed only when this player owns them and never count in the 500', () => {
+test('special cards are listed only when this player owns them and never count in the 580', () => {
   const normal = NORMAL_CARDS[0];
   const noSpecials = binderSummary(profileWith({ collection: { [normal.id]: 1 } }));
   assert.equal(noSpecials.ownedCount, 1);
-  assert.equal(noSpecials.shown, 500);
+  assert.equal(noSpecials.shown, 580);
   for (const id of [...SPECIAL_CARD_IDS, SUSHI_CARD_ID]) {
     assert.equal(noSpecials.rows.some((row) => row.card.id === id), false, `${id} is hidden when not owned`);
   }
@@ -94,8 +94,8 @@ test('special cards are listed only when this player owns them and never count i
       collection: { [normal.id]: 1, [SPECIAL_CARD_IDS[0]]: 1, [SUSHI_CARD_ID]: 1 },
     }),
   );
-  assert.equal(ownsSome.ownedCount, 1, 'special cards do not add to the 500 ready count');
-  assert.equal(ownsSome.shown, 502);
+  assert.equal(ownsSome.ownedCount, 1, 'special cards do not add to the 580 ready count');
+  assert.equal(ownsSome.shown, 582);
   assert.ok(ownsSome.rows.some((row) => row.card.id === SPECIAL_CARD_IDS[0]));
   assert.ok(ownsSome.rows.some((row) => row.card.id === SUSHI_CARD_ID));
   assert.equal(ownsSome.rows.some((row) => row.card.id === SPECIAL_CARD_IDS[1]), false, 'other unowned band cards stay hidden');
@@ -142,7 +142,7 @@ test('rarity, owned, stage and evolved filters work alone and together', () => {
   const ownedOnly = binderSummary(profile, { owned: 'owned' });
   assert.deepEqual(ownedOnly.rows.map((row) => row.card.id).sort(), [a.id, b.id].sort());
   const unownedOnly = binderSummary(profile, { owned: 'unowned' });
-  assert.equal(unownedOnly.shown, 498);
+  assert.equal(unownedOnly.shown, 578);
   assert.equal(unownedOnly.rows.some((row) => row.card.id === a.id || row.card.id === b.id), false);
 
   assert.deepEqual(binderSummary(profile, { stage: '1' }).rows.some((row) => row.card.id === a.id), false);
@@ -153,7 +153,7 @@ test('rarity, owned, stage and evolved filters work alone and together', () => {
   assert.equal(evolved.shown, 1);
   assert.equal(evolved.rows[0].card.id, a.id);
   const notEvolved = binderSummary(profile, { evolved: 'not-evolved' });
-  assert.equal(notEvolved.shown, 499);
+  assert.equal(notEvolved.shown, 579);
   assert.equal(notEvolved.rows.some((row) => row.card.id === a.id), false);
 
   const combined = binderSummary(profile, {
@@ -187,5 +187,5 @@ test('the binder uses saved profile data only: no network call, no server route,
   assert.ok(main.includes('data-action=\"detail\"') && main.includes('openCardDetail'));
   assert.ok(css.includes('.binder-grid') && css.includes('repeat(2, minmax(0, 1fr))'));
   assert.ok(sw.includes("'js/binder.js'"));
-  assert.ok(sw.includes('daily-rip-web-v30'));
+  assert.ok(sw.includes('daily-rip-web-v32'));
 });

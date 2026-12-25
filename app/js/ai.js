@@ -1,7 +1,7 @@
 // Computer opponent logic for single-player battles.
 // Pure functions: no DOM, no storage. Easy to test with a seeded rng.
 
-import { NORMAL_CARDS, getCard } from './cards.js';
+import { BASE_RARITIES, NORMAL_CARDS, getCard } from './cards.js';
 import { createBattle, sideCard } from './game.js';
 
 export const DIFFICULTIES = [
@@ -68,18 +68,22 @@ function cardPower(card) {
   return card.attack + card.health;
 }
 
+// The computer uses the original 500 cards (Common to Legendary). The new
+// shop-only tiers are for players; keeping them out of the CPU pool keeps battles fair.
+const AI_CARDS = NORMAL_CARDS.filter((card) => BASE_RARITIES.includes(card.rarity));
+
 /** Pick the computer's card for a difficulty. */
 export function pickAiCard(difficulty = 'normal', rng = Math.random) {
-  // NORMAL_CARDS has the 100 pack cards only. The Untouchable card is never picked.
+  // AI_CARDS has the original four-rarity cards only. The Untouchable card is never picked.
   if (difficulty === 'easy') {
-    const pool = NORMAL_CARDS.filter((card) => cardPower(card) <= 24);
+    const pool = AI_CARDS.filter((card) => cardPower(card) <= 24);
     return pick(pool, rng);
   }
   if (difficulty === 'hard') {
-    const pool = NORMAL_CARDS.filter((card) => cardPower(card) >= 34);
+    const pool = AI_CARDS.filter((card) => cardPower(card) >= 34);
     return pick(pool, rng);
   }
-  return pick(NORMAL_CARDS, rng);
+  return pick(AI_CARDS, rng);
 }
 
 /** The best move the AI can find with simple forward thinking. */

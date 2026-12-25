@@ -36,7 +36,7 @@ function profileWith(overrides = {}) {
   return normalizeProfile({ ...defaultProfile(), ...overrides });
 }
 
-test('achievements list has 22 badges with plain names, descriptions, icons and coverage', () => {
+test('achievements list has 25 badges with plain names, descriptions, icons and coverage', () => {
   assert.ok(ACHIEVEMENTS.length >= 20 && ACHIEVEMENTS.length <= 25);
   const ids = ACHIEVEMENTS.map((item) => item.id);
   assert.equal(new Set(ids).size, ids.length, 'ids are unique');
@@ -56,11 +56,14 @@ test('achievements list has 22 badges with plain names, descriptions, icons and 
   assert.ok(has('stage3', 1), 'first stage 3 card');
   assert.ok(has('level5', 1), 'level 5 card');
   assert.ok(has('coins', 2500), 'coins earned');
-  for (const target of [50, 150, 300, 500]) assert.ok(has('cards', target), `cards ${target}`);
+  for (const target of [50, 150, 300, 580]) assert.ok(has('cards', target), `cards ${target}`);
   assert.ok(has('trade', 1), 'first trade');
   assert.ok(has('onlineWin', 1), 'first online battle win');
   assert.ok(has('daily', 3), 'all dailies in one day');
   assert.ok(has('legendary', 1), 'legendary pull');
+  assert.ok(has('mythic', 1), 'mythic pull');
+  assert.ok(has('celestial', 1), 'celestial pull');
+  assert.ok(has('divine', 1), 'divine pull');
   assert.ok(has('losses', 100), 'funny losing achievement');
 });
 
@@ -272,7 +275,7 @@ test('schema, cache and profile UI hooks are present', () => {
   const server = readFileSync(path.join(root, 'app', 'js', 'online-core.js'), 'utf8');
   assert.ok(schema.includes('CREATE TABLE IF NOT EXISTS achievements'));
   assert.ok(sw.includes("'js/achievements.js'"));
-  assert.ok(sw.includes('daily-rip-web-v30'));
+  assert.ok(sw.includes('daily-rip-web-v32'));
   assert.ok(main.includes('achievementRows') && main.includes('ach-card'));
   assert.ok(css.includes('.ach-card') && css.includes('.ach-progress-text'));
   assert.ok(profileSrc.includes('ripAllUsed') && profileSrc.includes('onlineWins'));

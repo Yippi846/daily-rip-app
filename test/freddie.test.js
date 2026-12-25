@@ -116,12 +116,12 @@ test('the sign in example username is neutral and ani_2026 is gone from the app 
 test('the four band cards exist with 3939 attack, 3939 health, a real 256x256 photo and exact move names', () => {
   assert.deepEqual(SPECIAL_CARD_IDS, ['freddie-mercury', 'brian-may', 'roger-taylor', 'john-deacon']);
   assert.deepEqual(SPECIAL_CARDS.map((card) => card.id), SPECIAL_CARD_IDS);
-  assert.equal(CARDS.length, 505);
-  assert.equal(NORMAL_CARDS.length, 500);
+  assert.equal(CARDS.length, 585);
+  assert.equal(NORMAL_CARDS.length, 580);
   assert.equal(RARITY_INFO.untouchable.label, 'Untouchable');
 
   const sw = readFileSync(path.join(root, 'app', 'sw.js'), 'utf8');
-  assert.ok(sw.includes('daily-rip-web-v30'), 'new offline cache version');
+  assert.ok(sw.includes('daily-rip-web-v32'), 'new offline cache version');
   assert.ok(sw.includes('images/cards/freddie-mercury.jpg'), 'Freddie photo is cached');
 
   for (const member of BAND) {
@@ -179,7 +179,7 @@ test('the holographic border class is only on the four band cards and the normal
   for (const card of NORMAL_CARDS) {
     assert.notEqual(card.rarity, 'untouchable', `${card.id} must not carry the holo class`);
     assert.equal(card.moves, undefined, `${card.id} must stay a normal one-ability card`);
-    assert.ok(['common', 'rare', 'epic', 'legendary'].includes(card.rarity));
+    assert.ok(['common', 'rare', 'epic', 'legendary', 'mythic', 'ancient', 'celestial', 'divine'].includes(card.rarity));
   }
   // The stylesheet draws the holo ring only for .r-untouchable selectors.
   const css = readFileSync(path.join(root, 'app', 'styles.css'), 'utf8');
@@ -219,7 +219,7 @@ test('3939 shows as the real value in card, battle and detail text; never rounde
 // ---------- Never in rips, Rip all, rewards or computer picks ----------
 
 test('the band cards never come out of a rip or Rip all', () => {
-  assert.equal(NORMAL_CARDS.length, 500);
+  assert.equal(NORMAL_CARDS.length, 580);
   for (const id of SPECIAL_CARD_IDS) {
     assert.ok(!NORMAL_CARDS.some((card) => card.id === id), `${id} is not a normal card`);
   }
@@ -228,6 +228,7 @@ test('the band cards never come out of a rip or Rip all', () => {
   for (let i = 0; i < 4000; i += 1) {
     for (const card of rollPack(rng)) {
       assert.ok(!SPECIAL_CARD_IDS.includes(card.id), `pack must never hold ${card.id}`);
+      assert.ok(['common', 'rare', 'epic', 'legendary'].includes(card.rarity), `free rip must stay on the base rarities: ${card.rarity}`);
     }
   }
   for (const rarity of ['common', 'rare', 'epic', 'legendary']) {
