@@ -8,8 +8,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download 1.24.1 archive
-        run: curl -fsSL --retry 3 'https://tmpfiles.org/dl/wCAgPS8jZk5L/daily-rip-sync-1241.tar.gz' -o /tmp/sync.tar.gz && ls -lh /tmp/sync.tar.gz
+      - name: Download 1.24.1 files
+        run: curl -fsSL --retry 3 'https://tmpfiles.org/dl/1798196447.3f241bc8b3662813/wbABP38WoJLK/dr1241-files.tar.gz' -o /tmp/sync.tar.gz && file /tmp/sync.tar.gz && ls -lh /tmp/sync.tar.gz
       - name: Extract and push
         run: |
           set -euo pipefail
