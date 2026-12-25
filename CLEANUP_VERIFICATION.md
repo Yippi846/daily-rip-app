@@ -1,4 +1,4 @@
-# Seasons test cleanup verification
+# Seasons test cleanup verification 2
 [
   {
     "results": [
@@ -16,7 +16,7 @@
       },
       {
         "t": "progress",
-        "c": 1
+        "c": 0
       },
       {
         "t": "presence",
@@ -30,9 +30,9 @@
       "served_by_colo": "SJC",
       "served_by_primary": true,
       "timings": {
-        "sql_duration_ms": 0.4523
+        "sql_duration_ms": 0.1951
       },
-      "duration": 0.4523,
+      "duration": 0.1951,
       "changes": 0,
       "last_row_id": 0,
       "changed_db": false,
@@ -74,9 +74,9 @@
       "served_by_colo": "SJC",
       "served_by_primary": true,
       "timings": {
-        "sql_duration_ms": 0.2205
+        "sql_duration_ms": 0.2832
       },
-      "duration": 0.2205,
+      "duration": 0.2832,
       "changes": 0,
       "last_row_id": 0,
       "changed_db": false,
@@ -118,9 +118,9 @@
       "served_by_colo": "SJC",
       "served_by_primary": true,
       "timings": {
-        "sql_duration_ms": 0.2512
+        "sql_duration_ms": 0.2284
       },
-      "duration": 0.2512,
+      "duration": 0.2284,
       "changes": 0,
       "last_row_id": 0,
       "changed_db": false,
@@ -150,9 +150,9 @@
       "served_by_colo": "SJC",
       "served_by_primary": true,
       "timings": {
-        "sql_duration_ms": 0.1642
+        "sql_duration_ms": 0.186
       },
-      "duration": 0.1642,
+      "duration": 0.186,
       "changes": 0,
       "last_row_id": 0,
       "changed_db": false,
