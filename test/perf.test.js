@@ -263,6 +263,10 @@ test('1.40.0 offline update path warms the lazy data files', () => {
   const main = read('app/js/main.js');
   const index = read('app/index.html');
   assert.ok(sw.includes('function cacheFirstPage(request)'));
+  const pageFn = sw.slice(sw.indexOf('function cacheFirstPage(request)'), sw.indexOf("self.addEventListener('fetch'"));
+  assert.ok(pageFn.includes("fetch(request.url, { cache: 'no-store' })"), 'the background refresh uses a plain GET so a reload never fails');
+  assert.ok(!pageFn.includes('const fresh = fetch(request)'), 'a reload request is not fetched again');
+  assert.ok(sw.includes('function staleWhileRevalidate(request)'));
   assert.ok(sw.includes("event.respondWith(cacheFirstPage(request))"));
   assert.ok(sw.includes("caches.match('index.html')"), 'the cached page is served at once');
   assert.ok(sw.includes('function staleWhileRevalidate(request)'));

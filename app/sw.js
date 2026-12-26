@@ -129,7 +129,8 @@ self.addEventListener('message', (event) => {
 function cacheFirstImage(request) {
   return caches.match(request).then((cached) => {
     if (cached) return cached;
-    return fetch(request)
+    return Promise.resolve()
+      .then(() => fetch(request))
       .then((response) => {
         eventWaitPut(request, response);
         return response;
@@ -148,7 +149,8 @@ function eventWaitPut(request, response) {
 // background, so a new version lands on the next open and offline still works.
 function staleWhileRevalidate(request) {
   return caches.match(request).then((cached) => {
-    const fresh = fetch(request)
+    const fresh = Promise.resolve()
+      .then(() => fetch(request))
       .then((response) => {
         putInCache(request, response);
         return response;
@@ -167,20 +169,23 @@ function staleWhileRevalidate(request) {
 // still land for the next open.
 function cacheFirstPage(request) {
   return caches.match('index.html').then((cached) => {
-    const fresh = fetch(request)
-      .then((response) => {
-        if (response && response.ok && response.type === 'basic') {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put('index.html', copy)).catch(() => {});
-        }
-        return response;
-      })
-      .catch(() => cached || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } }));
     if (cached) {
-      fresh.catch(() => {});
+      // Refresh in the background with a plain GET. A reload request can throw
+      // when fetched again, so it must never block the cached page.
+      try {
+        fetch(request.url, { cache: 'no-store' })
+          .then((response) => {
+            if (!response || !response.ok || response.type !== 'basic') return null;
+            const copy = response.clone();
+            return caches.open(CACHE).then((cache) => cache.put('index.html', copy));
+          })
+          .catch(() => {});
+      } catch {
+        // The cached page is served anyway.
+      }
       return cached;
     }
-    return fresh;
+    return fetch(request).catch(() => new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } }));
   });
 }
 
