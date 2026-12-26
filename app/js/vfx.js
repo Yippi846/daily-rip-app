@@ -358,6 +358,44 @@ export function playUpgradeFx(element, action = 'evolve') {
   }
 }
 
+// Card fusion: a bright yellow flash, a shine sweep and a quick burst on the new card.
+export function playFusionFx(element, rarity = 'common') {
+  if (!fxActive()) return;
+  flashScreen('#FFD84D', rarity === 'divine' || rarity === 'celestial');
+  const fx = fxForRarity(rarity);
+  if (element && element.classList && typeof element.classList.add === 'function' && element.style) {
+    element.style.setProperty('--fx', '#FFD84D');
+    addShine(element);
+    element.classList.remove('vfx-upgrade');
+    void element.offsetWidth;
+    element.classList.add('vfx-upgrade');
+    const point = centerOf(element);
+    if (point) {
+      spawnBurst({
+        x: point.x,
+        y: point.y,
+        color: '#FFD84D',
+        count: 24,
+        power: 5.0,
+        size: 4.2,
+        life: 640,
+      });
+      spawnBurst({
+        x: point.x,
+        y: point.y,
+        color: fx.color,
+        count: 10,
+        power: 3.6,
+        size: 3.2,
+        life: 560,
+      });
+    }
+    setTimeout(() => {
+      if (typeof element.classList.remove === 'function') element.classList.remove('vfx-upgrade');
+    }, 900);
+  }
+}
+
 // A small coin pop with the number floating up when coins are earned or spent.
 export function playCoinPop(delta) {
   if (!fxActive() || !delta || delta === 0 || typeof document === 'undefined') return;

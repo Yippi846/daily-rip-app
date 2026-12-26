@@ -65,6 +65,14 @@ export const ONLINE_MESSAGES = {
   purchase_used: 'This purchase was already done.',
   bad_purchase: 'That purchase is not valid.',
   bad_pack_count: 'Choose 1, 5 or 10 packs.',
+  need_two_cards: 'Pick two cards to fuse.',
+  cannot_fuse_fused: 'A fused card cannot be fused again.',
+  cannot_fuse_special: 'Special cards cannot be fused.',
+  need_two_copies: 'You need 2 copies of the same card to fuse it with itself.',
+  need_max_level: 'Both cards must be level 5 to fuse.',
+  bad_fusion: 'That fusion is not valid.',
+  fusion_not_tradable: 'Fused cards cannot be traded.',
+  fusion_not_giftable: 'Fused cards cannot be gifted.',
   variant_owned: 'You already have this variant.',
   card_not_variantable: 'That card cannot get a variant.',
   account_locked: 'This account is locked.',
@@ -269,6 +277,8 @@ export function createOnlineClient({
     buyVariant: (token, cardId, style, purchaseId) =>
       call('POST', '/api/shop/variant', { token, cardId, style, purchaseId }),
     buyExtraRips: (token, purchaseId) => call('POST', '/api/shop/rips', { token, purchaseId }),
+    fuseCards: (token, cardA, cardB, purchaseId) =>
+      call('POST', '/api/fusion', { token, cardA, cardB, purchaseId }),
     getLeaderboard: (token) => call('GET', `/api/leaderboard?token=${encodeURIComponent(token)}`),
   };
 }

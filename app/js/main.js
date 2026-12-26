@@ -55,6 +55,17 @@ import {
   evolvedName,
   upgradeCard,
 } from './upgrade.js';
+import {
+  FUSION_COST,
+  NICKNAME_MAX,
+  REFINED_ATTACK_BONUS,
+  REFINED_HEALTH_BONUS,
+  fusionFor,
+  fusionPlan,
+  fusionsFor,
+  nicknameFor,
+  setNickname,
+} from './fusion.js';
 import { STORAGE_KEY, detectStorage } from './storage.js';
 import {
   ONLINE_MESSAGES,
@@ -141,6 +152,7 @@ import {
   motionReduced,
   playCardRevealFx,
   playCoinPop,
+  playFusionFx,
   playHitFx,
   playUpgradeFx,
   saveEffectsEnabled,
@@ -281,6 +293,11 @@ let shopBusy = false;
 let shopError = '';
 let shopReveal = null;
 let shopSeq = 0;
+// Fusion screen state: two picked cards, active slot and the last result.
+let fusionBusy = false;
+let fusionError = '';
+let fusionPick = { first: '', second: '', slot: 'first' };
+let fusionReveal = null;
 function newPurchaseId(prefix) {
   shopSeq += 1;
   const rand = Math.random().toString(36).slice(2, 10);
@@ -723,9 +740,28 @@ const isAscendedCard = (card) => Boolean(card) && (card.ascended === true || Num
 const tradeStageLabel = (stage) => (Number(stage) === ASCEND_STAGE ? '✦ Ascended' : `Stage ${Number(stage) || 1}`);
 function displayCard(cardId) {
   const base = getCard(cardId);
-  if (!base) return undefined;
+  if (!base) return effectiveCard(profile, cardId) || undefined;
   if (!((profile.collection[cardId] ?? 0) > 0)) return base;
   return effectiveCard(profile, cardId) || base;
+}
+// Nickname shown next to a card name (screen only; the real name never changes).
+function nickHtml(nickname) {
+  return nickname ? ` <span class="nick-inline">“${esc(nickname)}”</span>` : '';
+}
+function fusionErrorText(error) {
+  const map = {
+    need_two_cards: 'Pick two cards to fuse.',
+    cannot_fuse_fused: 'A fused card cannot be fused again.',
+    cannot_fuse_special: 'Special cards cannot be fused.',
+    need_two_copies: 'You need 2 copies of the same card to fuse it with itself.',
+    card_not_owned: 'You do not have that card any more.',
+    need_max_level: 'Both cards must be level 5 to fuse.',
+    not_enough_coins: 'Not enough coins.',
+    bad_fusion: 'That fusion is not valid.',
+    unknown_card: 'That card is not in the card list.',
+    purchase_used: 'This fusion was already done.',
+  };
+  return map[error] || 'That fusion did not work. Try again.';
 }
 function upgradeErrorText(result) {
   if (!result) return 'That did not work. Try again.';
@@ -782,41 +818,60 @@ function runUpgradeAction(action, cardId) {
 // Reusable HTML
 // ---------------------------------------------------------------------------
 
-function cardFaceHtml(card, { isNew = false, variant = null } = {}) {
+function cardFaceHtml(card, { isNew = false, variant = null, nickname = '' } = {}) {
   const ability = card.ability;
+  const secondAbility = card.secondAbility;
   const loser = isLoserCard(card);
   const style = normalizeVariantStyle(variant);
   const ascended = isAscendedCard(card);
   const seasonCard = card.id === SEASON_CROWN_CARD_ID;
+  const fused = Boolean(card.fused);
+  const refined = Boolean(card.refined);
   const marker = hasForm(card) ? `<span class="badge lvl cf-lvl">${formLabel(card.level, card.stage)}</span>` : '';
   const loserTag = loser ? '<span class="badge new cf-new">🤡 LOSER</span>' : '';
   const ascendedTag = ascended ? '<span class="badge ascended-badge cf-ascended">✦ ASCENDED</span>' : '';
   const seasonTag = seasonCard ? '<span class="badge season-badge cf-season">🏆 TOP 3</span>' : '';
+  const fusedTag = refined
+    ? '<span class="badge refined-badge cf-refined">✦ REFINED</span>'
+    : fused
+      ? '<span class="badge fused-badge cf-fused">🧬 FUSED</span>'
+      : '';
+  const nick = nickname ? `<div class="cf-nick">“${esc(nickname)}”</div>` : '';
+  const abilityLine = secondAbility
+    ? `<b>${esc(ability.name)}</b>: ${esc(ability.text)}<br><b>${esc(secondAbility.name)}</b>: ${esc(secondAbility.text)}`
+    : `<b>${esc(ability.name)}</b>: ${esc(ability.text)}`;
   return `
-    <div class="card-face r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${style ? `v-${style}` : ''}">
+    <div class="card-face r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${fused ? 'fused-card' : ''} ${style ? `v-${style}` : ''}">
       ${isNew ? '<span class="badge new cf-new">NEW!</span>' : ''}
       ${loserTag}
       ${ascendedTag}
       ${seasonTag}
+      ${fusedTag}
       ${marker}
       <div class="cf-art"><img src="${esc(card.image)}" alt="${esc(card.name)}" loading="lazy" decoding="async"></div>
       <div class="cf-name">${esc(loser ? shownName(card) : card.name)} ${loser ? '🤡🤡🤡' : ''}</div>
+      ${nick}
       <div class="cf-rarity">${rarityLabel(card.rarity)}${loser ? ' · loser' : ''}</div>
       <div class="cf-stats ${bigNum(shownAttack(card), shownHealth(card)) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}"><span>⚔️ ${shownAttack(card)}</span><span>❤️ ${shownHealth(card)}</span></div>
-      <div class="cf-ability"><b>${esc(ability.name)}</b>: ${esc(ability.text)}${loser ? ' loser loser loser' : ''}</div>
+      <div class="cf-ability">${abilityLine}${loser ? ' loser loser loser' : ''}</div>
     </div>`;
 }
 
-function pickCardHtml(card, attrs = '') {
+function pickCardHtml(card, attrs = '', nickname = '', tag = '') {
   const loser = isLoserCard(card);
   const ascended = isAscendedCard(card);
   const seasonCard = card.id === SEASON_CROWN_CARD_ID;
+  const fused = Boolean(card.fused);
+  const refined = Boolean(card.refined);
   return `
-          <button type="button" class="pick-card r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${attrs.includes('selected') ? 'selected' : ''}" ${attrs}>
+          <button type="button" class="pick-card r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${fused ? 'fused-card' : ''} ${attrs.includes('selected') ? 'selected' : ''}" ${attrs}>
+            ${tag ? `<span class="pc-tag">${esc(tag)}</span>` : ''}
             <img class="pc-art" src="${esc(card.image)}" alt="" loading="lazy" decoding="async">
             <span class="pc-name">${esc(loser ? shownName(card) : card.name)}</span>
+            ${nickname ? `<span class="pc-nick">“${esc(nickname)}”</span>` : ''}
             ${seasonCard ? '<span class="pc-level season-pill">🏆 TOP 3</span>' : ''}
             ${ascended ? '<span class="pc-level ascended-pill">✦ ASCENDED</span>' : ''}
+            ${refined ? '<span class="pc-level fused-pill">✦ REFINED</span>' : fused ? '<span class="pc-level fused-pill">🧬 FUSED</span>' : ''}
             ${hasForm(card) ? `<span class="pc-level">${formLabel(card.level, card.stage)}</span>` : ''}
             <span class="pc-stats ${bigNum(shownAttack(card), shownHealth(card)) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">⚔️ ${shownAttack(card)} · ❤️ ${shownHealth(card)}</span>
           </button>`;
@@ -829,7 +884,7 @@ function pickerHtml(title, side, selectedId) {
       <h3>${title}</h3>
       <div class="pick-grid">
         ${owned
-          .map((card) => pickCardHtml(card, `data-action="pick" data-side="${side}" data-card="${card.id}" ${card.id === selectedId ? 'selected' : ''}`))
+          .map((card) => pickCardHtml(card, `data-action="pick" data-side="${side}" data-card="${card.id}" ${card.id === selectedId ? 'selected' : ''}`, nicknameFor(profile, card.id)))
           .join('')}
       </div>
     </div>`;
@@ -893,6 +948,7 @@ function render() {
   else if (tab === 'online') renderOnline();
   else if (tab === 'quests') renderQuests();
   else if (tab === 'shop') renderShop();
+  else if (tab === 'fusion') renderFusion();
   else if (tab === 'leaderboard') renderLeaderboard();
   else if (tab === 'lore') renderLore();
   else renderProfile();
@@ -1502,7 +1558,7 @@ function renderCollection(keepSearchFocus = false) {
     `<button type="button" class="filter-chip binder-chip ${current === id ? 'active' : ''}" data-binder-${attr}="${id}" aria-pressed="${current === id ? 'true' : 'false'}">${esc(label)}</button>`;
   view.innerHTML = `
     <div class="binder-head">
-      <div class="binder-count"><b>${summary.ownedCount}</b> of ${BINDER_TOTAL} owned</div>
+      <div class="binder-count"><b>${summary.ownedCount}</b> of ${BINDER_TOTAL} owned${summary.bonusCount ? ` <span class="binder-bonus">+${summary.bonusCount} bonus fused</span>` : ''}</div>
       <div class="binder-shown">${summary.shown} shown</div>
     </div>
     <div class="binder-controls">
@@ -1542,21 +1598,22 @@ function renderCollection(keepSearchFocus = false) {
       ? '<div class="empty-state binder-empty"><div class="es-emoji">🔎</div><h2>No cards</h2><p>Try another name or filter.</p></div>'
       : `<div class="binder-grid">
       ${summary.rows
-        .map(({ card, quantity, owned, number, stage, evolved, ascended }) => {
-          const disp = owned ? displayCard(card.id) || card : card;
+        .map(({ card, quantity, owned, number, stage, evolved, ascended, fused, refined, nickname }) => {
+          const disp = fused ? card : owned ? displayCard(card.id) || card : card;
           const loser = isLoserCard(disp);
           const seasonCard = card.id === SEASON_CROWN_CARD_ID;
-          const variant = owned ? normalizeVariantStyle(profile.variants[card.id]) : null;
+          const variant = owned && !fused ? normalizeVariantStyle(profile.variants[card.id]) : null;
           const rarityName = card.rarity === SPECIAL_RARITY ? 'Special' : card.rarity === SUSHI_RARITY ? 'Loser' : rarityLabel(card.rarity);
           return `
-          <button type="button" class="card-tile binder-tile r-${card.rarity} ${owned ? '' : 'unowned'} ${evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${variant ? `v-${variant}` : ''}"
+          <button type="button" class="card-tile binder-tile r-${card.rarity} ${owned ? '' : 'unowned'} ${evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${fused ? 'fused-card' : ''} ${variant ? `v-${variant}` : ''}"
             data-action="detail" data-card="${card.id}">
-            <span class="ct-num">${number}</span>
-            <span class="ct-qty">×${quantity}</span>
+            <span class="ct-num">${esc(number)}</span>
+            <span class="ct-qty">${fused ? (refined ? '✦ Refined' : '🧬 Fused') : `×${quantity}`}</span>
             <span class="ct-art"><img src="${esc(disp.image)}" alt="" loading="lazy" decoding="async"></span>
             <span class="ct-name">${esc(loser ? shownName(disp) : disp.name)}</span>
+            ${nickname ? `<span class="ct-nick">“${esc(nickname)}”</span>` : ''}
             <span class="ct-rarity rarity-text r-${card.rarity}">${esc(rarityName)}</span>
-            <span class="ct-stage ${ascended ? 'is-ascended' : seasonCard ? 'is-season' : evolved ? 'is-evolved' : ''}">${seasonCard ? '🏆 Top 3' : ascended ? '✦ Ascended' : `${evolved ? '★ ' : ''}Stage ${stage}`}</span>
+            <span class="ct-stage ${ascended ? 'is-ascended' : seasonCard ? 'is-season' : evolved ? 'is-evolved' : fused ? 'is-evolved' : ''}">${fused ? (refined ? '✦ Refined' : '🧬 Fused') : seasonCard ? '🏆 Top 3' : ascended ? '✦ Ascended' : `${evolved ? '★ ' : ''}Stage ${stage}`}</span>
           </button>`;
         })
         .join('')}
@@ -1576,14 +1633,18 @@ function renderCollection(keepSearchFocus = false) {
 }
 
 function openCardDetail(cardId) {
-  const card = getCard(cardId);
+  const base = getCard(cardId);
+  const fusedCard = base ? null : fusionFor(profile, cardId);
+  const card = base || fusedCard;
   if (!card) return;
-  const qty = profile.collection[card.id] ?? 0;
-  const disp = displayCard(card.id) || card;
-  const info = cardProgress(profile, card.id);
+  const isFused = Boolean(fusedCard);
+  const nickname = nicknameFor(profile, card.id);
+  const qty = isFused ? 1 : profile.collection[card.id] ?? 0;
+  const disp = isFused ? card : displayCard(card.id) || card;
+  const info = isFused ? null : cardProgress(profile, card.id);
   const loser = isLoserCard(card);
-  const owned = qty > 0;
-  const variant = normalizeVariantStyle(profile.variants[card.id]);
+  const owned = isFused || qty > 0;
+  const variant = isFused ? null : normalizeVariantStyle(profile.variants[card.id]);
   const variantInfo = getShopVariant(variant);
   const attackText = loser ? shownAttack(card) : info ? info.attack : card.attack;
   const healthText = loser ? shownHealth(card) : info ? info.health : card.health;
@@ -1592,7 +1653,7 @@ function openCardDetail(cardId) {
     '⚠️ <b>Warning:</b> an Ascended card has 70+ attack and wins most battles fast, usually in 2 hits. ' +
     'A single hit cannot knock out a full-health card; it leaves 1 HP, so no battle ends on the first move.';
   let upgradeHtml = '';
-  if (owned && info && info.upgradable) {
+  if (owned && !isFused && info && info.upgradable) {
     const canUpgradeNow = info.level < MAX_LEVEL && profile.coins >= info.upgradeCost;
     const nextStage = info.nextStage;
     const copiesOk = info.copies >= EVOLVE_COPIES;
@@ -1660,22 +1721,42 @@ function openCardDetail(cardId) {
                 : ''}
           </div>`;
   }
+  const fusedHtml = isFused
+    ? `<div class="detail-ability fused-box" style="margin-bottom:10px">
+        <h3>${card.refined ? '✦ Refined card' : '🧬 Fused card'} <span class="muted" style="font-weight:600;font-size:12px">· bonus card · untradable · cannot be fused again</span></h3>
+        <p>Made from <b>${esc(card.parentNames[0])}</b> and <b>${esc(card.parentNames[1])}</b>. This card is a bonus card: it is not part of the ${BINDER_TOTAL} card set.</p>
+      </div>`
+    : '';
+  const nicknameHtml = owned
+    ? `<div class="detail-ability nick-box" style="margin-bottom:10px">
+        <h3>🏷️ Nickname <span class="muted" style="font-weight:600;font-size:12px">· 1 to ${NICKNAME_MAX} characters · plain text</span></h3>
+        <div class="nick-row">
+          <input id="nickInput" class="online-input nick-input" type="text" maxlength="${NICKNAME_MAX}" autocomplete="off" spellcheck="false" placeholder="Nickname" value="${esc(nickname)}" aria-label="Card nickname">
+          <button type="button" class="btn small primary" data-action="nickname-save" data-card="${esc(card.id)}">Save</button>
+          ${nickname ? `<button type="button" class="btn small" data-action="nickname-clear" data-card="${esc(card.id)}">Clear</button>` : ''}
+        </div>
+        <p class="muted nick-hint">${nickname ? `Shown as “${esc(nickname)}” next to the real name “${esc(card.name)}”.` : 'Leave empty to use the real card name.'}</p>
+      </div>`
+    : '';
   overlay.className = 'overlay';
   overlay.innerHTML = `
     <div class="overlay-panel narrow">
       <div class="detail">
-        <div class="detail-card">${cardFaceHtml(disp, { variant })}</div>
+        <div class="detail-card">${cardFaceHtml(disp, { variant, nickname })}</div>
         <div>
           <div class="detail-info" style="margin-bottom:10px">
             <div class="stat-box"><div class="sb-label">Attack</div><div class="sb-value ${bigNum(attackText) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">⚔️ ${attackText}</div></div>
             <div class="stat-box"><div class="sb-label">Health</div><div class="sb-value ${bigNum(healthText) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">❤️ ${healthText}</div></div>
             <div class="stat-box"><div class="sb-label">Rarity</div><div class="sb-value rarity-text r-${card.rarity}" style="font-size:17px">${rarityLabel(card.rarity)}</div></div>
             <div class="stat-box"><div class="sb-label">Stage</div><div class="sb-value">${info && info.upgradable ? `${info.stage} / ${MAX_STAGE}${info.ascended ? ' ✦' : ''}` : '—'}</div></div>
-            <div class="stat-box"><div class="sb-label">You own</div><div class="sb-value">${qty > 0 ? `×${qty}` : '—'}</div></div>
+            <div class="stat-box"><div class="sb-label">You own</div><div class="sb-value">${isFused ? '✓' : qty > 0 ? `×${qty}` : '—'}</div></div>
           </div>
+          ${fusedHtml}
           <div class="detail-ability" style="margin-bottom:10px">
             <h3>✨ ${esc(card.ability.name)} <span class="muted" style="font-weight:600;font-size:12px">· ${card.ability.type === 'untouchable' ? 'always on' : 'once per battle'}</span></h3>
             <p>${esc(card.ability.text)}</p>
+            ${card.secondAbility ? `<h3 style="margin-top:6px">✨ ${esc(card.secondAbility.name)} <span class="muted" style="font-weight:600;font-size:12px">· second move from the other parent · once per battle</span></h3>
+            <p>${esc(card.secondAbility.text)}</p>` : ''}
           </div>
           ${Array.isArray(card.moves) && card.moves.length > 0
             ? `<div class="detail-ability detail-moves" style="margin-bottom:10px">
@@ -1684,8 +1765,9 @@ function openCardDetail(cardId) {
           </div>`
             : ''}
           ${upgradeHtml}
+          ${nicknameHtml}
           ${owned && variantInfo ? `<p class="variant-line">✨ ${esc(variantInfo.name)}</p>` : ''}
-          <p class="owned-line">${qty > 0 ? `In your collection ×${qty}` : card.rarity === SPECIAL_RARITY ? 'Only the username Freddie_Mercury can own this card.' : card.rarity === SUSHI_RARITY ? 'Only the username Sushi can own this card.' : card.rarity === SEASON_REWARD_RARITY ? 'Only the top 3 players of a finished season earn this card. It cannot be traded or gifted.' : 'Not in your collection yet. Rip packs to find it.'}</p>
+          <p class="owned-line">${isFused ? 'In your collection · bonus fused card · untradable · cannot be fused again' : qty > 0 ? `In your collection ×${qty}` : card.rarity === SPECIAL_RARITY ? 'Only the username Freddie_Mercury can own this card.' : card.rarity === SUSHI_RARITY ? 'Only the username Sushi can own this card.' : card.rarity === SEASON_REWARD_RARITY ? 'Only the top 3 players of a finished season earn this card. It cannot be traded or gifted.' : 'Not in your collection yet. Rip packs to find it.'}</p>
         </div>
       </div>
       <div class="rip-actions">
@@ -2149,14 +2231,14 @@ function renderBattleSetup() {
         ${picked1 ? `<img class="sp-art r-${picked1.rarity}" src="${esc(picked1.image)}" alt="">` : ''}
         <div class="start-info">
           <span class="sp-label">Your card</span>
-          <span class="sp-name">${picked1 ? esc(picked1.name) : 'Pick a card'}</span>
+          <span class="sp-name">${picked1 ? `${esc(picked1.name)}${nickHtml(nicknameFor(profile, picked1.id))}` : 'Pick a card'}</span>
           ${picked1 ? `<span class="sp-stats ${bigNum(shownAttack(picked1), shownHealth(picked1)) ? 'big-num' : ''}">⚔️ ${shownAttack(picked1)} · ❤️ ${shownHealth(picked1)}</span>` : ''}
         </div>
       </div>`
     : `<div class="start-info">
         <span class="sp-label">Picked cards</span>
-        <span class="sp-name">P1: ${picked1 ? esc(picked1.name) : '—'}</span>
-        <span class="sp-stats">P2: ${picked2 ? esc(picked2.name) : '—'}</span>
+        <span class="sp-name">P1: ${picked1 ? `${esc(picked1.name)}${nickHtml(nicknameFor(profile, picked1.id))}` : '—'}</span>
+        <span class="sp-stats">P2: ${picked2 ? `${esc(picked2.name)}${nickHtml(nicknameFor(profile, picked2.id))}` : '—'}</span>
       </div>`;
 
   view.innerHTML = `
@@ -2205,6 +2287,8 @@ function startBattle() {
 
   const p1Card = effectiveCard(profile, battleSetup.p1CardId) || getCard(battleSetup.p1CardId);
   if (!p1Card) return;
+  // A nickname is for the battle screen only. The battle log keeps the real card name.
+  p1Card.nickname = nicknameFor(profile, p1Card.id);
 
   if (battleSetup.mode === 'ai') {
     const plan = createRematchBattle({
@@ -2231,6 +2315,7 @@ function startBattle() {
   } else {
     const p2Card = effectiveCard(profile, battleSetup.p2CardId) || getCard(battleSetup.p2CardId);
     if (!p2Card) return;
+    p2Card.nickname = nicknameFor(profile, p2Card.id);
     const battle = createBattle({
       id: `b-${Date.now()}`,
       channelId: null,
@@ -2260,6 +2345,8 @@ function startBattle() {
 function fighterHtml(side, { isFoe, isTurn, isWinner }) {
   const card = sideCard(side) || getCard(side.card_id);
   const loser = isLoserCard(card);
+  const isCpu = side.user_id === AI_ID || side.user_id === 'cpu';
+  const nick = typeof card.nickname === 'string' ? card.nickname : isCpu ? '' : nicknameFor(profile, card.id);
   const alive = side.hp > 0;
   const pct = loser ? (alive ? 100 : 0) : Math.max(0, Math.min(100, Math.round((side.hp / side.max_hp) * 100)));
   const hpClass = pct <= 25 ? 'low' : pct <= 50 ? 'mid' : '';
@@ -2278,6 +2365,13 @@ function fighterHtml(side, { isFoe, isTurn, isWinner }) {
         : `<span class="badge ready">✨ ${esc(card.ability.name)} ready</span>`,
     );
   }
+  if (card.secondAbility) {
+    badges.push(
+      side.ability2_used
+        ? `<span class="badge used">✨ ${esc(card.secondAbility.name)} used</span>`
+        : `<span class="badge ready">✨ ${esc(card.secondAbility.name)} ready</span>`,
+    );
+  }
   return `
     <div class="fighter ${isFoe ? 'foe' : 'me'} ${isTurn ? 'active-turn' : ''}" data-fighter="${esc(side.user_id ?? (isFoe ? 'foe' : 'me'))}">
       ${isWinner ? '<div class="f-crown" aria-label="Winner">🏆</div>' : ''}
@@ -2285,7 +2379,7 @@ function fighterHtml(side, { isFoe, isTurn, isWinner }) {
       <div class="f-body">
         <div class="f-top">
           <span class="f-name">${esc(side.name)}</span>
-          <span class="f-card">${esc(loser ? shownName(card) : card.name)}${loser ? ' 🤡 loser loser loser' : ''} · <b class="rarity-text r-${card.rarity}">${rarityLabel(card.rarity)}</b></span>
+          <span class="f-card">${esc(loser ? shownName(card) : card.name)}${nick ? ` <span class="f-nick">“${esc(nick)}”</span>` : ''}${card.fused ? ` · <span class="fused-mark">${card.refined ? '✦ Refined' : '🧬 Fused'}</span>` : ''}${loser ? ' 🤡 loser loser loser' : ''} · <b class="rarity-text r-${card.rarity}">${rarityLabel(card.rarity)}</b></span>
         </div>
         <div class="hp-bar ${hpClass}"><span style="width:${pct}%"></span></div>
         <div class="f-hp ${bigNum(side.max_hp, card.attack) || loser ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">${loser ? `❤️ ${alive ? '???' : '0'} / ??? HP · ⚔️ 9999` : `❤️ ${side.hp} / ${side.max_hp} HP · ⚔️ ${card.attack}${side.boost > 0 ? ` +${side.boost}` : ''}`}</div>
@@ -2314,6 +2408,9 @@ function renderBattleScreen() {
   const controlsEnabled = active && !aiPending && !battleState.handoff && (!isAi || battle.turn === PLAYER_ID);
   const abilityUsed = actorSide.ability_used;
   const canUseAbility = controlsEnabled && canAct(battle, actorId) && !abilityUsed;
+  const secondAbility = actorCard.secondAbility || null;
+  const ability2Used = actorSide.ability2_used;
+  const canUseAbility2 = controlsEnabled && canAct(battle, actorId) && Boolean(secondAbility) && !ability2Used;
   const actorMoves = Array.isArray(actorCard.moves) && actorCard.moves.length > 0 ? actorCard.moves : null;
 
   const actionButtons = actorMoves
@@ -2336,6 +2433,11 @@ function renderBattleScreen() {
         <button type="button" class="action-btn ability" data-action="ability" ${canUseAbility ? '' : 'disabled'}>
           ✨ Use ability<small>${abilityUsed ? 'Already used' : esc(actorCard.ability.name)}</small>
         </button>
+        ${secondAbility
+          ? `<button type="button" class="action-btn ability" data-action="ability2" ${canUseAbility2 ? '' : 'disabled'}>
+          ✨ Use ability 2<small>${ability2Used ? 'Already used' : esc(secondAbility.name)}</small>
+        </button>`
+          : ''}
         <button type="button" class="action-btn pass" data-action="pass" ${controlsEnabled ? '' : 'disabled'}>
           ⏭️ Pass<small>Skip your move</small>
         </button>
@@ -2788,10 +2890,16 @@ function tradeCardImage(cardId, stage = 1) {
   return card.image;
 }
 
+function tradeCardLabel(cardId, stage, nickname = '') {
+  return `${esc(tradeCardName(cardId, stage))}${nickHtml(nickname)}`;
+}
+
 function incomingTradeRow(offer) {
+  const giveNick = offer.giveNickname || '';
+  const wantNick = offer.wantNickname || nicknameFor(profile, offer.wantCard);
   return `
           <div class="social-row trade-row">
-            <span>🔁 <b>${esc(offer.from)}</b> gives <b>${esc(tradeCardName(offer.giveCard, offer.giveStage))}</b> for your <b>${esc(tradeCardName(offer.wantCard, offer.wantStage))}</b></span>
+            <span>🔁 <b>${esc(offer.from)}</b> gives <b>${tradeCardLabel(offer.giveCard, offer.giveStage, giveNick)}</b> for your <b>${tradeCardLabel(offer.wantCard, offer.wantStage, wantNick)}</b></span>
             <span class="social-actions">
               <button type="button" class="btn small primary" data-action="trade-accept" data-id="${esc(offer.id)}">Accept</button>
               <button type="button" class="btn small" data-action="trade-decline" data-id="${esc(offer.id)}">Decline</button>
@@ -2800,9 +2908,11 @@ function incomingTradeRow(offer) {
 }
 
 function outgoingTradeRow(offer) {
+  const giveNick = offer.giveNickname || nicknameFor(profile, offer.giveCard);
+  const wantNick = offer.wantNickname || '';
   return `
           <div class="social-row trade-row">
-            <span>📤 To <b>${esc(offer.to)}</b>: you give <b>${esc(tradeCardName(offer.giveCard, offer.giveStage))}</b> for <b>${esc(tradeCardName(offer.wantCard, offer.wantStage))}</b></span>
+            <span>📤 To <b>${esc(offer.to)}</b>: you give <b>${tradeCardLabel(offer.giveCard, offer.giveStage, giveNick)}</b> for <b>${tradeCardLabel(offer.wantCard, offer.wantStage, wantNick)}</b></span>
             <span class="social-actions">
               <button type="button" class="btn small" data-action="trade-cancel" data-id="${esc(offer.id)}">Cancel</button>
             </span>
@@ -3692,15 +3802,17 @@ function onlineOpponentName() {
 
 function onlineTeamSlotHtml(cardId, index, locked) {
   const base = getCard(cardId);
-  if (!base) return '';
-  const card = (profile.collection[cardId] ?? 0) > 0 ? effectiveCard(profile, cardId) || base : base;
+  const card = base ? ((profile.collection[cardId] ?? 0) > 0 ? effectiveCard(profile, cardId) || base : base) : effectiveCard(profile, cardId);
+  if (!card) return '';
   const loser = isLoserCard(card);
+  const nick = nicknameFor(profile, card.id);
   return `
     <div class="online-team-slot">
       <span class="ots-num">${index + 1}</span>
       <img class="ots-art" src="${esc(card.image)}" alt="" decoding="async">
       <div class="ots-info">
         <span class="ots-name">${esc(loser ? shownName(card) : card.name)}</span>
+        ${nick ? `<span class="ots-nick">“${esc(nick)}”</span>` : card.fused ? `<span class="ots-nick">${card.refined ? '✦ Refined' : '🧬 Fused'}</span>` : ''}
         <span class="ots-stats ${bigNum(shownAttack(card), shownHealth(card)) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">⚔️ ${shownAttack(card)} · ❤️ ${shownHealth(card)}</span>
       </div>
       ${locked
@@ -3803,7 +3915,7 @@ function onlinePickingHtml() {
       <p class="muted" style="font-size:13px">Tap a card to add it to your team. Tap a chosen card to take it out.</p>
       <div class="pick-grid">
         ${owned
-          .map((card) => pickCardHtml(card, `data-action="online-team-toggle" data-card="${card.id}" ${draft.includes(card.id) ? 'selected' : ''}`))
+          .map((card) => pickCardHtml(card, `data-action="online-team-toggle" data-card="${card.id}" ${draft.includes(card.id) ? 'selected' : ''}`, nicknameFor(profile, card.id)))
           .join('')}
       </div>
     </section>`;
@@ -3820,10 +3932,11 @@ function onlineRosterHtml(battle, players, winnerRole) {
     const loserSide = winnerRole && role !== winnerRole;
     const chips = ids
       .map((id, index) => {
-        const card = getCard(id);
-        const name = card ? card.name : id;
+        const card = getCard(id) || fusionFor(profile, id);
+        const name = card ? card.name : 'Fused card';
+        const nick = role === myRole ? nicknameFor(profile, id) : '';
         const state = loserSide ? 'out' : index < activeIndex ? 'out' : index === activeIndex ? 'active' : 'waiting';
-        return `<span class="online-team-chip ${state}">${esc(name)}</span>`;
+        return `<span class="online-team-chip ${state}">${esc(name)}${nick ? ` <span class="nick-inline">“${esc(nick)}”</span>` : ''}</span>`;
       })
       .join('');
     return `<div class="online-roster"><span class="online-roster-label">${esc(label)}</span><span class="online-roster-cards">${chips}</span></div>`;
@@ -3996,24 +4109,27 @@ function renderOnline() {
       renderOnline();
       return;
     }
-    const owned = collectionRows(profile);
+    const owned = [...collectionRows(profile), ...fusionsFor(profile).map((card) => ({ card, quantity: 1 }))];
     const cards = owned
       .map(({ card, quantity }) => {
-        const disp = effectiveCard(profile, card.id) || card;
-        const special = isSpecialCard(card);
+        const disp = card.fused ? card : effectiveCard(profile, card.id) || card;
+        const special = isSpecialCard(card) || Boolean(card.fused || card.untradable);
         const selected = gift.card === card.id;
+        const nick = nicknameFor(profile, card.id);
         return `
-          <button type="button" class="card-tile r-${card.rarity} ${selected ? 'selected' : ''} ${disp.ascended ? 'ascended' : disp.evolved ? 'evolved' : ''} ${special ? 'trade-special' : ''}"
+          <button type="button" class="card-tile r-${card.rarity} ${selected ? 'selected' : ''} ${disp.ascended ? 'ascended' : disp.evolved ? 'evolved' : ''} ${card.fused ? 'fused-card' : ''} ${special ? 'trade-special' : ''}"
             data-action="gift-pick" data-card="${card.id}">
             <span class="ct-art"><img src="${esc(disp.image)}" alt="" loading="lazy" decoding="async"></span>
             <span class="ct-name">${esc(isLoserCard(card) ? shownName(card) : disp.name)}</span>
-            ${hasForm(disp) ? `<span class="ct-level">${formLabel(disp.level, disp.stage)}</span>` : ''}
-            <span class="ct-qty">${special ? 'Not giftable' : `×${quantity}`}</span>
+            ${nick ? `<span class="ct-nick">“${esc(nick)}”</span>` : ''}
+            ${hasForm(disp) ? `<span class="ct-level">${formLabel(disp.level, disp.stage)}</span>` : card.fused ? `<span class="ct-level">${card.refined ? '✦ Refined' : '🧬 Fused'}</span>` : ''}
+            <span class="ct-qty">${card.fused ? 'Not giftable' : special ? 'Not giftable' : `×${quantity}`}</span>
           </button>`;
       })
       .join('');
     const picked = gift.card ? effectiveCard(profile, gift.card) : null;
-    const pickedLabel = gift.card ? tradeCardName(gift.card, picked ? picked.stage : 1) : 'Pick a card';
+    const pickedNick = gift.card ? nicknameFor(profile, gift.card) : '';
+    const pickedLabel = gift.card ? `${tradeCardName(gift.card, picked ? picked.stage : 1)}${pickedNick ? ` “${pickedNick}”` : ''}` : 'Pick a card';
     const ready = Boolean(gift.card) && !gift.busy;
     view.innerHTML = `
       <div class="battle-top"><div class="bt-title">🎁 Gift to ${esc(gift.friend)}</div></div>
@@ -4044,19 +4160,21 @@ function renderOnline() {
       renderOnline();
       return;
     }
-    const owned = collectionRows(profile);
+    const owned = [...collectionRows(profile), ...fusionsFor(profile).map((card) => ({ card, quantity: 1 }))];
     const mine = owned
       .map(({ card, quantity }) => {
-        const disp = effectiveCard(profile, card.id) || card;
-        const special = isSpecialCard(card);
+        const disp = card.fused ? card : effectiveCard(profile, card.id) || card;
+        const special = isSpecialCard(card) || Boolean(card.fused || card.untradable);
         const selected = trade.giveCard === card.id;
+        const nick = nicknameFor(profile, card.id);
         return `
-          <button type="button" class="card-tile r-${card.rarity} ${selected ? 'selected' : ''} ${disp.ascended ? 'ascended' : disp.evolved ? 'evolved' : ''} ${special ? 'trade-special' : ''}"
+          <button type="button" class="card-tile r-${card.rarity} ${selected ? 'selected' : ''} ${disp.ascended ? 'ascended' : disp.evolved ? 'evolved' : ''} ${card.fused ? 'fused-card' : ''} ${special ? 'trade-special' : ''}"
             data-action="trade-pick-give" data-card="${card.id}">
             <span class="ct-art"><img src="${esc(disp.image)}" alt="" loading="lazy" decoding="async"></span>
             <span class="ct-name">${esc(isLoserCard(card) ? shownName(card) : disp.name)}</span>
-            ${hasForm(disp) ? `<span class="ct-level">${formLabel(disp.level, disp.stage)}</span>` : ''}
-            <span class="ct-qty">${special ? 'Not tradable' : `×${quantity}`}</span>
+            ${nick ? `<span class="ct-nick">“${esc(nick)}”</span>` : ''}
+            ${hasForm(disp) ? `<span class="ct-level">${formLabel(disp.level, disp.stage)}</span>` : card.fused ? `<span class="ct-level">${card.refined ? '✦ Refined' : '🧬 Fused'}</span>` : ''}
+            <span class="ct-qty">${card.fused ? 'Not tradable' : special ? 'Not tradable' : `×${quantity}`}</span>
           </button>`;
       })
       .join('');
@@ -4067,20 +4185,24 @@ function renderOnline() {
         const selected = trade.wantCard === item.id;
         const special = item.tradable === false || isSpecialCard(card);
         const stage = Number(item.stage) || 1;
+        const friendNick = item.nickname || '';
         return `
           <button type="button" class="card-tile r-${card.rarity} ${selected ? 'selected' : ''} ${stage === ASCEND_STAGE ? 'ascended' : stage > 1 ? 'evolved' : ''} ${special ? 'trade-special' : ''}"
             data-action="trade-pick-want" data-card="${card.id}">
             <span class="ct-art"><img src="${esc(tradeCardImage(item.id, stage))}" alt="" loading="lazy" decoding="async"></span>
             <span class="ct-name">${esc(isLoserCard(card) ? shownName(card) : tradeCardName(item.id, stage))}</span>
+            ${friendNick ? `<span class="ct-nick">“${esc(friendNick)}”</span>` : ''}
             ${stage > 1 ? `<span class="ct-level">${tradeStageLabel(stage)}</span>` : ''}
             <span class="ct-qty">${special ? 'Not tradable' : `×${item.quantity}`}</span>
           </button>`;
       })
       .join('');
     const myPick = trade.giveCard ? effectiveCard(profile, trade.giveCard) : null;
-    const giveLabel = trade.giveCard ? tradeCardName(trade.giveCard, myPick ? myPick.stage : 1) : 'Pick a card';
+    const giveNick = trade.giveCard ? nicknameFor(profile, trade.giveCard) : '';
+    const giveLabel = trade.giveCard ? `${tradeCardName(trade.giveCard, myPick ? myPick.stage : 1)}${giveNick ? ` “${giveNick}”` : ''}` : 'Pick a card';
     const theirPick = trade.friendCards.find((item) => item.id === trade.wantCard);
-    const wantLabel = trade.wantCard ? tradeCardName(trade.wantCard, theirPick ? theirPick.stage : 1) : 'Pick a card';
+    const wantNick = (theirPick && theirPick.nickname) || '';
+    const wantLabel = trade.wantCard ? `${tradeCardName(trade.wantCard, theirPick ? theirPick.stage : 1)}${wantNick ? ` “${wantNick}”` : ''}` : 'Pick a card';
     const ready = Boolean(trade.giveCard && trade.wantCard) && !trade.busy;
     view.innerHTML = `
       <div class="battle-top"><div class="bt-title">🔁 Trade with ${esc(trade.friend)}</div></div>
@@ -4862,6 +4984,209 @@ async function shopBuyExtraRips() {
 }
 
 // ---------------------------------------------------------------------------
+// Card fusion screen
+// ---------------------------------------------------------------------------
+
+function fusionEligible() {
+  return collectionRows(profile)
+    .map(({ card, quantity }) => ({ card, quantity, disp: effectiveCard(profile, card.id) || card }))
+    .filter(({ card }) => (profile.levels[card.id] ?? 1) >= MAX_LEVEL);
+}
+
+function fusionSlotHtml(slot, cardId) {
+  const label = slot === 'first' ? 'Card 1' : 'Card 2';
+  const base = cardId ? getCard(cardId) : null;
+  const card = base ? effectiveCard(profile, base.id) || base : null;
+  const active = fusionPick.slot === slot;
+  if (!card) {
+    return `<button type="button" class="fusion-slot ${active ? 'active' : ''}" data-action="fusion-slot" data-slot="${slot}">
+      <small>${label}</small><b>Empty</b><span class="fusion-slot-sub">Tap, then pick a card</span>
+    </button>`;
+  }
+  const nick = nicknameFor(profile, card.id);
+  return `<button type="button" class="fusion-slot ${active ? 'active' : ''}" data-action="fusion-slot" data-slot="${slot}">
+    <small>${label}</small>
+    <b>${esc(card.name)}</b>
+    ${nick ? `<span class="fusion-slot-nick">“${esc(nick)}”</span>` : ''}
+    <span class="fusion-slot-sub">Lv ${MAX_LEVEL} · ${esc(rarityLabel(card.rarity))}</span>
+  </button>`;
+}
+
+function renderFusion() {
+  const eligible = fusionEligible();
+  if (fusionPick.first && !profile.collection[fusionPick.first]) fusionPick.first = '';
+  if (fusionPick.second && !profile.collection[fusionPick.second]) fusionPick.second = '';
+  const first = fusionPick.first;
+  const second = fusionPick.second;
+  const coins = profile.coins;
+  const plan = first && second ? fusionPlan(profile, first, second) : null;
+  let previewHtml = '<p class="muted fusion-wait">Pick two level 5 cards to see the result.</p>';
+  if (plan && !plan.ok) {
+    previewHtml = `<p class="online-error">${esc(fusionErrorText(plan.error))}</p>`;
+  } else if (plan && plan.ok) {
+    const short = Math.max(0, FUSION_COST - coins);
+    previewHtml = `
+      <div class="fusion-preview">${cardFaceHtml(plan.card)}</div>
+      <p class="fusion-cost"><b>Cost:</b> ${FUSION_COST} 🪙 ${short > 0 ? `<span class="fusion-short">· need ${short} more coins</span>` : `· you have ${coins} 🪙`}</p>
+      <p class="shop-help">${plan.refined
+        ? 'Same card: the result keeps this card as a Refined card, with one tier up (Divine stays Divine) and a stat boost.'
+        : 'Two different cards: the new card combines both cards attack and health, and gets one move from each parent.'} Both cards are used up. New tier: <b>${esc(rarityLabel(plan.card.rarity))}</b>.</p>
+      <button type="button" class="btn primary big" data-action="fusion-confirm" ${fusionBusy || short > 0 ? 'disabled' : ''}>${fusionBusy ? 'Fusing…' : `Fuse · ${FUSION_COST} 🪙`}</button>`;
+  }
+  const tiles = eligible
+    .map(({ card, disp }) => {
+      const inFirst = fusionPick.first === card.id;
+      const inSecond = fusionPick.second === card.id;
+      const tag = inFirst && inSecond ? 'A+B' : inFirst ? 'A' : inSecond ? 'B' : '';
+      return pickCardHtml(
+        disp,
+        `data-action="fusion-pick" data-card="${card.id}" ${tag ? 'selected' : ''}`,
+        nicknameFor(profile, card.id),
+        tag,
+      );
+    })
+    .join('');
+  view.innerHTML = `
+    <div class="battle-top">
+      <div class="bt-title">🧬 Card fusion</div>
+      <div class="spacer"></div>
+      <span class="chip">🪙 <b>${coins}</b></span>
+    </div>
+    ${fusionError ? `<p class="online-error">${esc(fusionError)}</p>` : ''}
+    <section class="panel stack">
+      <div class="section-title">1. Pick two level ${MAX_LEVEL} cards</div>
+      <p class="shop-help">Fuse two level ${MAX_LEVEL} cards you own into one stronger card. Both cards are used up. Same card needs 2 copies and becomes a <b>Refined</b> card. Two different cards make a new <b>Fused</b> card with both moves. Fused cards are untradable, cannot be fused again, are not in packs and do not count for the 1580 card set.</p>
+      <div class="fusion-slots">${fusionSlotHtml('first', first)}${fusionSlotHtml('second', second)}</div>
+      ${first || second ? '<button type="button" class="btn small ghost fusion-reset" data-action="fusion-reset">Reset picks</button>' : ''}
+    </section>
+    <section class="panel stack">
+      <div class="section-title">2. Result · ${FUSION_COST} 🪙</div>
+      ${previewHtml}
+    </section>
+    <section class="panel stack">
+      <div class="section-title">Your level ${MAX_LEVEL} cards</div>
+      ${eligible.length === 0
+        ? '<p class="muted">No level 5 cards yet. Upgrade cards to level 5 in Cards first.</p>'
+        : `<p class="muted" style="font-size:13px">Tap a card to put it in the active slot. Tap Card 1 or Card 2 to switch slots.${fusionPick.slot === 'second' ? ' Next pick goes to Card 2.' : ' Next pick goes to Card 1.'}</p>
+           <div class="pick-grid">${tiles}</div>`}
+    </section>`;
+}
+
+function fusionPickCard(cardId) {
+  const card = getCard(cardId);
+  if (!card) return;
+  if ((profile.levels[cardId] ?? 1) < MAX_LEVEL) {
+    toast(`Both cards must be level ${MAX_LEVEL}.`);
+    return;
+  }
+  const active = fusionPick.slot === 'second' ? 'second' : 'first';
+  const other = active === 'first' ? 'second' : 'first';
+  if (fusionPick[other] === cardId && fusionPick[active] !== cardId) {
+    if ((profile.collection[cardId] ?? 0) < 2) {
+      toast('You need 2 copies of that card to fuse it with itself.');
+      return;
+    }
+  }
+  fusionPick[active] = cardId;
+  if (!fusionPick[other]) fusionPick.slot = other;
+  fusionError = '';
+  renderFusion();
+}
+
+async function fusionConfirm() {
+  if (fusionBusy) return;
+  const { first, second } = fusionPick;
+  if (!first || !second) {
+    toast('Pick two cards to fuse.');
+    return;
+  }
+  const plan = fusionPlan(profile, first, second);
+  if (!plan.ok) {
+    toast(fusionErrorText(plan.error));
+    return;
+  }
+  if (profile.coins < FUSION_COST) {
+    toast('Not enough coins.');
+    return;
+  }
+  if (!auth || !auth.token) {
+    fusionError = 'Fusion needs internet. Connect and try again.';
+    toast(fusionError);
+    renderFusion();
+    return;
+  }
+  fusionBusy = true;
+  fusionError = '';
+  renderFusion();
+  const token = auth.token;
+  let result = null;
+  try {
+    result = await onlineClient.fuseCards(token, first, second, newPurchaseId('fuse'));
+  } catch {
+    result = null;
+  }
+  if (!auth || auth.token !== token) return;
+  fusionBusy = false;
+  if (!result || !result.ok) {
+    if (result && result.error === 'bad_session') {
+      handleBadSession(token);
+      return;
+    }
+    if (result && result.error === 'account_locked') {
+      if (auth) enterLockedState(auth.username);
+      return;
+    }
+    fusionError =
+      result && result.error === 'offline'
+        ? 'Fusion needs internet. Connect and try again.'
+        : (result && result.message) || ONLINE_MESSAGES.server_error;
+    toast(fusionError);
+    renderFusion();
+    return;
+  }
+  if (result.progress) applyServerProgress(result.progress);
+  const card = result.fusion || result.result || result.card;
+  fusionPick = { first: '', second: '', slot: 'first' };
+  fusionError = '';
+  fusionReveal = { card, refined: Boolean(result.refined || (card && card.refined)) };
+  renderFusion();
+  showFusionRevealOverlay();
+}
+
+function showFusionRevealOverlay() {
+  if (!fusionReveal || !fusionReveal.card) return;
+  const { card, refined } = fusionReveal;
+  overlay.className = 'overlay';
+  overlay.innerHTML = `
+    <div class="overlay-panel narrow fusion-reveal">
+      <div class="rip-title">${refined ? '✦ Refined!' : '🧬 Fusion!'}</div>
+      <div class="fusion-pop">${cardFaceHtml(card)}</div>
+      <p class="muted">${refined ? 'Your card was refined into a stronger form.' : 'A new fused card joined your collection.'} It is untradable and cannot be fused again.</p>
+      <div class="rip-actions">
+        <button type="button" class="btn primary big" data-action="fusion-done">OK</button>
+      </div>
+    </div>`;
+  const el =
+    typeof overlay.querySelector === 'function'
+      ? overlay.querySelector('.fusion-pop .card-face') || overlay.querySelector('.fusion-pop')
+      : null;
+  playFusionFx(el, card.rarity);
+}
+
+function saveNickname(cardId, raw) {
+  const result = setNickname(profile, cardId, raw);
+  if (!result.ok) {
+    toast(result.error === 'card_not_owned' ? 'You do not own that card.' : 'That card is not here.');
+    return;
+  }
+  profile = normalizeProfile(result.profile);
+  saveProfile();
+  toast(result.nickname ? `Nickname saved: “${result.nickname}”` : 'Nickname cleared.');
+  if (tab === 'collection') renderCollection();
+  if (overlay && !overlay.classList.contains('hidden')) openCardDetail(cardId);
+}
+
+// ---------------------------------------------------------------------------
 // Leaderboard
 // ---------------------------------------------------------------------------
 
@@ -5230,6 +5555,17 @@ function renderProfile() {
     </section>
 
     <section class="panel" style="margin-top:14px">
+      <div class="section-title">Fusion and nicknames</div>
+      <ul class="help-list">
+        <li><b>Card fusion:</b> both cards must be owned and at <b>level ${MAX_LEVEL}</b>. The two cards are used up. Fusion costs <b>${FUSION_COST} coins</b>. Fusion is on the Fusion tab next to the Shop.</li>
+        <li><b>Same card:</b> needs <b>2 copies</b>. The result keeps that card as a <b>Refined</b> card with a tier up one step (Common up to Divine; Divine stays Divine) and a stat boost (+${REFINED_ATTACK_BONUS} attack, +${REFINED_HEALTH_BONUS} health).</li>
+        <li><b>Two different cards:</b> a new <b>Fused</b> card with combined attack and health, a tier up one step, and one move (ability) from each parent. Each move can be used once per battle.</li>
+        <li><b>Fused cards are bonus cards:</b> they show in the binder, work in battles, story and online teams, are untradable and cannot be gifted, cannot be fused again, are not in packs and do not count for the 1580 card set.</li>
+        <li><b>Nicknames:</b> in a card's detail view, give any card you own a nickname of <b>1 to ${NICKNAME_MAX} characters</b> (plain text, trimmed). It shows next to the card name in the binder, detail view, battle screen, team picker and trade list. An empty nickname resets to the real card name. Nicknames never change trades or story text.</li>
+      </ul>
+    </section>
+
+    <section class="panel" style="margin-top:14px">
       <div class="section-title">Updates</div>
       ${webUpdates
         ? `<div class="update-row">
@@ -5463,6 +5799,21 @@ function handleViewClick(event) {
     case 'shop-rip':
       shopBuyExtraRips();
       break;
+    case 'fusion-pick':
+      fusionPickCard(el.dataset.card);
+      break;
+    case 'fusion-slot':
+      fusionPick.slot = el.dataset.slot === 'second' ? 'second' : 'first';
+      renderFusion();
+      break;
+    case 'fusion-reset':
+      fusionPick = { first: '', second: '', slot: 'first' };
+      fusionError = '';
+      renderFusion();
+      break;
+    case 'fusion-confirm':
+      fusionConfirm();
+      break;
     case 'leaderboard-board':
       leaderboard.board = LEADERBOARD_BOARDS.some((b) => b.id === el.dataset.board) ? el.dataset.board : 'wins';
       renderLeaderboard();
@@ -5574,6 +5925,19 @@ async function handleOverlayClick(event) {
       hideOverlay();
       shopReveal = null;
       render();
+      break;
+    case 'fusion-done':
+      hideOverlay();
+      fusionReveal = null;
+      render();
+      break;
+    case 'nickname-save': {
+      const input = typeof document !== 'undefined' ? document.getElementById('nickInput') : null;
+      saveNickname(el.dataset.card, input ? input.value : '');
+      break;
+    }
+    case 'nickname-clear':
+      saveNickname(el.dataset.card, '');
       break;
     case 'rip-again':
       hideOverlay();

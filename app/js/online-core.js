@@ -73,6 +73,7 @@ import {
   shopBulkDiscount,
   variantRank,
 } from './shop.js';
+import { FUSION_COST, fuseCards, fusionFor, isFusionId, nicknameFor } from './fusion.js';
 import { buildLeaderboard, buildSeasonLeaderboard, leaderboardStats } from './leaderboard.js';
 import {
   MAX_SEASON_HISTORY,
@@ -174,6 +175,14 @@ export const ERROR_MESSAGES = {
   purchase_used: 'This purchase was already done.',
   bad_purchase: 'That purchase is not valid.',
   bad_pack_count: 'Choose 1, 5 or 10 packs.',
+  need_two_cards: 'Pick two cards to fuse.',
+  cannot_fuse_fused: 'A fused card cannot be fused again.',
+  cannot_fuse_special: 'Special cards cannot be fused.',
+  need_two_copies: 'You need 2 copies of the same card to fuse it with itself.',
+  need_max_level: 'Both cards must be level 5 to fuse.',
+  bad_fusion: 'That fusion is not valid.',
+  fusion_not_tradable: 'Fused cards cannot be traded.',
+  fusion_not_giftable: 'Fused cards cannot be gifted.',
   variant_owned: 'You already have this variant.',
   card_not_variantable: 'That card cannot get a variant.',
   account_locked: 'This account is locked.',
@@ -1941,9 +1950,9 @@ export async function saveAccountProgress(
   if (await accountIsLocked(store, key)) return lockedResult();
   await store.touchPresence(key, now);
   const prevRow = await store.getProgress(key);
-  // Variants are owned by the server: a save from a device can never add or
-  // change a variant. Only shop purchases set them.
-  const incoming = { ...normalizeProfile(raw), variants: {} };
+  // Variants and fused cards are owned by the server: a save from a device can
+  // never add or change them. Only shop purchases and /api/fusion set them.
+  const incoming = { ...normalizeProfile(raw), variants: {}, fusions: [] };
   let next = incoming;
   if (!reset) {
     const savedVariants = normalizeProfile(prevRow ? prevRow.profile : null).variants;
@@ -2649,8 +2658,11 @@ export async function pickCard(
   const savedRow = await store.getProgress(usernameKey(me.name));
   const savedProfile = normalizeProfile(savedRow ? savedRow.profile : null);
   const ownedProfile = ownedProfileFor(me.name, savedProfile);
-  const ownedCount = CARDS.filter((card) => (ownedProfile.collection[card.id] ?? 0) > 0).length;
-  if (ownedCount < ONLINE_TEAM_SIZE) return fail('need_three_cards');
+  const ownedIds = new Set(
+    CARDS.filter((card) => (ownedProfile.collection[card.id] ?? 0) > 0).map((card) => card.id),
+  );
+  for (const fused of ownedProfile.fusions) ownedIds.add(fused.id);
+  if (ownedIds.size < ONLINE_TEAM_SIZE) return fail('need_three_cards');
 
   // Accept a 3-card array only. The old single-card request is refused with a plain message.
   const rawTeam = Array.isArray(cardIds) ? cardIds : Array.isArray(cardId) ? cardId : null;
@@ -2660,13 +2672,17 @@ export async function pickCard(
 
   const cards = [];
   for (const id of team) {
-    const card = getCard(id);
+    const base = getCard(id);
+    const fused = base ? null : fusionFor(ownedProfile, id);
+    const card = base || fused;
     if (!card) return fail('bad_team');
-    // Only Freddie_Mercury can fight with the Untouchable band cards, and only
-    // Sushi can fight with the loser card.
-    if (card.rarity === 'untouchable' && !isFreddieUsername(me.name)) return fail('bad_card');
-    if (card.id === SUSHI_CARD_ID && !isSushiUsername(me.name)) return fail('bad_card');
-    if (!((ownedProfile.collection[card.id] ?? 0) > 0)) return fail('bad_card');
+    if (base) {
+      // Only Freddie_Mercury can fight with the Untouchable band cards, and only
+      // Sushi can fight with the loser card.
+      if (card.rarity === 'untouchable' && !isFreddieUsername(me.name)) return fail('bad_card');
+      if (card.id === SUSHI_CARD_ID && !isSushiUsername(me.name)) return fail('bad_card');
+      if (!((ownedProfile.collection[card.id] ?? 0) > 0)) return fail('bad_card');
+    }
     cards.push(card);
   }
 
@@ -2674,7 +2690,12 @@ export async function pickCard(
   if (!room.players[opponentRole]) return fail('waiting');
 
   me.team = team;
-  me.cards = team.map((id) => battleCard(ownedProfile, id));
+  me.cards = team.map((id) => {
+    const card = battleCard(ownedProfile, id);
+    if (!card) return card;
+    // A nickname is for the screen only. The real card name stays in the battle log.
+    return { ...card, nickname: nicknameFor(ownedProfile, id) };
+  });
   me.confirmed = true;
   me.lastSeen = now;
   room.expiresAt = Math.max(room.expiresAt, now + ROOM_TTL_MS);
@@ -2857,6 +2878,7 @@ function tradeOfferFromRow(row) {
 
 /** A card that can be traded: a real card that is not one of the special cards. */
 function tradableCard(cardId) {
+  if (isFusionId(cardId) && !getCard(cardId)) return fail('fusion_not_tradable');
   const card = getCard(cardId);
   if (!card) return fail('bad_card');
   if (isSpecialCard(card)) return fail('card_not_tradable');
@@ -2865,6 +2887,7 @@ function tradableCard(cardId) {
 
 /** A card that can be gifted: the same special-card rule as trading. */
 function giftableCard(cardId) {
+  if (isFusionId(cardId) && !getCard(cardId)) return fail('fusion_not_giftable');
   const card = getCard(cardId);
   if (!card) return fail('bad_card');
   if (isSpecialCard(card)) return fail('card_not_giftable');
@@ -2902,7 +2925,7 @@ function tradedCardName(cardId, stage) {
   return card.name;
 }
 
-function tradeOfferView(offer, fromName, toName) {
+function tradeOfferView(offer, fromName, toName, nicknames = {}) {
   return {
     id: offer.id,
     from: fromName,
@@ -2910,9 +2933,11 @@ function tradeOfferView(offer, fromName, toName) {
     giveCard: offer.giveCard,
     giveStage: offer.giveStage || 1,
     giveName: tradedCardName(offer.giveCard, offer.giveStage || 1),
+    giveNickname: String(nicknames.giveNickname || ''),
     wantCard: offer.wantCard,
     wantStage: offer.wantStage || 1,
     wantName: tradedCardName(offer.wantCard, offer.wantStage || 1),
+    wantNickname: String(nicknames.wantNickname || ''),
     createdAt: offer.createdAt,
     expiresAt: offer.expiresAt,
   };
@@ -3131,7 +3156,13 @@ export async function createTradeOffer(
     expiresAt: now + TRADE_TTL_MS,
   };
   await store.putTradeOffer(offer);
-  return { ok: true, offer: tradeOfferView(offer, fromName, toName) };
+  return {
+    ok: true,
+    offer: tradeOfferView(offer, fromName, toName, {
+      giveNickname: nicknameFor(mine, give.card.id),
+      wantNickname: nicknameFor(theirs, want.card.id),
+    }),
+  };
 }
 
 /** The signed-in player's open trade offers: incoming (to accept or decline) and outgoing. */
@@ -3143,6 +3174,7 @@ export async function getTradeOffers(store, { token, now = Date.now() } = {}) {
   await store.touchPresence(key, now);
   await store.pruneTradeOffers(now);
   const rows = await store.listTradeOffers(key);
+  const mine = await accountProfile(store, key);
   const incoming = [];
   const outgoing = [];
   for (const offer of rows) {
@@ -3150,11 +3182,25 @@ export async function getTradeOffers(store, { token, now = Date.now() } = {}) {
     if (offer.toKey === key) {
       // eslint-disable-next-line no-await-in-loop
       const fromName = (await store.getName(offer.fromKey)) || 'Player';
-      incoming.push(tradeOfferView(offer, fromName, me));
+      // eslint-disable-next-line no-await-in-loop
+      const theirs = await accountProfile(store, offer.fromKey);
+      incoming.push(
+        tradeOfferView(offer, fromName, me, {
+          giveNickname: nicknameFor(theirs, offer.giveCard),
+          wantNickname: nicknameFor(mine, offer.wantCard),
+        }),
+      );
     } else if (offer.fromKey === key) {
       // eslint-disable-next-line no-await-in-loop
       const toName = (await store.getName(offer.toKey)) || 'Player';
-      outgoing.push(tradeOfferView(offer, me, toName));
+      // eslint-disable-next-line no-await-in-loop
+      const theirs = await accountProfile(store, offer.toKey);
+      outgoing.push(
+        tradeOfferView(offer, me, toName, {
+          giveNickname: nicknameFor(mine, offer.giveCard),
+          wantNickname: nicknameFor(theirs, offer.wantCard),
+        }),
+      );
     }
   }
   return { ok: true, incoming, outgoing };
@@ -3181,6 +3227,7 @@ export async function getFriendCollection(store, { token, name: rawName, now = D
     quantity,
     stage: cardStage(profile, card.id),
     tradable: !isSpecialCard(card),
+    nickname: nicknameFor(profile, card.id),
   }));
   return { ok: true, name: friendName, cards };
 }
@@ -3709,6 +3756,51 @@ export async function buyShopExtraRips(store, { token, purchaseId, now = Date.no
   });
 }
 
+/**
+ * Fuse two max level cards on the signed-in account. Every rule is checked on
+ * the server from the saved profile: both cards owned, both level 5, same card
+ * needs 2 copies, no fused card, 500 coins. One purchase id (shop_purchases)
+ * makes a double tap or replay harmless; the progress row is changed with the
+ * same compare-and-set loop as shop buys. The fused card is stored in the save.
+ */
+export async function performFusion(
+  store,
+  { token, cardA, cardB, purchaseId, now = Date.now(), rng = Math.random } = {},
+) {
+  const a = typeof cardA === 'string' ? cardA : '';
+  const b = typeof cardB === 'string' ? cardB : '';
+  if (!a || !b) return fail('bad_fusion');
+  return runShopPurchase(store, {
+    token,
+    purchaseId,
+    item: { kind: 'fusion', cost: FUSION_COST },
+    now,
+    prepare: (current) => {
+      const tokenPart = String(randomToken(rng))
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '')
+        .slice(0, 20);
+      const id = `fusion-${tokenPart || Math.floor(Number(now) || 1).toString(36)}`;
+      const applied = fuseCards(current, { cardA: a, cardB: b, id, now });
+      if (!applied.ok) {
+        return { ok: false, error: applied.error === 'unknown_card' ? 'bad_fusion' : applied.error };
+      }
+      return {
+        ok: true,
+        next: applied.profile,
+        result: {
+          fusion: applied.card,
+          result: applied.card,
+          card: applied.card,
+          cost: FUSION_COST,
+          same: applied.same,
+          refined: applied.refined,
+        },
+      };
+    },
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Leaderboard and monthly seasons
 // ---------------------------------------------------------------------------
@@ -4209,6 +4301,18 @@ export async function handleOnlineRequest(request, store, options = {}) {
         token: body.token,
         purchaseId: body.purchaseId,
         now,
+      });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/fusion') {
+      const body = await readJson(request);
+      const result = await performFusion(store, {
+        token: body.token,
+        cardA: body.cardA,
+        cardB: body.cardB,
+        purchaseId: body.purchaseId,
+        now,
+        rng,
       });
       return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
     }

@@ -876,3 +876,5 @@ the band members.
 
 MIT. The four band photographs: CC BY-SA 3.0 for Freddie Mercury, Brian May and John Deacon;
 public domain in the United States for Roger Taylor (see the credits above).
+
+1.35.0 adds card fusion (Fusion tab next to the Shop, level 5 cards, 500 coins, server checked with a purchase-style id in D1; fused cards are bonus cards in the save) and card nicknames (1-16 plain-text characters per owned card, stored in the save and shown in the binder, detail view, battle screen, team picker and trade list). Rules live in `app/js/fusion.js`; server checks are `performFusion` in `app/js/online-core.js` (`POST /api/fusion`); tests are in `test/fusion.test.js`.

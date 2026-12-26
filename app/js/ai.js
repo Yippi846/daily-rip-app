@@ -18,7 +18,7 @@ export const PLAYER_ID = 'p1';
  * Keeps the same difficulty and the same player card (if it is still owned).
  */
 export function rematchSetup(setup, ownedCardIds = []) {
-  const owned = (ownedCardIds || []).filter((id) => Boolean(getCard(id)));
+  const owned = (ownedCardIds || []).filter((id) => typeof id === 'string' && Boolean(id));
   const known = DIFFICULTIES.some((d) => d.id === setup?.difficulty);
   const difficulty = known ? setup.difficulty : 'normal';
   const cardId = owned.includes(setup?.p1CardId) ? setup.p1CardId : (owned[0] ?? null);
@@ -92,8 +92,9 @@ function bestMove(battle, aiId) {
   const foe = otherSide(battle, aiId);
   const myCard = sideCard(me);
   const foeCard = sideCard(foe);
-  const ability = myCard.ability;
-  const canAbility = !me.ability_used;
+  const abilities = [];
+  if (!me.ability_used && myCard.ability) abilities.push({ ability: myCard.ability, action: 'ability' });
+  if (!me.ability2_used && myCard.secondAbility) abilities.push({ ability: myCard.secondAbility, action: 'ability2' });
 
   const boost = Number.isFinite(me.boost) ? me.boost : 0;
   const rawAttack = myCard.attack + boost;
@@ -118,35 +119,37 @@ function bestMove(battle, aiId) {
   // 1. Finish the foe now if an attack does it.
   if (attackKills) return 'attack';
 
-  if (canAbility) {
+  for (const entry of abilities) {
+    const ability = entry.ability;
+    const abilityAction = entry.action;
     const abilityDamage = Math.max(0, ability.value - foe.shield);
 
     if (ability.type === 'stun') {
       // A stun gives a free extra turn. Use it while the foe is not stunned.
-      if (!foe.skip) return 'ability';
+      if (!foe.skip) return abilityAction;
     }
 
     if (ability.type === 'drain') {
       // Free damage that also heals. Use it when it finishes the foe, heals us
       // or gets through the shield.
-      if (abilityDamage >= foe.hp) return 'ability';
-      if (me.hp < me.max_hp && abilityDamage > 0) return 'ability';
-      if (foe.shield < ability.value) return 'ability';
+      if (abilityDamage >= foe.hp) return abilityAction;
+      if (me.hp < me.max_hp && abilityDamage > 0) return abilityAction;
+      if (foe.shield < ability.value) return abilityAction;
     }
 
     if (ability.type === 'boost') {
       // Boost the next attack. Only when more damage is useful.
-      if (foe.hp > attackDamage) return 'ability';
+      if (foe.hp > attackDamage) return abilityAction;
     }
 
     if (ability.type === 'shield') {
       const foeHit = Math.max(1, foeCard.attack + foe.boost);
-      if (me.shield === 0 && foeHit >= 2) return 'ability';
+      if (me.shield === 0 && foeHit >= 2) return abilityAction;
     }
 
     if (ability.type === 'heal') {
       const missing = me.max_hp - me.hp;
-      if (missing >= Math.min(2, ability.value)) return 'ability';
+      if (missing >= Math.min(2, ability.value)) return abilityAction;
     }
   }
 
@@ -161,6 +164,7 @@ function legalActions(battle, aiId) {
   }
   const actions = ['attack', 'pass'];
   if (!me.ability_used) actions.push('ability');
+  if (!me.ability2_used && card && card.secondAbility) actions.push('ability2');
   return actions;
 }
 
@@ -203,6 +207,7 @@ export function chooseAiAction(battle, aiId = AI_ID, difficulty = 'normal', rng 
   if (difficulty === 'easy') {
     const weights = [['attack', 55]];
     if (canAbility) weights.push(['ability', 30]);
+    if (myCard && myCard.secondAbility && !me.ability2_used) weights.push(['ability2', 30]);
     weights.push(['pass', 15]);
     return weightedPick(weights, rng);
   }

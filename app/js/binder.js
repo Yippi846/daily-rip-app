@@ -10,6 +10,7 @@ import {
 } from './cards.js';
 import { normalizeProfile } from './profile.js';
 import { ASCEND_STAGE, evolvedName, upgradesFor } from './upgrade.js';
+import { nicknameFor } from './fusion.js';
 
 export const BINDER_TOTAL = NORMAL_CARDS.length;
 
@@ -46,6 +47,7 @@ export function binderSummary(profile, filters = {}) {
   }
 
   const rows = [];
+  const bonusCount = current.fusions.length;
   for (const card of CARDS) {
     const quantity = Math.max(0, Math.floor(Number(current.collection[card.id]) || 0));
     const isNormal = RARITIES.includes(card.rarity);
@@ -62,12 +64,14 @@ export function binderSummary(profile, filters = {}) {
     if (evolvedFilter === 'evolved' && stage <= 1) continue;
     if (evolvedFilter === 'not-evolved' && stage > 1) continue;
 
+    const nickname = nicknameFor(current, card.id);
     if (query) {
       const names = [card.name];
       if (stage > 1) {
         const evolved = evolvedName(card.id, stage);
         if (evolved) names.push(evolved);
       }
+      if (nickname) names.push(nickname);
       if (!names.some((name) => name.toLowerCase().includes(query))) continue;
     }
 
@@ -79,8 +83,39 @@ export function binderSummary(profile, filters = {}) {
       stage,
       evolved: stage > 1,
       ascended: stage === ASCEND_STAGE,
+      fused: false,
+      refined: false,
+      nickname,
     });
   }
 
-  return { rows, ownedCount, total: BINDER_TOTAL, shown: rows.length };
+  // Fused cards are bonus cards in the binder. They do not add to ownedCount
+  // (the 1580 normal set) and have no catalog number or stage.
+  for (const fused of current.fusions) {
+    if (rarity !== 'all' && fused.rarity !== rarity) continue;
+    if (ownedFilter === 'unowned') continue;
+    if (stageFilter !== 'all') continue;
+    if (evolvedFilter === 'evolved') continue;
+    const nickname = nicknameFor(current, fused.id);
+    if (query) {
+      const names = [fused.name];
+      if (nickname) names.push(nickname);
+      for (const name of fused.parentNames || []) names.push(name);
+      if (!names.some((name) => String(name).toLowerCase().includes(query))) continue;
+    }
+    rows.push({
+      card: fused,
+      quantity: 1,
+      owned: true,
+      number: '★',
+      stage: 1,
+      evolved: false,
+      ascended: false,
+      fused: true,
+      refined: Boolean(fused.refined),
+      nickname,
+    });
+  }
+
+  return { rows, ownedCount, bonusCount, total: BINDER_TOTAL, shown: rows.length };
 }

@@ -208,9 +208,16 @@ export function applyAction(battle, userId, action) {
       line += `. ${foe.name} has ${foe.hp} HP left.`;
       events.push(line);
     }
-  } else if (action === 'ability') {
-    const ability = card.ability;
-    if (me.ability_used) {
+  } else if (action === 'ability' || action === 'ability2') {
+    // Fused cards carry one move (ability) from each parent. Each move can be
+    // used once per battle: 'ability' is the first, 'ability2' is the second.
+    const second = action === 'ability2';
+    const ability = second ? card.secondAbility : card.ability;
+    if (!ability) {
+      return { ok: false, error: `${card.name} has no second ability.`, events, battle };
+    }
+    const usedKey = second ? 'ability2_used' : 'ability_used';
+    if (me[usedKey]) {
       return {
         ok: false,
         error: `${card.name}'s ability "${ability.name}" was already used this battle.`,
@@ -218,7 +225,7 @@ export function applyAction(battle, userId, action) {
         battle,
       };
     }
-    me.ability_used = true;
+    me[usedKey] = true;
 
     switch (ability.type) {
       case 'heal': {

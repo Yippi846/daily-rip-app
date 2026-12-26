@@ -1875,6 +1875,15 @@ export function cardProgress(profile, cardId) {
  * and the same ability (or moves) as the card.
  */
 export function effectiveCard(profile, cardId) {
+  // Fused cards are bonus cards stored in the save, not in the fixed card list.
+  if (!getCard(cardId)) {
+    const list = profile && Array.isArray(profile.fusions) ? profile.fusions : [];
+    for (const fused of list) {
+      if (fused && fused.id === cardId) {
+        return { ...fused, level: 1, stage: 1, evolved: false, ascended: false };
+      }
+    }
+  }
   const info = cardProgress(profile, cardId);
   if (!info) return undefined;
   return {

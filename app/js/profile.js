@@ -7,6 +7,7 @@ import { mergeUpgrades, normalizeUpgrades, statsAt, upgradeSpend, upgradesFor } 
 import { normalizeVariantStyle, variantRank } from './shop.js';
 import { mergeSeasons, normalizeSeasons, seasonForTime } from './seasons.js';
 import { mergeStory, normalizeStory } from './story.js';
+import { mergeNicknames, normalizeFusions, normalizeNicknames } from './fusion.js';
 
 function normalizeVariants(raw) {
   const out = {};
@@ -19,12 +20,13 @@ function normalizeVariants(raw) {
 }
 
 /** The last online team (up to 3 card ids in fight order). Bad ids are dropped. */
-export function normalizeOnlineTeam(raw) {
+export function normalizeOnlineTeam(raw, fusions = []) {
   if (!Array.isArray(raw)) return [];
+  const fusedIds = new Set((Array.isArray(fusions) ? fusions : []).map((card) => card && card.id));
   const ids = [];
   for (const value of raw) {
     const id = typeof value === 'string' ? value : '';
-    if (!id || ids.includes(id) || !getCard(id)) continue;
+    if (!id || ids.includes(id) || (!getCard(id) && !fusedIds.has(id))) continue;
     ids.push(id);
     if (ids.length === 3) break;
   }
@@ -52,6 +54,11 @@ export function defaultProfile() {
     evolved: {},
     // Shop art variants by card id: 'gold' or 'holo'. Border only, no stats.
     variants: {},
+    // Fused cards owned by this player (bonus cards, never in packs or trades).
+    fusions: [],
+    // Card nicknames by card id, plus the time stamp of the last change.
+    nicknames: {},
+    nicknameStamps: {},
     // Time stamp of the last trade that changed each card on this account.
     // A save from another device with an older time stamp cannot bring a
     // traded-away card back or undo a card received in a trade.
@@ -143,6 +150,12 @@ export function normalizeProfile(raw) {
   // Card levels and evolved forms. Band cards and unknown ids are dropped.
   const { levels, evolved } = normalizeUpgrades(raw.levels, raw.evolved);
   const variants = normalizeVariants(raw.variants);
+  // Fused cards are bonus cards stored in this save. Nicknames are kept only for
+  // real cards (catalog cards) and owned fused cards.
+  const fusions = normalizeFusions(raw.fusions);
+  const knownIds = new Set(CARDS.map((card) => card.id));
+  for (const fused of fusions) knownIds.add(fused.id);
+  const { nicknames, nicknameStamps } = normalizeNicknames(raw.nicknames, raw.nicknameStamps, knownIds);
   const ripAllUsed = raw.ripAllUsed === true;
   const onlineWins = Math.max(0, Math.floor(Number(raw.onlineWins) || 0));
   const seasons = normalizeSeasons(raw.seasons);
@@ -165,13 +178,16 @@ export function normalizeProfile(raw) {
     levels,
     evolved,
     variants,
+    fusions,
+    nicknames,
+    nicknameStamps,
     traded,
     gifted,
     ripAllUsed,
     onlineWins,
     seasons,
     story: normalizeStory(raw.story),
-    onlineTeam: normalizeOnlineTeam(raw.onlineTeam),
+    onlineTeam: normalizeOnlineTeam(raw.onlineTeam, fusions),
     record: { wins, losses, streak, bestStreak },
   };
 }
@@ -386,6 +402,8 @@ export function hasProgress(profile) {
     Object.keys(current.levels).length > 0 ||
     Object.keys(current.evolved).length > 0 ||
     Object.keys(current.variants).length > 0 ||
+    current.fusions.length > 0 ||
+    Object.keys(current.nicknames).length > 0 ||
     current.coins > 0 ||
     current.extraRips > 0 ||
     current.lastRipDay !== null ||
@@ -426,6 +444,14 @@ export function mergeProfiles(a, b) {
     const style = variantRank(leftStyle) >= variantRank(rightStyle) ? leftStyle : rightStyle;
     if (style) variants[card.id] = style;
   }
+  // Fused cards are kept from both saves (same id wins once). Nicknames follow
+  // their time stamps, so a cleared nickname stays cleared.
+  const fusedById = new Map();
+  for (const fused of [...left.fusions, ...right.fusions]) {
+    if (fused && fused.id && !fusedById.has(fused.id)) fusedById.set(fused.id, fused);
+  }
+  const fusions = normalizeFusions([...fusedById.values()]);
+  const { nicknames, nicknameStamps } = mergeNicknames(left, right);
   const collection = {};
   const traded = {};
   const gifted = {};
@@ -502,6 +528,9 @@ export function mergeProfiles(a, b) {
     levels,
     evolved,
     variants,
+    fusions,
+    nicknames,
+    nicknameStamps,
     traded,
     gifted,
     ripAllUsed: left.ripAllUsed || right.ripAllUsed,
@@ -552,9 +581,10 @@ export function catalogRows(profile) {
 /** Sort owned cards from strongest to weakest, using real level and stage stats. */
 export function ownedCardsByPower(profile) {
   const current = normalizeProfile(profile);
-  return Object.keys(current.collection)
+  const baseCards = Object.keys(current.collection)
     .map((id) => getCard(id))
-    .filter(Boolean)
+    .filter(Boolean);
+  return [...baseCards, ...current.fusions]
     .map((card) => {
       const { level, stage } = upgradesFor(current, card.id);
       const stats = statsAt(card, level, stage);
