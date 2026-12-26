@@ -54,7 +54,7 @@ const ABILITY_VALUES = {
   divine: { heal: [12], boost: [10], shield: [12], stun: [0], drain: [10] },
 };
 
-const RARITY_COUNTS = { common: 430, rare: 400, epic: 360, legendary: 210, mythic: 60, ancient: 45, celestial: 40, divine: 35 };
+const RARITY_COUNTS = { common: 830, rare: 800, epic: 660, legendary: 370, mythic: 140, ancient: 105, celestial: 90, divine: 85 };
 
 // Attack and health ranges per rarity (unchanged from the original 100 cards).
 const STAT_RANGES = {
@@ -68,11 +68,11 @@ const STAT_RANGES = {
   divine: { attack: [14, 15], health: [49, 52] },
 };
 const FIRST_CARD_COUNT = 100; // the original 100 cards, kept unchanged
-const NEW_CARD_COUNT = 1480;
+const NEW_CARD_COUNT = 2980;
 
-test('card catalog has 1580 normal cards, 4 special Untouchable cards, 1 joke card and 1 season reward card', () => {
-  assert.equal(CARDS.length, 1586);
-  assert.equal(NORMAL_CARDS.length, 1580);
+test('card catalog has 3080 normal cards, 4 special Untouchable cards, 1 joke card and 1 season reward card', () => {
+  assert.equal(CARDS.length, 3086);
+  assert.equal(NORMAL_CARDS.length, 3080);
   assert.equal(SPECIAL_CARDS.length, 4);
   const ids = new Set();
   const names = new Set();
@@ -107,7 +107,7 @@ test('rarity pools match the planned counts', () => {
   const counts = Object.fromEntries(RARITIES.map((rarity) => [rarity, 0]));
   for (const card of NORMAL_CARDS) counts[card.rarity] += 1;
   assert.deepEqual(counts, RARITY_COUNTS);
-  assert.equal(Object.values(counts).reduce((sum, n) => sum + n, 0), 1580);
+  assert.equal(Object.values(counts).reduce((sum, n) => sum + n, 0), 3080);
 });
 
 test('stats stay in a fair band per rarity; the special card is far stronger', () => {
@@ -208,9 +208,9 @@ test('every card has its own picture file, and it is a small JPEG', () => {
   assert.equal(readdirSync(imageDir).length, CARDS.length, 'no extra or missing image files');
 });
 
-test('all 1580 normal cards are valid, unique and inside their rarity ranges', () => {
+test('all 3080 normal cards are valid, unique and inside their rarity ranges', () => {
   assert.equal(NORMAL_CARDS.length, FIRST_CARD_COUNT + NEW_CARD_COUNT);
-  assert.equal(NORMAL_CARDS.length, 1580);
+  assert.equal(NORMAL_CARDS.length, 3080);
   const ids = new Set();
   const names = new Set();
   for (const card of NORMAL_CARDS) {
@@ -231,8 +231,8 @@ test('all 1580 normal cards are valid, unique and inside their rarity ranges', (
     assert.ok(card.emoji && card.ability.name && card.ability.text, `${card.id} missing text`);
     assert.equal(card.moves, undefined, `${card.id} must keep the normal one-ability format`);
   }
-  assert.equal(ids.size, 1580);
-  assert.equal(names.size, 1580);
+  assert.equal(ids.size, 3080);
+  assert.equal(names.size, 3080);
   // The new cards keep the same rarity proportions as the old 100.
   for (const rarity of BASE_RARITIES) {
     const oldCount = { common: 36, rare: 30, epic: 22, legendary: 12 }[rarity];

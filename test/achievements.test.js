@@ -56,7 +56,7 @@ test('achievements list has 25 badges with plain names, descriptions, icons and 
   assert.ok(has('stage3', 1), 'first stage 3 card');
   assert.ok(has('level5', 1), 'level 5 card');
   assert.ok(has('coins', 2500), 'coins earned');
-  for (const target of [50, 150, 300, 1580]) assert.ok(has('cards', target), `cards ${target}`);
+  for (const target of [50, 150, 300, 3080]) assert.ok(has('cards', target), `cards ${target}`);
   assert.ok(has('trade', 1), 'first trade');
   assert.ok(has('onlineWin', 1), 'first online battle win');
   assert.ok(has('daily', 3), 'all dailies in one day');
@@ -275,7 +275,7 @@ test('schema, cache and profile UI hooks are present', () => {
   const server = readFileSync(path.join(root, 'app', 'js', 'online-core.js'), 'utf8');
   assert.ok(schema.includes('CREATE TABLE IF NOT EXISTS achievements'));
   assert.ok(sw.includes("'js/achievements.js'"));
-  assert.ok(sw.includes('daily-rip-web-v47'));
+  assert.ok(sw.includes('daily-rip-web-v48'));
   assert.ok(main.includes('achievementRows') && main.includes('ach-card'));
   assert.ok(css.includes('.ach-card') && css.includes('.ach-progress-text'));
   assert.ok(profileSrc.includes('ripAllUsed') && profileSrc.includes('onlineWins'));

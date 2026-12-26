@@ -5055,7 +5055,7 @@ function renderFusion() {
     ${fusionError ? `<p class="online-error">${esc(fusionError)}</p>` : ''}
     <section class="panel stack">
       <div class="section-title">1. Pick two level ${MAX_LEVEL} cards</div>
-      <p class="shop-help">Fuse two level ${MAX_LEVEL} cards you own into one stronger card. Both cards are used up. Same card needs 2 copies and becomes a <b>Refined</b> card. Two different cards make a new <b>Fused</b> card with both moves. Fused cards are untradable, cannot be fused again, are not in packs and do not count for the 1580 card set.</p>
+      <p class="shop-help">Fuse two level ${MAX_LEVEL} cards you own into one stronger card. Both cards are used up. Same card needs 2 copies and becomes a <b>Refined</b> card. Two different cards make a new <b>Fused</b> card with both moves. Fused cards are untradable, cannot be fused again, are not in packs and do not count for the 3080 card set.</p>
       <div class="fusion-slots">${fusionSlotHtml('first', first)}${fusionSlotHtml('second', second)}</div>
       ${first || second ? '<button type="button" class="btn small ghost fusion-reset" data-action="fusion-reset">Reset picks</button>' : ''}
     </section>
@@ -5222,7 +5222,7 @@ function renderLeaderboard() {
   const season = (data && data.season) || seasonForTime(Date.now());
   const boards = data ? (scope === 'season' ? data.seasonalBoards : data.boards) : null;
   const board = boards && Array.isArray(boards) ? boards.find((b) => b.id === active.id) : null;
-  const totalCards = data && data.totalCards ? data.totalCards : 1580;
+  const totalCards = data && data.totalCards ? data.totalCards : 3080;
   const pastSeasons = data && Array.isArray(data.pastSeasons) ? data.pastSeasons : [];
   const tabs = `
     <div class="seg three lb-tabs" role="tablist" aria-label="Leaderboards">
@@ -5519,7 +5519,7 @@ function renderProfile() {
         <h3>🎁 Daily rip</h3>
         <ul>
           <li>One free pack of 3 cards every day. The day resets at <b>00:00 UTC</b>.</li>
-          <li>The game has <b>1580 normal cards</b>: 430 Common, 400 Rare, 360 Epic, 210 Legendary, 60 Mythic, 45 Ancient, 40 Celestial and 35 Divine. Each normal card has two moves: <b>Attack</b> and one <b>ability</b>.</li>
+          <li>The game has <b>3080 normal cards</b>: 830 Common, 800 Rare, 660 Epic, 370 Legendary, 140 Mythic, 105 Ancient, 90 Celestial and 85 Divine. Each normal card has two moves: <b>Attack</b> and one <b>ability</b>.</li>
           <li>The four tiers above Legendary (Mythic, Ancient, Celestial and Divine) come only from their own Coin shop packs. The free daily rips and the Common, Rare and Epic packs stay as they are.</li>
           <li>Duplicates add up (×2, ×3, …). You keep every card you rip.</li>
           <li>Card 3 of every pack is never Common.</li>
@@ -5560,7 +5560,7 @@ function renderProfile() {
         <li><b>Card fusion:</b> both cards must be owned and at <b>level ${MAX_LEVEL}</b>. The two cards are used up. Fusion costs <b>${FUSION_COST} coins</b>. Fusion is on the Fusion tab next to the Shop.</li>
         <li><b>Same card:</b> needs <b>2 copies</b>. The result keeps that card as a <b>Refined</b> card with a tier up one step (Common up to Divine; Divine stays Divine) and a stat boost (+${REFINED_ATTACK_BONUS} attack, +${REFINED_HEALTH_BONUS} health).</li>
         <li><b>Two different cards:</b> a new <b>Fused</b> card with combined attack and health, a tier up one step, and one move (ability) from each parent. Each move can be used once per battle.</li>
-        <li><b>Fused cards are bonus cards:</b> they show in the binder, work in battles, story and online teams, are untradable and cannot be gifted, cannot be fused again, are not in packs and do not count for the 1580 card set.</li>
+        <li><b>Fused cards are bonus cards:</b> they show in the binder, work in battles, story and online teams, are untradable and cannot be gifted, cannot be fused again, are not in packs and do not count for the 3080 card set.</li>
         <li><b>Nicknames:</b> in a card's detail view, give any card you own a nickname of <b>1 to ${NICKNAME_MAX} characters</b> (plain text, trimmed). It shows next to the card name in the binder, detail view, battle screen, team picker and trade list. An empty nickname resets to the real card name. Nicknames never change trades or story text.</li>
       </ul>
     </section>

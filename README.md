@@ -5,7 +5,7 @@ No Discord account and no bot token. Players sign in with a username and a passw
 playing. Single-player play runs on the device and works offline once signed in.
 Online battles against a friend use one small online service (see "Online service" below).
 
-Open one free pack of 3 creature cards every day (resets at 00:00 UTC), collect all 1580 creature cards,
+Open one free pack of 3 creature cards every day (resets at 00:00 UTC), collect all 3080 creature cards,
 then battle computer opponents (Easy / Normal / Hard) or a friend on the same device.
 The four extra cards, **Freddie Mercury, Brian May, Roger Taylor and John Deacon** (the band
 Queen, rarity Untouchable), belong only to the username `Freddie_Mercury` (see "The Untouchable
@@ -98,15 +98,15 @@ This project is a port of the rules and the original 19 cards from the Discord b
   coins spent, cards added, the best pull in a bigger card with the shiny effect, and the
   other cards grouped by rarity. Coin packs count as pulls for Sushi's 10-pull daily limit
   and use the same lock.
-- **Leaderboard** – the **Ranks** tab shows three all-time boards: **Wins** (most battle wins, with W-L), **Cards** (unique normal cards out of 1580) and **Power** (attack + health of each card you own, with upgrades and evolutions). Each board shows the top 20 with rank, username and number. Your own row is highlighted, also when you are outside the top 20. Special cards (Sushi the Loser and the four band cards) never count in cards or power. Only signed-in players can read it, and the reply has no passwords, sessions, emails or saves. The server builds the numbers from the saved `progress` rows in D1 and caches them in memory for 30 seconds; it stores no second copy. Works on web, Windows and Android with the same account data.
-- **Card binder** – the **Cards** tab is a binder of all 1580 normal cards. It shows a count at the top like `142 of 1580 owned`, a search box for card names, and filters for rarity, owned / not owned, stage (Base, Evolved 1, Evolved 2, Ascended) and Evolved / Not evolved. Each tile shows the card number (`#001` to `#1580`), name, rarity colour, copies (`×3`) and highest stage reached. Tapping a tile opens the usual card detail window. Special cards (Sushi the Loser and the four Queen cards) appear in the binder only when this player owns them, and never add to the 1580 ready count. The binder works from the saved state on the device: no new server calls and no save format change. Checks are in `test/binder.test.js`.
-- **Achievements** – the **Profile** tab has 26 badges to earn and keep. Each badge shows an icon, a short name, a one-line description, locked or earned state, the date earned, and progress like `37 / 100 wins`. They cover wins (10, 50, 100, 500), 50 battles played, first rip, Rip all used, 7-day and 30-day streaks, first evolved card, stage 3 card, level 5 card, 2,500 coins earned, cards owned (50, 150, 300, all 1580), first trade, first online battle win, all 3 daily quests in one day, a Legendary pull, Mythic pull, Celestial pull, Divine pull, the first Ascended card, and a funny one for 100 losses. The server checks them on each account save and stores earned rows in the D1 `achievements` table, so each badge is granted once and a device save cannot mark it earned. Old saves still load; the save gains two small fields (`ripAllUsed` and `onlineWins`). Checks are in `test/achievements.test.js`.
+- **Leaderboard** – the **Ranks** tab shows three all-time boards: **Wins** (most battle wins, with W-L), **Cards** (unique normal cards out of 3080) and **Power** (attack + health of each card you own, with upgrades and evolutions). Each board shows the top 20 with rank, username and number. Your own row is highlighted, also when you are outside the top 20. Special cards (Sushi the Loser and the four band cards) never count in cards or power. Only signed-in players can read it, and the reply has no passwords, sessions, emails or saves. The server builds the numbers from the saved `progress` rows in D1 and caches them in memory for 30 seconds; it stores no second copy. Works on web, Windows and Android with the same account data.
+- **Card binder** – the **Cards** tab is a binder of all 3080 normal cards. It shows a count at the top like `142 of 3080 owned`, a search box for card names, and filters for rarity, owned / not owned, stage (Base, Evolved 1, Evolved 2, Ascended) and Evolved / Not evolved. Each tile shows the card number (`#001` to `#3080`), name, rarity colour, copies (`×3`) and highest stage reached. Tapping a tile opens the usual card detail window. Special cards (Sushi the Loser and the four Queen cards) appear in the binder only when this player owns them, and never add to the 3080 ready count. The binder works from the saved state on the device: no new server calls and no save format change. Checks are in `test/binder.test.js`.
+- **Achievements** – the **Profile** tab has 26 badges to earn and keep. Each badge shows an icon, a short name, a one-line description, locked or earned state, the date earned, and progress like `37 / 100 wins`. They cover wins (10, 50, 100, 500), 50 battles played, first rip, Rip all used, 7-day and 30-day streaks, first evolved card, stage 3 card, level 5 card, 2,500 coins earned, cards owned (50, 150, 300, all 3080), first trade, first online battle win, all 3 daily quests in one day, a Legendary pull, Mythic pull, Celestial pull, Divine pull, the first Ascended card, and a funny one for 100 losses. The server checks them on each account save and stores earned rows in the D1 `achievements` table, so each badge is granted once and a device save cannot mark it earned. Old saves still load; the save gains two small fields (`ripAllUsed` and `onlineWins`). Checks are in `test/achievements.test.js`.
 - **Rip all** – when you have more than one rip (free rip plus extra rips), a **Rip all**
   button opens every rip you have right now. It uses the free rip first, then your extra
   rips, and never gives rips. One summary shows every card pulled (NEW or DUPLICATE, with
   ×count), and coins and extra rips before and after. The single rip flow is unchanged.
-- **1580 normal creature cards** (430 Common, 400 Rare, 360 Epic, 210 Legendary, 60 Mythic,
-  45 Ancient, 40 Celestial, 35 Divine). Cards #581 to #1080 are the 250 strongest Common and 250 strongest Rare cards: Common power 27-28 and Rare power 31-33, still below Epic (34-35). Cards #1081 to #1580 are the higher-tier cards added in 1.26.0 (250 Epic, 150 Legendary, 40 Mythic, 25 Ancient, 20 Celestial, 15 Divine), each inside its tier's power band. with picture art,
+- **3080 normal creature cards** (830 Common, 800 Rare, 660 Epic, 370 Legendary, 140 Mythic,
+  105 Ancient, 90 Celestial, 85 Divine). Cards #581 to #1080 are the 250 strongest Common and 250 strongest Rare cards: Common power 27-28 and Rare power 31-33, still below Epic (34-35). Cards #1081 to #1580 are the higher-tier cards added in 1.26.0 (250 Epic, 150 Legendary, 40 Mythic, 25 Ancient, 20 Celestial, 15 Divine), each inside its tier's power band. Cards #1581 to #3080 are the 1,500 cards added in 1.36.0 (400 Common, 400 Rare, 300 Epic, 160 Legendary, 80 Mythic, 60 Ancient, 50 Celestial, 50 Divine), each inside its tier's power band, with picture art,
   attack, health and one ability: heal, boost, shield, stun or drain. Since 1.6.0 every picture
   is painted card-style art (ink lines, soft watercolour shading, a small natural scene behind
   the creature).
@@ -151,8 +151,8 @@ This project is a port of the rules and the original 19 cards from the Discord b
   become 1 evolved card; the card keeps its level, ability and moves. Each stage adds **+4
   attack and +4 health**, so stage 2 is +4/+4 over the base card and stage 3 is +8/+8. Every
   evolved stage has a **fresh creature name** (not the base name with a suffix) and its own
-  picture: 1580 stage 2 pictures in `app/images/evolved/` and 1580 stage 3 pictures in
-  `app/images/evolved3/` (1,160 evolved pictures in total). Evolved cards show **★ Evolved**
+  picture: 3080 stage 2 pictures in `app/images/evolved/` and 3080 stage 3 pictures in
+  `app/images/evolved3/` (6,160 evolved pictures in total). Evolved cards show **★ Evolved**
   and their stage number (Stage 2 or Stage 3) in the collection, card detail and battles.
   Since 1.23.0 every normal card can also **Ascend** above Stage 3. Combine **3 copies of the
   same Stage 3 card** and coins into **1 Ascended card** (Stage 4); the 3 copies are used up.
@@ -167,7 +167,7 @@ This project is a port of the rules and the original 19 cards from the Discord b
   ascended. Stage 3 battles still last 3 to 9 turns. Ascended cards win fast, usually in
   2 hits. A normal hit cannot knock out a full-health card: it leaves 1 HP instead, so no
   battle ends on the first move (the special band cards keep their one-hit moves).
-- **Collection** – all 1580 normal cards, owned and locked, with a card detail screen. The
+- **Collection** – all 3080 normal cards, owned and locked, with a card detail screen. The
   Untouchable band cards are shown in the collection only when you own them.
 - **Battles** – Attack / Use ability (once per battle) / Pass. First card at 0 HP loses.
   Normal cards have at least 16 health, so a normal battle lasts at least 3 turns (most last
@@ -259,8 +259,8 @@ An older copy stays on Freebuff Sites at <https://daily-rip-ivlhbq.freebuff.site
     (binding `DB`). Address: `https://daily-rip.daily-rip-5e3e69.workers.dev`.
     Cloudflare serves the static files without running the Worker, so pictures and pages are
     free of the daily Worker request limit. The free plan gives 100,000 Worker requests a day
-    and 100,000 D1 row writes a day. No R2 storage is needed: all 1,846 files in `app/`
-    (1586 base cards, 1580 stage 2 and 1580 stage 3 pictures) fit under the
+    and 100,000 D1 row writes a day. No R2 storage is needed: all 12,356 files in `app/`
+    (3,086 base card pictures, 3,080 Stage 2, 3,080 Stage 3 and 3,080 Ascended pictures) fit under the
     20,000-file static asset limit.
   - **Freebuff Site (backup):** <https://daily-rip-ivlhbq.freebuff.site/api/*>, code in
     `site/worker.js` (routing) and `app/js/online-core.js` (usernames, rooms, battle result,
@@ -311,7 +311,7 @@ An older copy stays on Freebuff Sites at <https://daily-rip-ivlhbq.freebuff.site
   time stamp per card keeps a stale save from another device from bringing a traded card
   back. Checks are in `test/trade.test.js`.
 - **Gift routes:** `GET /api/gifts?token=..` returns `{ ok, received, sent }` gift history with names, cards and times. `POST /api/gifts` `{ token, name, cardId, giftId }` sends one card to a friend right away: one copy leaves the sender, one copy joins the receiver, and evolved stage and level move with the card. Only friends can get gifts; Sushi the Loser and the four band cards give `card_not_giftable`; a second gift from the same sender on the same UTC day gives `gift_limit`; the same card to the same receiver on the same day gives `gift_card_today`; a repeated `giftId` gives `gift_used`. The `gifts` row is claimed first with its id and two unique keys, so a repeated request never sends twice. A gift time stamp per card stops a stale save from undoing a gift. Checks are in `test/gifts.test.js`.
-- **Leaderboard route:** `GET /api/leaderboard?token=..` needs a valid signed-in session (a missing or bad token gives `bad_session`, HTTP 401). It returns `{ ok, totalCards: 1580, size: 20, boards: [{ id, top, me }] }`. Each board row has only `rank`, `name`, `wins`, `losses`, `cards`, `power` and `me`; private fields and internal name keys are never sent. Numbers are computed from the saved `progress` data in D1 (`usernames` joined with `progress`), never from a second copy. The result is cached in memory for 30 seconds per Worker isolate. Checks are in `test/leaderboard.test.js`.
+- **Leaderboard route:** `GET /api/leaderboard?token=..` needs a valid signed-in session (a missing or bad token gives `bad_session`, HTTP 401). It returns `{ ok, totalCards: 3080, size: 20, boards: [{ id, top, me }] }`. Each board row has only `rank`, `name`, `wins`, `losses`, `cards`, `power` and `me`; private fields and internal name keys are never sent. Numbers are computed from the saved `progress` data in D1 (`usernames` joined with `progress`), never from a second copy. The result is cached in memory for 30 seconds per Worker isolate. Checks are in `test/leaderboard.test.js`.
 - **Daily routes:** `GET /api/daily?token=..` returns `{ ok, day, quests, streak }` (today's
   three quests with progress, done and claimed flags, and the streak count).
   `POST /api/daily/visit` `{ token }` moves the login streak on once per UTC day, gives the
@@ -517,8 +517,8 @@ app/                  The game (shared by all platforms)
   index.html
   styles.css
   js/
-    cards.js          Card catalog (1580 normal cards + 4 special band cards), rarity odds, pack rolling
-    upgrade.js        Levels, 3-stage evolution and Ascended rules, costs, stats, 1,160 evolved names and Ascended names
+    cards.js          Card catalog (3080 normal cards + 4 special band cards), rarity odds, pack rolling
+    upgrade.js        Levels, 3-stage evolution and Ascended rules, costs, stats, 6,160 evolved names and Ascended names
     game.js           Pure rules: daily rip limit, battle turns, win condition
     ai.js             Computer opponent for Easy / Normal / Hard
     profile.js        Player profile: rip, collection, rewards, record
@@ -528,9 +528,9 @@ app/                  The game (shared by all platforms)
     updater.js        Version compare, version file parsing, checksum check
     version.js        App version and public update links
   images/cards/       One 256x256 JPEG picture per card (<id>.jpg)
-  images/evolved/     Stage 2 pictures for the 1580 normal cards (<id>.jpg)
-  images/evolved3/    Stage 3 pictures for the 1580 normal cards (<id>.jpg)
-  images/ascended/    Ascended (Stage 4) pictures for the 1580 normal cards (<id>.jpg)
+  images/evolved/     Stage 2 pictures for the 3080 normal cards (<id>.jpg)
+  images/evolved3/    Stage 3 pictures for the 3080 normal cards (<id>.jpg)
+  images/ascended/    Ascended (Stage 4) pictures for the 3080 normal cards (<id>.jpg)
   sw.js               Offline cache for the web app (caches all base, evolved and ascended pictures)
   manifest.webmanifest  Web app manifest (name, icons, full-screen mode)
   version.json        App version (checked against version.js by a test)
@@ -662,11 +662,11 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-296 tests with Node's built-in test runner:
+404 tests with Node's built-in test runner:
 
-- `test/cards.test.js` – 1580 normal cards plus the 4 special band cards and 1 joke card
-  (1586 total), all 1580 normal cards valid, unique and inside their rarity attack, health and
-  ability ranges, unique art bytes, rarity counts (180/150/110/60 + 20 each new tier), higher health on every
+- `test/cards.test.js` – 3080 normal cards plus the 4 special band cards, 1 joke card and 1 season reward card
+  (3086 total), all 3080 normal cards valid, unique and inside their rarity attack, health and
+  ability ranges, unique art bytes, rarity counts (830/800/660/370/140/105/90/85), higher health on every
   normal card, fair stat and ability bands (rarity order), the four special cards
   are 3939/3939 with the Untouchable ability and real 256×256 JPEG photos, every card has a
   small JPEG picture that exists, pictures are in the offline cache, odds, third card never
@@ -701,7 +701,7 @@ npm test
   counters.
 - `test/game.test.js` – battle rules: turn order, attack, shield, boost, heal cap, stun,
   drain, pass, ability used once, 0 HP win, no moves after the end, log cap, and every normal
-  card vs normal card battle (all 10,000 pairs) lasts at least 3 turns even in the fastest case.
+  card vs normal card battle (all 61,600 pairs) lasts at least 3 turns even in the fastest case.
 - `test/profile.test.js` – daily rip on a saved profile, 00:00 UTC reset, extra rips,
   duplicates, new-card flags, saving and loading, repairing broken saves, 25 coins + 1
   extra rip reward, loss resets streak, pass-and-play gives no reward.
@@ -721,6 +721,7 @@ npm test
   source picture used for same animal, fresh art only for the 29 missing creatures, no source shared
   by different creatures, upright rebuild (no flip/rotate), four 256x256 JPEGs per new card, unique
   base bytes, cache/version hooks.
+- `test/batch3.test.js` – 1.36.0 batch 3 cards (#1581-#3080): 1,500 new cards with unique ids and names, exact tier counts (400/400/300/160/80/60/50/50), stats inside the tier bands, ability values, all four forms with unique Stage 2, Stage 3 and Ascended names, four 256x256 JPEG pictures per card (under 50 KB, unique bytes), the art map (#1581-#3080, 20 new painted creatures, upright sources, no cross-creature reuse), packs, binder numbers, fusion and nickname compatibility, cache v48 and version 1.36.0.
 - `test/security.test.js` – Sushi 10-pull daily server limit, old 20,440 total baseline, exact
   refusal and lock messages, locked sign-in/save/progress, open-all over limit, old-app save
   over limit refused and flagged, new UTC day reset, other accounts uncapped, computer battle
@@ -743,8 +744,8 @@ npm test
 - `test/openall.test.js` – available rip count, Rip all with 0, 1 and several rips, rips
   used up, free rip used first, daily limit and 00:00 UTC reset, collection and coins
   update, new vs duplicate counts, battle extra rips, single rip flow unchanged.
-- `test/upgrade.test.js` – all 1580 normal cards have 3 stages with 3,160 unique, fresh
-  evolved names (no base name with a suffix) and 1,160 unique pictures (stage 2 and stage 3
+- `test/upgrade.test.js` – all 3080 normal cards have 3 stages with 6,160 unique, fresh
+  evolved names (no base name with a suffix) and 6,160 unique pictures (stage 2 and stage 3
   differ from the base art and from each other), band cards and the Sushi card cannot evolve,
   stage numbers in saves are cleaned and old `true` saves load as stage 2, costs (stage 1→2
   80/120/200/300/450/700/1000/1500, stage 2→3 double), gains (+4/+4 per stage, +1/+1 per level), the
@@ -754,8 +755,8 @@ npm test
   save and online battle cards use the real stage 2 or stage 3 form, and the 480 newer cards
   evolve through both stages.
 - `test/ascend.test.js` – Ascended (Stage 4) rules: 3 Stage 3 copies plus coins become one
-  card with the tier's attack/health, 1580 unique `..., Ascended` names and distinct JPEG art,
-  special cards cannot ascend, errors, binder filter/search and 1580 count, leaderboard power,
+  card with the tier's attack/health, 3080 unique `..., Ascended` names and distinct JPEG art,
+  special cards cannot ascend, errors, binder filter/search and 3080 count, leaderboard power,
   the Ascended achievement, trading, gifting, save/merge and account service, old saves,
   online battle form, the no-one-hit-KO cap and fast Ascended battles.
 - `test/trade.test.js` – card trading between friends: one card for one card, copies and
@@ -770,7 +771,7 @@ npm test
   cards are refused, one gift per sender per day, one copy of a card per receiver per day,
   a repeated or at-the-same-time request never sends twice, a stale save cannot undo a gift,
   gift history shows who sent which card, HTTP routes, D1 `gifts` adapter and Gift UI hooks.
-- `test/leaderboard.test.js` – leaderboard: three all-time boards, 1580 normal cards, unique card count, upgrades and evolutions in power, special cards excluded, top 20 with W-L, own rank inside and outside the top 20, signed-in only (HTTP 401), no private data, 30-second cache, D1 adapter, UI hooks.
+- `test/leaderboard.test.js` – leaderboard: three all-time boards, 3080 normal cards, unique card count, upgrades and evolutions in power, special cards excluded, top 20 with W-L, own rank inside and outside the top 20, signed-in only (HTTP 401), no private data, 30-second cache, D1 adapter, UI hooks.
 - `test/daily.test.js` – daily quests and the login streak: three quests each day
   (rotation, UTC 00:00 reset), progress caps at the target, claim before done refused,
   claim once only (also two claims at once), streak days, day 7 and day 30 bonuses, missed
@@ -809,7 +810,9 @@ Each picture is 256x256 JPEG (under 50 KB). A 100-card contact sheet is kept at
 The 80 cards from 1.22.0 (Mythic, Ancient, Celestial, Divine) use the same painted style and
 were also generated in 4x4 grids and cut into 256x256 JPEG tiles.
 
-Since 1.26.0 the catalog has 1580 normal cards. Cards #581 to #1080 (250 Common and 250 Rare, added in 1.25.0) and cards #1081 to #1580 (250 Epic, 150 Legendary, 40 Mythic, 25 Ancient, 20 Celestial and 15 Divine, added in 1.26.0) had derived art in 1.25.0-1.28.0 (random hue shift, mirror, flip and tint), which made some pictures upside down and showed the wrong creature. Since 1.29.0 their art is rebuilt upright and matched to the card name: `tools/match_new_card_art.py` reads every new card id and name, works out the creature and its traits, and writes `tools/new_card_art_map.json` (656 cards use the same animal from the original 580, 19 lambs use the sheep pictures, and 325 cards over 29 missing creatures use fresh pictures). `tools/paint_fresh_art.py` paints those fresh creatures from scratch in the same inked, soft-colour style (`tools/fresh_art/<creature>.jpg`); `tools/rebuild_new_card_art.py` makes each 256x256 base picture from its matched source without any flip or rotation, then builds Stage 2, Stage 3 and Ascended art from that new base with the same file names and sizes. A source picture is never shared by two different creatures, and every card keeps its own JPEG bytes. `test/artfix.test.js` checks the map, matching rules, upright rebuild script and all four pictures for #581-#1580. Since 1.22.0 the catalog had 580 normal cards (480 newer cards added since 1.13.3). The older new cards keep the same look: each
+Since 1.36.0 the catalog has 3080 normal cards. Cards #1581 to #3080 are batch 3: `tools/gen_batch3.mjs` builds 1,500 new cards (400 Common, 400 Rare, 300 Epic, 160 Legendary, 80 Mythic, 60 Ancient, 50 Celestial and 50 Divine) with new names and stats inside each tier band. `tools/match_batch3_art.py` matches every card to a verified upright picture of its own creature and writes `tools/batch3_art_map.json`: 768 cards use the 29 creatures painted in 1.29.0 (`tools/fresh_art/<creature>.jpg`), and 732 cards use 20 new creatures painted for batch 3 in the same hand-drawn style (`tools/paint_batch3_art.py` -> `tools/fresh_art3/<creature>.jpg`: anteater, armadillo, capybara, chameleon, dragonfly, ladybug, lemur, manatee, narwhal, ostrich, pangolin, peacock, porcupine, puffin, quokka, seahorse, skunk, starfish, wombat and yak). `tools/rebuild_batch3_art.py` makes each 256x256 base picture from its matched source without any flip or rotation, then builds Stage 2, Stage 3 and Ascended art from that new base. A source picture is never shared by two different creatures, and every card keeps its own JPEG bytes. `test/batch3.test.js` checks the map, matching rules, upright rebuild script and all four pictures for #1581-#3080.
+
+Since 1.26.0 the catalog had 1580 normal cards. Cards #581 to #1080 (250 Common and 250 Rare, added in 1.25.0) and cards #1081 to #1580 (250 Epic, 150 Legendary, 40 Mythic, 25 Ancient, 20 Celestial and 15 Divine, added in 1.26.0) had derived art in 1.25.0-1.28.0 (random hue shift, mirror, flip and tint), which made some pictures upside down and showed the wrong creature. Since 1.29.0 their art is rebuilt upright and matched to the card name: `tools/match_new_card_art.py` reads every new card id and name, works out the creature and its traits, and writes `tools/new_card_art_map.json` (656 cards use the same animal from the original 580, 19 lambs use the sheep pictures, and 325 cards over 29 missing creatures use fresh pictures). `tools/paint_fresh_art.py` paints those fresh creatures from scratch in the same inked, soft-colour style (`tools/fresh_art/<creature>.jpg`); `tools/rebuild_new_card_art.py` makes each 256x256 base picture from its matched source without any flip or rotation, then builds Stage 2, Stage 3 and Ascended art from that new base with the same file names and sizes. A source picture is never shared by two different creatures, and every card keeps its own JPEG bytes. `test/artfix.test.js` checks the map, matching rules, upright rebuild script and all four pictures for #581-#1580. Since 1.22.0 the catalog had 580 normal cards (480 newer cards added since 1.13.3). The older new cards keep the same look: each
 picture is painted card-style art (ink lines, soft watercolour shading, a small natural
 scene behind the creature). They were generated in 4x4 grids (16 cards per picture) with
 that style prompt and cut into 256x256 JPEG tiles. Each new card's evolved picture keeps
@@ -818,7 +821,7 @@ no two normal cards share the same picture bytes. Since 1.14.0 each normal card 
 stage 2 picture (`app/images/evolved/<id>.jpg`) and a stage 3 picture
 (`app/images/evolved3/<id>.jpg`, same card art with a stronger glow, a golden crown frame,
 corner gems and sparkles): 256×256 JPEG, under 50 KB. `test/upgrade.test.js` checks that all
-1,160 evolved pictures exist and are unique.
+6,160 evolved pictures exist and are unique.
 
 ## Photo credits – the four Untouchable band cards
 
@@ -878,3 +881,5 @@ MIT. The four band photographs: CC BY-SA 3.0 for Freddie Mercury, Brian May and 
 public domain in the United States for Roger Taylor (see the credits above).
 
 1.35.0 adds card fusion (Fusion tab next to the Shop, level 5 cards, 500 coins, server checked with a purchase-style id in D1; fused cards are bonus cards in the save) and card nicknames (1-16 plain-text characters per owned card, stored in the save and shown in the binder, detail view, battle screen, team picker and trade list). Rules live in `app/js/fusion.js`; server checks are `performFusion` in `app/js/online-core.js` (`POST /api/fusion`); tests are in `test/fusion.test.js`.
+
+1.36.0 adds 1,500 new normal cards (#1581 to #3080), taking the normal set to 3,080 (Common 830, Rare 800, Epic 660, Legendary 370, Mythic 140, Ancient 105, Celestial 90, Divine 85). Every new card has its own name, ability, Stage 2 and Stage 3 names, an Ascended name and four 256x256 JPEG pictures; the offline cache is `daily-rip-web-v48`; 20 new creatures are painted and the rest reuse the painted art of the same animal. Existing cards, moves, numbers, saves, story opponents and fusion/nickname rules stay the same. Tests are in `test/batch3.test.js`.

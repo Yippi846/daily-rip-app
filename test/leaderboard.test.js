@@ -1,5 +1,5 @@
 // Tests for the leaderboard: server-side numbers from saved progress, top 20,
-// own rank outside the top 20, W-L, 1580 normal cards, special cards excluded,
+// own rank outside the top 20, W-L, 3080 normal cards, special cards excluded,
 // signed-in only, no private data, short cache, D1 adapter and UI hooks.
 
 import test from 'node:test';
@@ -68,8 +68,8 @@ async function newAccount(store, name, progress) {
 // Pure board numbers
 // ---------------------------------------------------------------------------
 
-test('the leaderboard has a small set of three all-time boards and 1580 normal cards', () => {
-  assert.equal(TOTAL_CARDS, 1580);
+test('the leaderboard has a small set of three all-time boards and 3080 normal cards', () => {
+  assert.equal(TOTAL_CARDS, 3080);
   assert.deepEqual(
     LEADERBOARD_BOARDS.map((board) => board.id),
     ['wins', 'cards', 'power'],
@@ -123,7 +123,7 @@ test('boards sort by their number, show W-L tie-break and keep internal keys out
     { nameKey: 'c', name: 'Cid', wins: 9, losses: 9, cards: 10, power: 50 },
   ];
   const result = buildLeaderboard(players, 'b', 'Bob');
-  assert.equal(result.totalCards, 1580);
+  assert.equal(result.totalCards, 3080);
   assert.equal(result.size, 20);
   const wins = result.boards.find((board) => board.id === 'wins');
   assert.deepEqual(wins.top.map((row) => row.name), ['Cid', 'Bob', 'Ani'], 'more wins first, fewer losses next');
@@ -154,7 +154,7 @@ test('top 20 is shown and the own rank is kept outside the top 20', () => {
   const me = { nameKey: 'me', name: 'Viewer', wins: 1, losses: 3, cards: 2, power: 50 };
   players.push(me);
   const result = buildLeaderboard(players, 'me', 'Viewer');
-  assert.equal(result.totalCards, 1580);
+  assert.equal(result.totalCards, 3080);
   for (const board of result.boards) assert.equal(board.top.length, LEADERBOARD_SIZE);
   const wins = result.boards.find((board) => board.id === 'wins');
   assert.deepEqual(wins.top.map((row) => row.rank), Array.from({ length: 20 }, (_, i) => i + 1));
@@ -206,7 +206,7 @@ test('only signed-in players can read the leaderboard', async () => {
   assert.equal(body.boards.length, 3);
 });
 
-test('server reads saved progress: top 20, own rank, W-L, cards out of 1580 and power', async () => {
+test('server reads saved progress: top 20, own rank, W-L, cards out of 3080 and power', async () => {
   const store = memoryStore();
   for (let i = 1; i <= 21; i += 1) {
     const name = `Player${String(i).padStart(2, '0')}`;
@@ -225,7 +225,7 @@ test('server reads saved progress: top 20, own rank, W-L, cards out of 1580 and 
   );
   const result = await getLeaderboard(store, { token: viewer.token, now: T0 + 5 });
   assert.equal(result.ok, true);
-  assert.equal(result.totalCards, 1580);
+  assert.equal(result.totalCards, 3080);
   assert.equal(result.size, 20);
   const wins = result.boards.find((board) => board.id === 'wins');
   assert.equal(wins.top.length, 20);
@@ -398,6 +398,6 @@ test('the app has a Leaderboard tab, a phone-friendly list and the new offline c
   assert.ok(main.includes('Your rank'));
   assert.ok(online.includes('/api/leaderboard?token='));
   assert.ok(css.includes('.lb-row') && css.includes('minmax(0, 1fr)'), 'rows fit a phone width');
-  assert.ok(sw.includes('daily-rip-web-v47'));
+  assert.ok(sw.includes('daily-rip-web-v48'));
   assert.ok(sw.includes("'js/leaderboard.js'"));
 });

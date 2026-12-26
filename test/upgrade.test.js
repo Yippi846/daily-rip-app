@@ -43,8 +43,8 @@ const rich = (extra = {}) => ({ ...defaultProfile(), coins: 9999, coinsEarned: 9
 const T0 = Date.UTC(2026, 5, 1, 12, 0, 0);
 const RARITIES = ['common', 'rare', 'epic', 'legendary', 'mythic', 'ancient', 'celestial', 'divine'];
 
-test('all 1580 normal cards have 3 stages with unique fresh names and art; band cards and Sushi cannot evolve', () => {
-  assert.equal(NORMAL_CARDS.length, 1580);
+test('all 3080 normal cards have 3 stages with unique fresh names and art; band cards and Sushi cannot evolve', () => {
+  assert.equal(NORMAL_CARDS.length, 3080);
   assert.equal(EVOLVE_STAGES, 3);
   assert.equal(MAX_STAGE, 4);
   const baseNames = new Set(NORMAL_CARDS.map((card) => card.name.toLowerCase()));
@@ -76,9 +76,9 @@ test('all 1580 normal cards have 3 stages with unique fresh names and art; band 
     }
     assert.notEqual(names[2], names[3], `${card.id} stage 2 and 3 names differ`);
   }
-  assert.equal(Object.keys(EVOLVED_NAMES).length, 1580);
-  assert.equal(stageNames.length, 3160);
-  assert.equal(new Set(stageNames).size, 3160, 'all 3160 evolved names are unique');
+  assert.equal(Object.keys(EVOLVED_NAMES).length, 3080);
+  assert.equal(stageNames.length, 6160);
+  assert.equal(new Set(stageNames).size, 6160, 'all 6160 evolved names are unique');
   // No two evolved pictures share the same bytes.
   const hashes = new Set();
   for (const card of NORMAL_CARDS) {
@@ -87,7 +87,7 @@ test('all 1580 normal cards have 3 stages with unique fresh names and art; band 
       hashes.add(createHash('sha256').update(bytes).digest('hex'));
     }
   }
-  assert.equal(hashes.size, 3160, 'all 3160 evolved pictures are unique');
+  assert.equal(hashes.size, 6160, 'all 6160 evolved pictures are unique');
   // Stage 2 and stage 3 pictures differ from the base picture.
   const baseHashes = new Set(
     NORMAL_CARDS.map((card) =>
@@ -574,9 +574,9 @@ test('the account service saves stage 3 and online battles use the real stage 3 
   assert.equal(stage2Battle.image, `images/evolved/${card.id}.jpg`);
 });
 
-test('the 1480 newer cards also have full 3-stage chains with unique names and art', () => {
+test('the 2980 newer cards also have full 3-stage chains with unique names and art', () => {
   const newer = NORMAL_CARDS.slice(100);
-  assert.equal(newer.length, 1480);
+  assert.equal(newer.length, 2980);
   for (const rarity of RARITIES) {
     const card = newer.find((c) => c.rarity === rarity);
     assert.ok(card, `a new ${rarity} card exists`);

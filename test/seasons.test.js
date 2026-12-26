@@ -176,7 +176,7 @@ test('seasonal boards count only current-season wins; the all-time board is kept
   assert.deepEqual(seasonWinners(players, '2027-01'), []);
 });
 
-test('the Season Crown card is a special season reward that stays out of the 1580 count', () => {
+test('the Season Crown card is a special season reward that stays out of the 3080 count', () => {
   const card = getCard(CROWN);
   assert.ok(card);
   assert.equal(card.name, 'Season Crown');
@@ -190,8 +190,8 @@ test('the Season Crown card is a special season reward that stays out of the 158
   assert.equal(card.image, 'images/cards/season-crown.jpg');
   assert.ok(existsSync(path.join(root, 'app', card.image)));
   assert.deepEqual(SEASON_REWARD_CARD_IDS, [CROWN]);
-  assert.equal(CARDS.length, 1586);
-  assert.equal(NORMAL_CARDS.length, 1580);
+  assert.equal(CARDS.length, 3086);
+  assert.equal(NORMAL_CARDS.length, 3080);
   assert.equal(RARITIES.includes('season'), false);
   assert.equal(isSpecialCard(card), true);
   assert.equal(leaderboardStats({ collection: { [CROWN]: 1 } }).cards, 0);
@@ -200,14 +200,14 @@ test('the Season Crown card is a special season reward that stays out of the 158
   const plain = defaultProfile();
   assert.equal(catalogRows(plain).some((row) => row.card.id === CROWN), false);
   assert.equal(binderSummary(plain).ownedCount, 0);
-  assert.equal(BINDER_TOTAL, 1580);
+  assert.equal(BINDER_TOTAL, 3080);
   const owner = {
     ...plain,
     collection: { ...plain.collection, [CROWN]: 1, 'star-whale': 1 },
   };
   assert.equal(catalogRows(owner).some((row) => row.card.id === CROWN), true);
   assert.equal(binderSummary(owner).ownedCount, 1);
-  assert.equal(binderSummary(owner).total, 1580);
+  assert.equal(binderSummary(owner).total, 3080);
 });
 
 test('lazy rollover awards the top 3 once, strips forged cards, and keeps history', async () => {
@@ -310,7 +310,7 @@ test('lazy rollover awards the top 3 once, strips forged cards, and keeps histor
     const board = await getLeaderboard(store, { token, now: JAN1 });
     assert.equal(board.mySeasonRewards.length, 1);
     assert.equal(board.mySeasonRewards[0].place, expectedPlace);
-    assert.equal(binderSummary(loaded.progress).total, 1580);
+    assert.equal(binderSummary(loaded.progress).total, 3080);
   }
   const deltaAfter = await getAccountProgress(store, { token: delta.token, now: JAN1 });
   assert.equal(deltaAfter.progress.collection[CROWN], undefined);
@@ -469,7 +469,7 @@ test('D1 schema, adapter methods and UI hooks for seasons are present', async ()
   for (const snippet of ['.season-banner', '.season-badge', '.season-card', '.r-season', '.season-winner']) {
     assert.ok(css.includes(snippet), `styles.css includes ${snippet}`);
   }
-  assert.ok(sw.includes('daily-rip-web-v47'));
+  assert.ok(sw.includes('daily-rip-web-v48'));
   assert.ok(sw.includes("'js/seasons.js'"));
   assert.ok(sw.includes("'images/cards/season-crown.jpg'"));
 });
