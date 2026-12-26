@@ -1,23 +1,7 @@
-name: Sync 1.41.0
-on: push
-permissions:
-  contents: write
+name: Sync 1.41.0 (done)
+on: workflow_dispatch
 jobs:
-  sync:
+  noop:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Fetch and verify 1.41.0 source
-        run: |
-          curl -fsSL -o /tmp/sync1410.tar.gz https://pomf2.lain.la/f/ocinqmal.tar.gz
-          echo "e290e26cbc8ec3b074ea13be9ae4fe912d4a95a46487e0313175ed2d1acfc2ac  /tmp/sync1410.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/sync1410.tar.gz
-      - name: Commit 1.41.0 source
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "1.41.0 source" || echo "no changes"
-          git push origin HEAD:main
+      - run: echo "1.41.0 sync finished"
