@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - '.github/workflows/sync-1390.yml'
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
