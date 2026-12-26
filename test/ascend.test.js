@@ -535,7 +535,7 @@ test('the UI and rules explain Ascend, show the warning and marker, and handle o
   }
   assert.ok(css.includes('.ascended-badge') && css.includes('.binder-tile .ct-stage.is-ascended'));
   assert.ok(css.includes('.ascend-warning'));
-  assert.ok(sw.includes('daily-rip-web-v51'));
+  assert.ok(sw.includes('daily-rip-web-v52'));
   assert.ok(sw.includes("url.pathname.startsWith('/images/')"), 'ascended art is cached on first view');
   assert.ok(existsSync(path.join(root, 'app', 'images/ascended/nibbles-sock-goblin.jpg')));
   assert.equal((sw.match(/images\/ascended\//g) || []).length, 0, 'ascended images are not all pre-cached at install');

@@ -6,9 +6,10 @@
 // main.js calls setSoundEnabled() from the profile and unlockSound() from the
 // first tap or key press. Nothing here starts audio before that.
 //
-// Loading is lazy (1.39.0): after the first tap only the few most common clips
-// are fetched and decoded. Every other clip is fetched and decoded the first
-// time it is played, so the first tap does not decode all 16 clips at once.
+// Loading is lazy (1.39.0) with a small warm-up (1.40.0): after the first screen
+// main.js calls warmCoreSounds() to fetch and decode the 4 most common clips in
+// the background, so the first tap plays at once. Every other clip is fetched
+// and decoded the first time it is played.
 
 import { isHighTier } from './vfx.js';
 
@@ -129,28 +130,45 @@ function loadBuffer(id) {
   }
 }
 
-/**
- * Start or wake the audio engine. Call this only from a real player tap or key
- * press. Browsers block audio before that, so nothing is created at page load.
- * Only PRELOAD_SOUND_IDS are fetched and decoded here; the rest load on use.
- */
-export function unlockSound() {
+// Create the audio engine in the suspended state. Browsers allow this before a
+// tap, but no sound can start until unlockSound() runs on a real tap.
+function ensureContext() {
+  if (ctx) return true;
   if (typeof window === 'undefined') return false;
   const AudioCtor = window.AudioContext || window.webkitAudioContext;
   if (!AudioCtor) return false;
-  if (!ctx) {
-    try {
-      ctx = new AudioCtor();
-    } catch {
-      ctx = null;
-      return false;
-    }
-    if (typeof ctx.createBufferSource !== 'function' || typeof ctx.decodeAudioData !== 'function') {
-      ctx = null;
-      return false;
-    }
-    for (const id of PRELOAD_SOUND_IDS) loadBuffer(id);
+  try {
+    ctx = new AudioCtor();
+  } catch {
+    ctx = null;
+    return false;
   }
+  if (typeof ctx.createBufferSource !== 'function' || typeof ctx.decodeAudioData !== 'function') {
+    ctx = null;
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Warm the 4 core clips after the first screen (1.40.0). Fetches and decodes
+ * them in the background so the first tap can play at once with no fetch.
+ * Nothing plays here. Returns false when audio is not available.
+ */
+export function warmCoreSounds() {
+  if (!ensureContext()) return false;
+  for (const id of PRELOAD_SOUND_IDS) loadBuffer(id);
+  return true;
+}
+
+/**
+ * Start or wake the audio engine. Call this only from a real player tap or key
+ * press. Browsers block playback before that. The 4 core clips are already
+ * decoded when warmCoreSounds() ran; if it did not run, they load here.
+ */
+export function unlockSound() {
+  if (!ensureContext()) return false;
+  for (const id of PRELOAD_SOUND_IDS) loadBuffer(id);
   try {
     if (ctx.state === 'suspended' && typeof ctx.resume === 'function') ctx.resume();
   } catch {

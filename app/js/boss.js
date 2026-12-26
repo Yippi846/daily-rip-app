@@ -18,7 +18,12 @@ export const BOSS_WEEK_MS = 7 * DAY_MS;
 // Monday 21 December 2026, 00:00 UTC. Weeks are counted from here.
 export const BOSS_WEEK_EPOCH = Date.UTC(2026, 11, 21);
 export const BOSS_TIERS = ['divine', 'celestial', 'ancient', 'mythic'];
-export const BOSS_POOL = CARDS.filter((card) => BOSS_TIERS.includes(card.rarity));
+function bossPool() {
+  return CARDS.filter((card) => BOSS_TIERS.includes(card.rarity));
+}
+// Kept for tests and tools that read the pool directly. Internal code calls
+// bossPool() so the Worker can fill the card list at startup.
+export const BOSS_POOL = bossPool();
 export const BOSS_MAX_HP = 2500;
 export const BOSS_TEAM_SIZE = 3;
 // Free tries per player per UTC day, plus up to 5 more bought with coins.
@@ -80,9 +85,10 @@ export function weekForTime(now = Date.now()) {
  */
 export function bossForWeek(now = Date.now()) {
   const week = weekForTime(now);
-  const size = BOSS_POOL.length;
+  const pool = bossPool();
+  const size = pool.length;
   const poolIndex = ((week.index % size) + size) % size;
-  const base = BOSS_POOL[poolIndex];
+  const base = pool[poolIndex];
   const titleIndex = ((week.index % BOSS_TITLES.length) + BOSS_TITLES.length) % BOSS_TITLES.length;
   const title = BOSS_TITLES[titleIndex];
   const species = base.name.split(' ')[0];

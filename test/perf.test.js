@@ -1,4 +1,4 @@
-// Tests for the 1.39.0 performance work: lean offline cache, windowed binder,
+// Tests for the 1.40.0 performance work: lean offline cache, windowed binder,
 // lazy sound loading, split evolved names and cheaper effects.
 
 import test from 'node:test';
@@ -13,10 +13,10 @@ import { MAX_PARTICLES } from '../app/js/vfx.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
 
-test('1.39.0 offline cache stores the app shell and sounds, not all 12,000 pictures', () => {
+test('1.40.0 offline cache stores the app shell and sounds, not all 12,000 pictures', () => {
   const sw = read('app/sw.js');
   assert.ok(sw.length < 20000, `sw.js is small (${sw.length} bytes)`);
-  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v51';"));
+  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v52';"));
   const core = sw.match(/const CORE = \[([\s\S]*?)\n\];/);
   assert.ok(core, 'CORE list exists');
   const items = [...core[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
@@ -36,7 +36,9 @@ test('1.39.0 offline cache stores the app shell and sounds, not all 12,000 pictu
   // A reload answers from the cache and refreshes in the background.
   assert.ok(sw.includes('function staleWhileRevalidate'));
   assert.ok(sw.includes('function cacheFirstImage'));
-  assert.ok(sw.includes('function networkFirstPage'));
+  assert.ok(sw.includes('function cacheFirstPage'), 'the page answers from the cache at once');
+  assert.ok(sw.includes("type === 'warm'"), 'the worker saves the lazy data files for offline play');
+  assert.ok(sw.includes("caches.match('index.html')"), 'a reload opens from the cached page');
   assert.ok(sw.includes('self.skipWaiting()'));
   assert.ok(/caches\s*\.keys\(\)/.test(sw) && sw.includes('caches.delete(key)'), 'old caches are removed on activate');
 });
@@ -76,6 +78,12 @@ test('binder scroll and search use the window instead of rebuilding every tile',
   assert.ok(main.includes('function binderWindow('));
   assert.ok(main.includes('binderWindowRange({'));
   assert.ok(main.includes('function binderTileHtml('));
+  assert.ok(main.includes('function createBinderTile('), 'tiles come from a reusable pool');
+  assert.ok(main.includes('function updateBinderTile('), 'tiles are updated in place');
+  assert.ok(main.includes('function takeBinderRow('), 'rows are reused');
+  assert.ok(main.includes('binderView.rows.get('));
+  assert.ok(main.includes('baseH: 209.5'), 'the initial row pitch matches the phone tile');
+  assert.ok(main.includes("classList.add('binder-scrolling')"), 'scroll pauses heavy styles');
   assert.ok(main.includes('function updateBinderList()'));
   assert.ok(main.includes('function onBinderScroll()'));
   assert.ok(main.includes("window.addEventListener('scroll', onBinderScroll, { passive: true })"));
@@ -105,18 +113,29 @@ test('sounds load lazily: only a few common clips are preloaded, the rest on fir
     assert.deepEqual(loadedSoundIds(), []);
   }
   const src = read('app/js/sfx.js');
-  // unlockSound only preloads the common few, never every clip.
+  const main = read('app/js/main.js');
+  // The 4 core clips are warmed after the first screen, never all 16.
+  assert.ok(src.includes('export function warmCoreSounds()'));
   assert.ok(src.includes('for (const id of PRELOAD_SOUND_IDS) loadBuffer(id);'));
   assert.ok(!src.includes('for (const sound of SOUNDS) loadBuffer(sound.id);'));
+  assert.ok(main.includes('warmCoreSounds()'), 'main warms the core clips');
+  const warmCall = main.slice(main.indexOf('// Warm the 4 core sound clips'), main.indexOf('warmOfflineCache();', main.indexOf('// Warm the 4 core sound clips')));
+  assert.ok(warmCall.includes('setTimeout') && warmCall.includes('warmCoreSounds()'), 'warm-up runs after the first screen, not at import');
+  assert.ok(main.indexOf('warmCoreSounds()') > main.indexOf('render();'), 'warm-up starts after the first render');
+  // warmCoreSounds only loads buffers; it never unlocks or plays audio.
+  const warmFn = src.slice(src.indexOf('export function warmCoreSounds'), src.indexOf('export function unlockSound'));
+  assert.ok(!warmFn.includes('unlocked = true'));
+  assert.ok(!warmFn.includes('startBuffer('));
   // playSound loads a missing clip on first use and plays it when ready.
   assert.ok(src.includes('// First use: load this clip now and play it once it is ready.'));
   assert.ok(src.includes('startBuffer(id, buffer, 1)'));
   assert.ok(src.includes('PENDING_PLAY_MS'));
-  // Nothing is fetched or decoded at import.
-  const beforeUnlock = src.slice(0, src.indexOf('export function unlockSound'));
-  assert.ok(!beforeUnlock.includes('decodeAudioData(') || beforeUnlock.includes('function decodeClip'));
-  assert.ok(!beforeUnlock.includes('new AudioCtor'));
-  assert.ok(!beforeUnlock.includes('fetch(') || beforeUnlock.includes('function loadBuffer'));
+  // Nothing is fetched or decoded at import (only function bodies do it).
+  const beforeAny = src.slice(0, src.indexOf('export function soundFor'));
+  assert.ok(!beforeAny.includes('decodeAudioData('));
+  assert.ok(!beforeAny.includes('new AudioCtor'));
+  assert.ok(!beforeAny.includes('new AudioContext'));
+  assert.ok(!beforeAny.includes('fetch('));
   // Small clip total.
   let total = 0;
   for (const file of SOUND_FILES) total += statSync(path.join(root, 'app', file)).size;
@@ -157,23 +176,105 @@ test('effects use cheaper transforms and stop when nothing plays', () => {
   assert.ok(vfx.includes('cancelAnimationFrame(rafId)'));
 });
 
-test('1.39.0 version, cache, release notes and README are in place', () => {
-  assert.ok(read('app/version.json').includes('1.39.0'));
-  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.39.0'"));
-  assert.ok(read('package.json').includes('"version": "1.39.0"'));
-  assert.ok(read('android/app/build.gradle').includes('versionCode 13900'));
-  assert.ok(read('android/app/build.gradle').includes('versionName "1.39.0"'));
+test('1.40.0 version, cache, release notes and README are in place', () => {
+  assert.ok(read('app/version.json').includes('1.40.0'));
+  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.40.0'"));
+  assert.ok(read('package.json').includes('"version": "1.40.0"'));
+  assert.ok(read('android/app/build.gradle').includes('versionCode 14000'));
+  assert.ok(read('android/app/build.gradle').includes('versionName "1.40.0"'));
   const ios = read('ios/App/App.xcodeproj/project.pbxproj');
-  assert.equal((ios.match(/CURRENT_PROJECT_VERSION = 13900;/g) || []).length, 2);
-  assert.equal((ios.match(/MARKETING_VERSION = 1\.39\.0;/g) || []).length, 2);
-  assert.ok(read('app/sw.js').includes("const CACHE = 'daily-rip-web-v51';"));
-  assert.ok(existsSync(path.join(root, 'release-notes', '1.39.0.md')));
-  const notes = read('release-notes/1.39.0.md');
-  for (const text of ['1.39.0', 'windowed', 'Lazy sounds', 'daily-rip-web-v51', '3,080']) {
+  assert.equal((ios.match(/CURRENT_PROJECT_VERSION = 14000;/g) || []).length, 2);
+  assert.equal((ios.match(/MARKETING_VERSION = 1\.40\.0;/g) || []).length, 2);
+  assert.ok(read('app/sw.js').includes("const CACHE = 'daily-rip-web-v52';"));
+  assert.ok(existsSync(path.join(root, 'release-notes', '1.40.0.md')));
+  const notes = read('release-notes/1.40.0.md');
+  for (const text of ['1.40.0', 'Card list split', 'Binder', 'daily-rip-web-v52', '3,080', '16']) {
     assert.ok(notes.includes(text), `release notes mention ${text}`);
   }
   const readme = read('README.md');
-  for (const text of ['1.39.0', 'daily-rip-web-v51', 'test/perf.test.js']) {
+  for (const text of ['1.40.0', 'daily-rip-web-v52', 'test/perf.test.js']) {
     assert.ok(readme.includes(text), `README mentions ${text}`);
   }
+});
+
+
+test('1.40.0 splits the card list out of the first screen', () => {
+  const cards = read('app/js/cards.js');
+  const data = read('app/js/cards-data.js');
+  const main = read('app/js/main.js');
+  const profile = read('app/js/profile.js');
+  const online = read('app/js/online-core.js');
+  assert.ok(cards.length < 20000, `cards.js is small now (${cards.length} bytes)`);
+  assert.ok(!cards.includes("id: 'nibbles-sock-goblin'"), 'card rows are not in cards.js');
+  assert.ok(data.length < 400000, `cards-data.js is compact (${data.length} bytes)`);
+  assert.ok(data.includes('export const CARD_ROWS = ['), 'card rows are compact arrays');
+  assert.ok(!data.includes('"ability":'), 'repeated keys are removed from the data');
+  assert.ok(cards.includes('export function loadCardCatalog()'), 'browser loads the list on demand');
+  assert.ok(cards.includes("import('./cards-data.js')"), 'the list is a separate chunk');
+  assert.ok(cards.includes("if (typeof window === 'undefined' && typeof self === 'undefined')"), 'Node tests load the list at import');
+  assert.ok(main.includes('loadCardCatalog()') && main.includes('loadCardCatalog\n') === false);
+  const startup = main.slice(main.indexOf('applyEffectsState();\nrender();'));
+  assert.ok(startup.includes('render();'), 'first render happens before the card list request');
+  assert.ok(startup.indexOf('render();') < startup.indexOf('loadCardCatalog()'), 'Home renders before the full card list loads');
+  assert.ok(startup.includes('profile = normalizeProfile(profile);'), 'the save is normalized again once the list is in memory');
+  assert.ok(profile.includes('if (haveCatalog)'), 'saves keep card keys while the list is not loaded');
+  assert.ok(read('app/js/upgrade.js').includes('if (NORMAL_CARDS.length === 0)'), 'upgrades stay safe before the list loads');
+  assert.ok(online.includes("import { CARD_ROWS } from './cards-data.js';") && online.includes('setCatalog(CARD_ROWS);'), 'the Worker loads the full list');
+  // Tabs wait for the list when a tap comes before it is ready.
+  assert.ok(main.includes('async function switchTab(nextTab)') && main.includes('await loadCardCatalog()'));
+  assert.ok(main.includes('function ensureCatalog()'));
+});
+
+test('1.40.0 Home counts straight from the save and the reveal starts sooner', () => {
+  const main = read('app/js/main.js');
+  const home = main.slice(main.indexOf('function renderHome()'), main.indexOf('function tick()'));
+  assert.ok(home.includes('for (const value of Object.values(collection))'));
+  assert.ok(!home.includes('collectionRows(profile)'), 'Home does not scan every card');
+  assert.ok(!home.includes('catalogRows(profile)'));
+  assert.ok(!home.includes('totalCards(profile)'));
+  assert.ok(home.includes('NORMAL_CARD_COUNT'));
+  const reveal = main.slice(main.indexOf('function revealPack()'), main.indexOf('// Collection + card detail'));
+  assert.ok(reveal.includes('const step = 400;'));
+  assert.ok(reveal.includes('}, 20 + i * step);'), 'the first card flips after 20 ms, not 180 ms');
+  assert.ok(reveal.includes('20 + state.cards.length * step + 280'), 'the Done button appears sooner');
+  assert.ok(!reveal.includes('180 +'));
+  assert.ok(!reveal.includes('step = 520'));
+});
+
+test('1.40.0 scroll styles are cheap and tiles are reused', () => {
+  const css = read('app/styles.css');
+  assert.ok(css.includes('.binder-row { contain: layout style; }'));
+  assert.ok(css.includes('.binder-tile { contain: layout style; }'), 'tiles are layout-contained');
+  assert.ok(!css.includes('.binder-tile { content-visibility'), 'tiles keep their exact height (content-visibility changed row heights)');
+  assert.ok(css.includes('.binder-grid.binder-scrolling .binder-tile'));
+  const scrollBlock = css.slice(css.indexOf('.binder-grid.binder-scrolling .binder-tile,'));
+  for (const rule of ['box-shadow: none !important;', 'filter: none !important;', 'transition: none !important;', 'animation: none !important;']) {
+    assert.ok(scrollBlock.includes(rule), `scroll pauses ${rule}`);
+  }
+  assert.ok(css.includes('transition: transform 0.42s'), 'the pack flip is snappier');
+  const main = read('app/js/main.js');
+  assert.ok(main.includes('refs.img.getAttribute(\'src\') !== src'), 'a tile only changes its picture when the card changes');
+  assert.ok(main.includes("loading=\"lazy\" decoding=\"async\""), 'pictures load lazy and decode off the main thread');
+  assert.ok(main.includes("clearTimeout(binderView.idleTimer)"));
+});
+
+test('1.40.0 offline update path warms the lazy data files', () => {
+  const sw = read('app/sw.js');
+  const main = read('app/js/main.js');
+  const index = read('app/index.html');
+  assert.ok(sw.includes('function cacheFirstPage(request)'));
+  assert.ok(sw.includes("event.respondWith(cacheFirstPage(request))"));
+  assert.ok(sw.includes("caches.match('index.html')"), 'the cached page is served at once');
+  assert.ok(sw.includes('function staleWhileRevalidate(request)'));
+  assert.ok(sw.includes('caches.open(CACHE).then(async (cache) => {'), 'warm handler saves files');
+  assert.ok(main.includes('function warmOfflineCache()') && main.includes("type: 'warm'"));
+  assert.ok(main.includes("loadCardCatalog()"));
+  assert.ok(index.includes('rel="preconnect" href="https://daily-rip.daily-rip-5e3e69.workers.dev"'));
+  assert.ok(index.includes('<link rel="modulepreload" href="js/main.js">'), 'the app module starts with the HTML');
+  for (const mod of ['cards.js', 'profile.js', 'sfx.js', 'upgrade.js', 'binder.js', 'ai.js']) {
+    assert.ok(index.includes(`<link rel="modulepreload" href="js/${mod}">`), `preload ${mod}`);
+  }
+  assert.ok(!index.includes('modulepreload" href="js/cards-data.js"'), 'the full card list is not preloaded before the first screen');
+  assert.ok(existsSync(path.join(root, 'app/js/cards-data.js')));
+  assert.ok(main.includes("from './cards.js';") && !main.includes("from './cards-data.js'"), 'the first screen does not import the full list');
 });

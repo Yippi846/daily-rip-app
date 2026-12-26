@@ -104,7 +104,7 @@ export function seasonEndsText(season) {
 
 /** The award card for every season place. One shared card with a TOP 3 marker. */
 export const SEASON_REWARD_CARD = SEASON_CROWN_CARD_ID;
-export const SEASON_REWARD_CARD_NAME = getCard(SEASON_CROWN_CARD_ID)?.name || 'Season Crown';
+export const SEASON_REWARD_CARD_NAME = 'Season Crown';
 
 export function seasonRewardPlaceLabel(place) {
   const n = Math.floor(Number(place) || 0);

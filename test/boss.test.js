@@ -745,7 +745,7 @@ test('D1 schema, adapter methods and cache hooks for the boss tables are present
   assert.ok(core.includes("path === '/api/boss/try'"));
   assert.ok(core.includes("boss_too_fast: 'Boss fights are coming in too fast. Wait a few seconds.'"));
   // Offline cache: new files and version.
-  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v51';"));
+  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v52';"));
   assert.ok(sw.includes("'js/boss.js'"));
   assert.ok(existsSync(path.join(root, 'app', 'images/cards/boss-crown.jpg')), 'boss crown art exists');
   assert.ok(sw.includes("url.pathname.startsWith('/images/')"), 'boss art is cached on first view');
@@ -816,22 +816,22 @@ test('boss UI hooks: Boss tab, flat black + yellow style, replay, try button and
   assert.ok(main.includes('ONLINE_MESSAGES.boss_closed'));
   assert.ok(main.includes('ONLINE_MESSAGES.bad_team'));
   assert.ok(sw.includes("'js/boss.js'"));
-  // Version 1.39.0 in every place.
-  assert.ok(read('app/version.json').includes('1.39.0'));
-  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.39.0'"));
-  assert.ok(read('package.json').includes('"version": "1.39.0"'));
-  assert.ok(read('android/app/build.gradle').includes('versionCode 13900'));
-  assert.ok(read('android/app/build.gradle').includes('versionName "1.39.0"'));
+  // Version 1.40.0 in every place.
+  assert.ok(read('app/version.json').includes('1.40.0'));
+  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.40.0'"));
+  assert.ok(read('package.json').includes('"version": "1.40.0"'));
+  assert.ok(read('android/app/build.gradle').includes('versionCode 14000'));
+  assert.ok(read('android/app/build.gradle').includes('versionName "1.40.0"'));
   const ios = read('ios/App/App.xcodeproj/project.pbxproj');
-  assert.equal((ios.match(/CURRENT_PROJECT_VERSION = 13900;/g) || []).length, 2);
-  assert.equal((ios.match(/MARKETING_VERSION = 1\.39\.0;/g) || []).length, 2);
+  assert.equal((ios.match(/CURRENT_PROJECT_VERSION = 14000;/g) || []).length, 2);
+  assert.equal((ios.match(/MARKETING_VERSION = 1\.40\.0;/g) || []).length, 2);
   // Release notes and README cover the boss event.
   const notes = read('release-notes/1.37.0.md');
   for (const text of ['weekly boss', 'Boss tab', 'Boss Crown', 'daily-rip-web-v49', '/api/boss/fight', '5 free tries', 'Top 3', '25 coins']) {
     assert.ok(notes.includes(text), `release notes mention ${text}`);
   }
   const readme = read('README.md');
-  for (const text of ['1.39.0', 'weekly boss battle', 'Boss Crown', 'daily-rip-web-v51', 'test/boss.test.js']) {
+  for (const text of ['1.40.0', 'weekly boss battle', 'Boss Crown', 'daily-rip-web-v52', 'test/boss.test.js']) {
     assert.ok(readme.includes(text), `README mentions ${text}`);
   }
 });

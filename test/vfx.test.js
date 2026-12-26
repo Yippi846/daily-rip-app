@@ -154,17 +154,17 @@ test('effects CSS covers all effects, settings switch and reduced motion', () =>
   assert.ok(css.includes('vfx-shine-sweep'));
 });
 
-test('1.39.0 effects build updates version, cache, Android and iOS', () => {
-  assert.ok(read('app/version.json').includes('1.39.0'));
-  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.39.0'"));
-  assert.ok(read('package.json').includes('"version": "1.39.0"'));
-  assert.ok(read('android/app/build.gradle').includes('versionCode 13900'));
-  assert.ok(read('android/app/build.gradle').includes('versionName "1.39.0"'));
-  assert.ok(read('ios/App/App.xcodeproj/project.pbxproj').includes('CURRENT_PROJECT_VERSION = 13900;'));
-  assert.ok(read('ios/App/App.xcodeproj/project.pbxproj').includes('MARKETING_VERSION = 1.39.0;'));
+test('1.40.0 effects build updates version, cache, Android and iOS', () => {
+  assert.ok(read('app/version.json').includes('1.40.0'));
+  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.40.0'"));
+  assert.ok(read('package.json').includes('"version": "1.40.0"'));
+  assert.ok(read('android/app/build.gradle').includes('versionCode 14000'));
+  assert.ok(read('android/app/build.gradle').includes('versionName "1.40.0"'));
+  assert.ok(read('ios/App/App.xcodeproj/project.pbxproj').includes('CURRENT_PROJECT_VERSION = 14000;'));
+  assert.ok(read('ios/App/App.xcodeproj/project.pbxproj').includes('MARKETING_VERSION = 1.40.0;'));
   const sw = read('app/sw.js');
-  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v51';"));
+  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v52';"));
   assert.ok(sw.includes("'js/vfx.js'"));
-  assert.ok(existsSync(join(root, 'release-notes', '1.39.0.md')));
+  assert.ok(existsSync(join(root, 'release-notes', '1.40.0.md')));
   assert.ok(!/\.(?:mp4|webm|mov)['"]/.test(sw));
 });

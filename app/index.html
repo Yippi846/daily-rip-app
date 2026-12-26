@@ -13,11 +13,36 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Daily Rip">
   <meta name="application-name" content="Daily Rip">
+  <!-- Installed builds call the web service; warm that connection early. -->
+  <link rel="preconnect" href="https://daily-rip.daily-rip-5e3e69.workers.dev" crossorigin>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <title>Daily Rip</title>
   <link rel="stylesheet" href="styles.css">
+  <!-- Start the app modules together with the HTML (1.40.0). -->
+  <link rel="modulepreload" href="js/main.js">
+  <link rel="modulepreload" href="js/achievements.js">
+  <link rel="modulepreload" href="js/ai.js">
+  <link rel="modulepreload" href="js/auth.js">
+  <link rel="modulepreload" href="js/binder.js">
+  <link rel="modulepreload" href="js/boss.js">
+  <link rel="modulepreload" href="js/cards.js">
+  <link rel="modulepreload" href="js/daily.js">
+  <link rel="modulepreload" href="js/fusion.js">
+  <link rel="modulepreload" href="js/game.js">
+  <link rel="modulepreload" href="js/leaderboard.js">
+  <link rel="modulepreload" href="js/online.js">
+  <link rel="modulepreload" href="js/profile.js">
+  <link rel="modulepreload" href="js/seasons.js">
+  <link rel="modulepreload" href="js/sfx.js">
+  <link rel="modulepreload" href="js/shop.js">
+  <link rel="modulepreload" href="js/storage.js">
+  <link rel="modulepreload" href="js/story.js">
+  <link rel="modulepreload" href="js/updater.js">
+  <link rel="modulepreload" href="js/upgrade.js">
+  <link rel="modulepreload" href="js/version.js">
+  <link rel="modulepreload" href="js/vfx.js">
 </head>
 <body>
   <div id="app">

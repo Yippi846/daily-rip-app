@@ -397,6 +397,6 @@ test('bulk UI hooks, flat black and yellow style, cache and version are present'
   assert.ok(css.includes('@keyframes shop-shine'), 'best card shiny effect');
   assert.ok(css.includes('grid-template-columns: minmax(0, 1fr)'), 'one column at 320px');
   assert.ok(sw.includes("'js/shop.js'"));
-  assert.ok(sw.includes("'daily-rip-web-v51'"));
-  assert.ok(readFileSync(path.join(root, 'app', 'version.json'), 'utf8').includes('1.39.0'));
+  assert.ok(sw.includes("'daily-rip-web-v52'"));
+  assert.ok(readFileSync(path.join(root, 'app', 'version.json'), 'utf8').includes('1.40.0'));
 });

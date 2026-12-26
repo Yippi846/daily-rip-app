@@ -115,13 +115,34 @@ export function normalizeProfile(raw) {
   const base = defaultProfile();
   if (!raw || typeof raw !== 'object') return base;
 
-  const collection = {};
-  if (raw.collection && typeof raw.collection === 'object') {
-    for (const card of CARDS) {
-      const qty = Math.floor(Number(raw.collection[card.id]));
-      if (Number.isFinite(qty) && qty > 0) collection[card.id] = qty;
+  // Before the full card list loads (first screen), keep the saved card keys
+  // as they are. Once the catalog is in memory, unknown ids are dropped.
+  const haveCatalog = CARDS.length > 0;
+  const cleanCardMap = (source, keep) => {
+    const out = {};
+    if (!source || typeof source !== 'object') return out;
+    if (haveCatalog) {
+      for (const card of CARDS) {
+        const value = keep(source[card.id]);
+        if (value !== undefined) out[card.id] = value;
+      }
+    } else {
+      for (const [id, rawValue] of Object.entries(source)) {
+        const value = keep(rawValue);
+        if (value !== undefined) out[id] = value;
+      }
     }
-  }
+    return out;
+  };
+  const positiveQty = (value) => {
+    const qty = Math.floor(Number(value));
+    return Number.isFinite(qty) && qty > 0 ? qty : undefined;
+  };
+  const positiveStamp = (value) => {
+    const stamp = Math.floor(Number(value));
+    return Number.isFinite(stamp) && stamp > 0 ? stamp : undefined;
+  };
+  const collection = cleanCardMap(raw.collection, positiveQty);
 
   const record = raw.record && typeof raw.record === 'object' ? raw.record : {};
   const wins = Math.max(0, Math.floor(Number(record.wins) || 0));
@@ -137,27 +158,9 @@ export function normalizeProfile(raw) {
   const coins = settleWallet(raw.coinsEarned, raw.coinsSpent, raw.coins);
   const rips = settleWallet(raw.ripsEarned, raw.ripsSpent, raw.extraRips);
 
-  const traded = {};
-  if (raw.traded && typeof raw.traded === 'object') {
-    for (const card of CARDS) {
-      const stamp = Math.floor(Number(raw.traded[card.id]));
-      if (Number.isFinite(stamp) && stamp > 0) traded[card.id] = stamp;
-    }
-  }
-  const gifted = {};
-  if (raw.gifted && typeof raw.gifted === 'object') {
-    for (const card of CARDS) {
-      const stamp = Math.floor(Number(raw.gifted[card.id]));
-      if (Number.isFinite(stamp) && stamp > 0) gifted[card.id] = stamp;
-    }
-  }
-  const fusedStamps = {};
-  if (raw.fusedStamps && typeof raw.fusedStamps === 'object') {
-    for (const card of CARDS) {
-      const stamp = Math.floor(Number(raw.fusedStamps[card.id]));
-      if (Number.isFinite(stamp) && stamp > 0) fusedStamps[card.id] = stamp;
-    }
-  }
+  const traded = cleanCardMap(raw.traded, positiveStamp);
+  const gifted = cleanCardMap(raw.gifted, positiveStamp);
+  const fusedStamps = cleanCardMap(raw.fusedStamps, positiveStamp);
 
   // Card levels and evolved forms. Band cards and unknown ids are dropped.
   const { levels, evolved } = normalizeUpgrades(raw.levels, raw.evolved);
@@ -165,8 +168,11 @@ export function normalizeProfile(raw) {
   // Fused cards are bonus cards stored in this save. Nicknames are kept only for
   // real cards (catalog cards) and owned fused cards.
   const fusions = normalizeFusions(raw.fusions);
-  const knownIds = new Set(CARDS.map((card) => card.id));
-  for (const fused of fusions) knownIds.add(fused.id);
+  let knownIds = null;
+  if (haveCatalog) {
+    knownIds = new Set(CARDS.map((card) => card.id));
+    for (const fused of fusions) knownIds.add(fused.id);
+  }
   const { nicknames, nicknameStamps } = normalizeNicknames(raw.nicknames, raw.nicknameStamps, knownIds);
   const ripAllUsed = raw.ripAllUsed === true;
   const onlineWins = Math.max(0, Math.floor(Number(raw.onlineWins) || 0));

@@ -3,7 +3,7 @@
 // cards owned, and the total power (attack + health) of those cards.
 // Special cards (Sushi the Loser and the four band cards) never count.
 
-import { NORMAL_CARDS } from './cards.js';
+import { NORMAL_CARD_COUNT, NORMAL_CARDS } from './cards.js';
 import { statsAt, upgradesFor } from './upgrade.js';
 import { seasonRecordFor } from './seasons.js';
 
@@ -36,7 +36,7 @@ export const LEADERBOARD_BOARDS = [
 ];
 
 // How many normal cards are in the game (the 3080 collectable cards).
-export const TOTAL_CARDS = NORMAL_CARDS.length;
+export const TOTAL_CARDS = NORMAL_CARD_COUNT;
 
 function count(raw) {
   const n = Math.floor(Number(raw) || 0);

@@ -211,6 +211,24 @@ export function normalizeUpgrades(rawLevels, rawEvolved) {
   const evolved = {};
   const levelsIn = rawLevels && typeof rawLevels === 'object' ? rawLevels : {};
   const evolvedIn = rawEvolved && typeof rawEvolved === 'object' ? rawEvolved : {};
+  if (NORMAL_CARDS.length === 0) {
+    // Card list not loaded yet (first screen): keep saved upgrades as they are.
+    for (const [id, rawValue] of Object.entries(levelsIn)) {
+      const stage = normalizeStage(evolvedIn[id]);
+      const level = clampLevel(rawValue);
+      if (level > 1 || stage > 1) levels[id] = level;
+      if (stage > 1) evolved[id] = stage;
+    }
+    for (const [id, rawValue] of Object.entries(evolvedIn)) {
+      if (levels[id] !== undefined) continue;
+      const stage = normalizeStage(rawValue);
+      if (stage > 1) {
+        levels[id] = 1;
+        evolved[id] = stage;
+      }
+    }
+    return { levels, evolved };
+  }
   for (const card of NORMAL_CARDS) {
     const stage = normalizeStage(evolvedIn[card.id]);
     const level = clampLevel(levelsIn[card.id]);

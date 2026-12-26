@@ -70,20 +70,29 @@ function cardPower(card) {
 
 // The computer uses the original 500 cards (Common to Legendary). The new
 // shop-only tiers are for players; keeping them out of the CPU pool keeps battles fair.
-const AI_CARDS = NORMAL_CARDS.filter((card) => BASE_RARITIES.includes(card.rarity));
+let aiCardsCache = null;
+let aiCardsCount = -1;
+function aiCards() {
+  if (!aiCardsCache || aiCardsCount !== NORMAL_CARDS.length) {
+    aiCardsCache = NORMAL_CARDS.filter((card) => BASE_RARITIES.includes(card.rarity));
+    aiCardsCount = NORMAL_CARDS.length;
+  }
+  return aiCardsCache;
+}
 
 /** Pick the computer's card for a difficulty. */
 export function pickAiCard(difficulty = 'normal', rng = Math.random) {
-  // AI_CARDS has the original four-rarity cards only. The Untouchable card is never picked.
+  // aiCards() has the original four-rarity cards only. The Untouchable card is never picked.
+  const cards = aiCards();
   if (difficulty === 'easy') {
-    const pool = AI_CARDS.filter((card) => cardPower(card) <= 24);
+    const pool = cards.filter((card) => cardPower(card) <= 24);
     return pick(pool, rng);
   }
   if (difficulty === 'hard') {
-    const pool = AI_CARDS.filter((card) => cardPower(card) >= 34);
+    const pool = cards.filter((card) => cardPower(card) >= 34);
     return pick(pool, rng);
   }
-  return pick(AI_CARDS, rng);
+  return pick(cards, rng);
 }
 
 /** The best move the AI can find with simple forward thinking. */

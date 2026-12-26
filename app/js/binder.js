@@ -5,6 +5,7 @@ import {
   ALL_SPECIAL_CARD_IDS,
   BOSS_REWARD_CARD_IDS,
   CARDS,
+  NORMAL_CARD_COUNT,
   NORMAL_CARDS,
   RARITIES,
   SEASON_REWARD_CARD_IDS,
@@ -13,22 +14,40 @@ import { normalizeProfile } from './profile.js';
 import { ASCEND_STAGE, evolvedName, upgradesFor } from './upgrade.js';
 import { nicknameFor } from './fusion.js';
 
-export const BINDER_TOTAL = NORMAL_CARDS.length;
+export const BINDER_TOTAL = NORMAL_CARD_COUNT;
 
-const NORMAL_NUMBER = new Map(NORMAL_CARDS.map((card, index) => [card.id, index + 1]));
-const SPECIAL_NUMBER = new Map([
-  ...ALL_SPECIAL_CARD_IDS.map((id, index) => [id, `S${index + 1}`]),
-  ...SEASON_REWARD_CARD_IDS.map((id, index) => [id, `S${ALL_SPECIAL_CARD_IDS.length + index + 1}`]),
-  ...BOSS_REWARD_CARD_IDS.map(
-    (id, index) => [id, `S${ALL_SPECIAL_CARD_IDS.length + SEASON_REWARD_CARD_IDS.length + index + 1}`],
-  ),
-]);
+// Number maps are built on first use, so the binder module can load before the
+// full card list arrives.
+let normalNumber = null;
+let normalNumberCount = -1;
+let specialNumber = null;
+function normalNumberMap() {
+  if (!normalNumber || normalNumberCount !== NORMAL_CARDS.length) {
+    normalNumber = new Map(NORMAL_CARDS.map((card, index) => [card.id, index + 1]));
+    normalNumberCount = NORMAL_CARDS.length;
+  }
+  return normalNumber;
+}
+function specialNumberMap() {
+  if (!specialNumber) {
+    specialNumber = new Map([
+      ...ALL_SPECIAL_CARD_IDS.map((id, index) => [id, `S${index + 1}`]),
+      ...SEASON_REWARD_CARD_IDS.map((id, index) => [id, `S${ALL_SPECIAL_CARD_IDS.length + index + 1}`]),
+      ...BOSS_REWARD_CARD_IDS.map(
+        (id, index) => [id, `S${ALL_SPECIAL_CARD_IDS.length + SEASON_REWARD_CARD_IDS.length + index + 1}`],
+      ),
+    ]);
+  }
+  return specialNumber;
+}
 
 /** Catalog number for a card: #001 to #3080 for normal cards, #S1 to #5 for special cards. */
 export function binderNumber(cardOrId) {
   const id = typeof cardOrId === 'string' ? cardOrId : cardOrId && cardOrId.id;
-  if (NORMAL_NUMBER.has(id)) return `#${String(NORMAL_NUMBER.get(id)).padStart(3, '0')}`;
-  if (SPECIAL_NUMBER.has(id)) return `#${SPECIAL_NUMBER.get(id)}`;
+  const normal = normalNumberMap();
+  if (normal.has(id)) return `#${String(normal.get(id)).padStart(3, '0')}`;
+  const special = specialNumberMap();
+  if (special.has(id)) return `#${special.get(id)}`;
   return '#—';
 }
 

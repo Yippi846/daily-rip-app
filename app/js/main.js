@@ -18,8 +18,11 @@ import {
   BOSS_REWARD_CARD_IDS,
   BOSS_CROWN_CARD_ID,
   PACK_SIZE,
+  NORMAL_CARD_COUNT,
   getCard,
+  isCatalogReady,
   isSpecialCard,
+  loadCardCatalog,
 } from './cards.js';
 import { BATTLE_REWARD, applyAction, canAct, createBattle, dayKey, sideCard } from './game.js';
 import { AI_ID, DIFFICULTIES, PLAYER_ID, chooseAiAction, createRematchBattle } from './ai.js';
@@ -177,7 +180,7 @@ import {
   setEffectsEnabled,
   storyChapterTitleHtml,
 } from './vfx.js';
-import { playRevealSound, playSound, playTap, setSoundEnabled, unlockSound } from './sfx.js';
+import { playRevealSound, playSound, playTap, setSoundEnabled, unlockSound, warmCoreSounds } from './sfx.js';
 
 const PVP_P2 = 'p2';
 
@@ -246,12 +249,18 @@ let binderView = {
   summary: null,
   cols: 2,
   gap: 8,
-  baseH: 210,
+  baseH: 209.5,
   width: -1,
   startRow: -1,
   endRow: -1,
   tallRows: new Map(),
   raf: 0,
+  // 1.40.0: rows and tiles are reused while scrolling instead of rebuilt.
+  rows: new Map(),
+  pool: [],
+  topPad: null,
+  bottomPad: null,
+  idleTimer: 0,
 };
 let battleSetup = { mode: 'ai', difficulty: 'normal', p1CardId: null, p2CardId: null };
 let battleState = null;
@@ -981,8 +990,19 @@ function pickerHtml(title, side, selectedId) {
 // Navigation + main render
 // ---------------------------------------------------------------------------
 
-function switchTab(nextTab) {
+async function switchTab(nextTab) {
   if (!auth) return;
+  if (nextTab !== 'home' && !isCatalogReady()) {
+    // The card list loads in the background after the first screen. If a tab
+    // needs it before it is ready, show a short note and wait.
+    view.innerHTML = `<section class="panel"><p class="muted" id="catalogLoading">Loading cards…</p></section>`;
+    try {
+      await loadCardCatalog();
+    } catch {
+      // Offline with no saved list: render anyway so Home and Profile work.
+    }
+    if (!auth || accountLocked) return;
+  }
   tab = nextTab;
   if (tab !== 'battle' || (battleState && battleState.battle.status !== 'finished')) storyView = null;
   if (tab !== 'online') {
@@ -1324,10 +1344,22 @@ function renderHome() {
   const now = new Date();
   const status = profileRipStatus(profile, now);
   homeFreeState = status.free;
-  const owned = collectionRows(profile);
-  const unique = owned.length;
-  const total = totalCards(profile);
-  const catalogCount = catalogRows(profile).length;
+  // Count straight from the save: no loop over all 3,087 cards on Home.
+  let unique = 0;
+  let total = 0;
+  const collection = profile.collection || {};
+  for (const value of Object.values(collection)) {
+    const qty = Math.max(0, Math.floor(Number(value) || 0));
+    if (qty > 0) {
+      unique += 1;
+      total += qty;
+    }
+  }
+  const catalogCount =
+    NORMAL_CARD_COUNT +
+    [...SPECIAL_CARD_IDS, SUSHI_CARD_ID, SEASON_CROWN_CARD_ID, BOSS_CROWN_CARD_ID].filter(
+      (id) => (collection[id] ?? 0) > 0,
+    ).length;
   const pct = Math.round((unique / catalogCount) * 100);
   const countdown = formatDuration(msUntilReset(now));
   const ripCount = availableRips(profile, now);
@@ -1424,6 +1456,10 @@ function tick() {
 }
 
 /** Ask the server to count rip pulls before a rip opens. Sushi must get a yes. */
+function ensureCatalog() {
+  return isCatalogReady() ? Promise.resolve() : loadCardCatalog().catch(() => {});
+}
+
 async function claimRipPullsFor(count) {
   if (!auth || !auth.token) return { ok: true };
   const username = auth.username;
@@ -1454,6 +1490,7 @@ async function claimRipPullsFor(count) {
 
 async function startRip() {
   if (accountLocked || ripClaimBusy) return;
+  await ensureCatalog();
   if (availableRips(profile, new Date()) <= 0) {
     toast('No rips left today. The free rip resets at 00:00 UTC.');
     render();
@@ -1484,6 +1521,7 @@ async function startRip() {
 
 async function startOpenAll() {
   if (accountLocked || ripClaimBusy) return;
+  await ensureCatalog();
   const count = availableRips(profile, new Date());
   if (count <= 0) {
     toast('No rips left today. The free rip resets at 00:00 UTC.');
@@ -1604,7 +1642,7 @@ function revealPack() {
   actionsEl.innerHTML = `<p class="rip-note">Ripping the pack…</p>`;
 
   const flips = cardsEl.querySelectorAll('.flip-card');
-  const step = 520;
+  const step = 400;
   state.cards.forEach((_, i) => {
     setTimeout(() => {
       if (revealState !== state) return;
@@ -1613,7 +1651,7 @@ function revealPack() {
       const face = flips[i].querySelector('.face.front .card-face') || flips[i].querySelector('.face.front');
       playCardRevealFx(face, card ? card.rarity : 'common');
       playRevealSound(card ? card.rarity : 'common');
-    }, 180 + i * step);
+    }, 20 + i * step);
   });
 
   setTimeout(() => {
@@ -1634,7 +1672,7 @@ function revealPack() {
       html += `<p class="rip-note">Next free rip in <span class="countdown" id="ripCountdown">${formatDuration(msUntilReset())}</span> (00:00 UTC)</p>`;
     }
     actionsEl.innerHTML = html;
-  }, 180 + state.cards.length * step + 420);
+  }, 20 + state.cards.length * step + 280);
 }
 
 // ---------------------------------------------------------------------------
@@ -1674,8 +1712,80 @@ function binderRowTop(row) {
   return row * binderView.baseH + extra;
 }
 
+// Reusable binder tiles (1.40.0). The pool keeps the DOM small and scroll
+// frames only update text and the picture source of the tiles that changed.
+const BINDER_TILE_INNER =
+  '<span class="ct-num"></span><span class="ct-qty"></span><span class="ct-art"><img alt="" loading="lazy" decoding="async"></span><span class="ct-name"></span><span class="ct-nick"></span><span class="ct-rarity rarity-text"></span><span class="ct-stage"></span>';
+
+function createBinderTile() {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'card-tile binder-tile';
+  el.innerHTML = BINDER_TILE_INNER;
+  const [num, qty, art, name, nick, rarity, stage] = el.children;
+  el._binder = { num, qty, img: art.firstChild, name, nick, rarity, stage };
+  return el;
+}
+
+function updateBinderTile(el, { card, quantity, owned, number, stage, evolved, ascended, fused, refined, nickname }) {
+  const disp = fused ? card : owned ? displayCard(card.id) || card : card;
+  const loser = isLoserCard(disp);
+  const seasonCard = card.id === SEASON_CROWN_CARD_ID;
+  const bossCard = card.id === BOSS_CROWN_CARD_ID;
+  const variant = owned && !fused ? normalizeVariantStyle(profile.variants[card.id]) : null;
+  const rarityName = card.rarity === SPECIAL_RARITY ? 'Special' : card.rarity === SUSHI_RARITY ? 'Loser' : rarityLabel(card.rarity);
+  const refs = el._binder;
+  if (el.dataset.card !== card.id) {
+    el.dataset.card = card.id;
+    el.dataset.action = 'detail';
+  }
+  el.className = `card-tile binder-tile r-${card.rarity} ${owned ? '' : 'unowned'} ${evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${bossCard ? 'boss-card' : ''} ${fused ? 'fused-card' : ''} ${variant ? `v-${variant}` : ''}`;
+  refs.num.textContent = number;
+  refs.qty.textContent = fused ? (refined ? '✦ Refined' : '🧬 Fused') : `×${quantity}`;
+  const src = disp.image;
+  if (refs.img.getAttribute('src') !== src) refs.img.setAttribute('src', src);
+  refs.img.alt = '';
+  refs.name.textContent = loser ? shownName(disp) : disp.name;
+  if (nickname) {
+    refs.nick.textContent = `“${nickname}”`;
+    refs.nick.style.display = '';
+  } else if (refs.nick.style.display !== 'none') {
+    refs.nick.textContent = '';
+    refs.nick.style.display = 'none';
+  }
+  refs.rarity.textContent = rarityName;
+  refs.rarity.className = `ct-rarity rarity-text r-${card.rarity}`;
+  refs.stage.textContent = fused ? (refined ? '✦ Refined' : '🧬 Fused') : bossCard ? '👑 Top 1' : seasonCard ? '🏆 Top 3' : ascended ? '✦ Ascended' : `${evolved ? '★ ' : ''}Stage ${stage}`;
+  refs.stage.className = `ct-stage ${ascended ? 'is-ascended' : bossCard ? 'is-boss' : seasonCard ? 'is-season' : evolved ? 'is-evolved' : fused ? 'is-evolved' : ''}`;
+}
+
+function styleBinderRow(el, cols, gap) {
+  el.style.gridTemplateColumns = `repeat(${cols},minmax(0,1fr))`;
+  el.style.gap = `${gap}px`;
+  el.style.marginBottom = `${gap}px`;
+}
+
+function takeBinderRow(pool, cols, gap) {
+  const el = pool.pop() || document.createElement('div');
+  el.className = 'binder-row';
+  styleBinderRow(el, cols, gap);
+  if (!el._tiles || el._cols !== cols) {
+    el.textContent = '';
+    const tiles = [];
+    for (let i = 0; i < cols; i += 1) {
+      const tile = createBinderTile();
+      tiles.push(tile);
+      el.appendChild(tile);
+    }
+    el._tiles = tiles;
+    el._cols = cols;
+  }
+  return el;
+}
+
 // Render only the binder rows near the screen. Called on open, on scroll (one
-// requestAnimationFrame at most) and after a search or filter change.
+// requestAnimationFrame at most) and after a search or filter change. Rows and
+// tiles are updated in place, so a scroll frame changes a few tiles only.
 function binderWindow(force = false) {
   const grid = document.getElementById('binderGrid');
   const summary = binderView.summary;
@@ -1684,7 +1794,11 @@ function binderWindow(force = false) {
   const total = rows.length;
   if (total === 0) {
     grid.classList.remove('binder-virtual');
-    grid.innerHTML = '<div class="empty-state binder-empty"><div class="es-emoji">🔎</div><h2>No cards</h2><p>Try another name or filter.</p></div>';
+    grid.innerHTML = binderEmptyHtml;
+    for (const el of binderView.rows.values()) binderView.pool.push(el);
+    binderView.rows.clear();
+    binderView.topPad = null;
+    binderView.bottomPad = null;
     binderView.startRow = -1;
     binderView.endRow = -1;
     return;
@@ -1702,9 +1816,10 @@ function binderWindow(force = false) {
   const totalRows = Math.ceil(total / cols);
   const gridTop = grid.getBoundingClientRect().top + window.scrollY;
   const viewTop = Math.max(0, window.scrollY - gridTop);
+  const viewportHeight = window.innerHeight || 640;
   const range = binderWindowRange({
     scrollTop: viewTop,
-    viewportHeight: window.innerHeight || 640,
+    viewportHeight,
     rowHeight: binderView.baseH,
     totalRows,
     overscan: 2,
@@ -1713,30 +1828,105 @@ function binderWindow(force = false) {
   const endRow = range.endRow;
   // Rows already on screen with the same columns and width stay untouched.
   if (!force && startRow === binderView.startRow && endRow === binderView.endRow && grid.dataset.binderCols === String(cols)) return;
+
+  // Tiny fake DOMs (Node UI tests) have no insertBefore: build the same rows as HTML.
+  if (typeof grid.insertBefore !== 'function') {
+    const rowHtml = [];
+    for (let r = startRow; r < endRow; r += 1) {
+      const slice = rows.slice(r * cols, r * cols + cols);
+      rowHtml.push(
+        `<div class="binder-row" style="grid-template-columns:repeat(${cols},minmax(0,1fr));gap:${layout.gap}px;margin-bottom:${layout.gap}px">${slice
+          .map((row) => binderTileHtml(row))
+          .join('')}</div>`,
+      );
+    }
+    grid.dataset.binderCols = String(cols);
+    grid.innerHTML = `<div class="binder-pad" style="height:${binderPx(binderRowTop(startRow))}"></div>${rowHtml.join('')}<div class="binder-pad" id="binderPadBottom" style="height:${binderPx(binderRowTop(totalRows) - binderRowTop(endRow))}"></div>`;
+    binderView.startRow = startRow;
+    binderView.endRow = endRow;
+    return;
+  }
+
+  // Fresh grid (tab opened) or new column count: start with two pads and reuse
+  // the old row elements from the pool.
+  if (!binderView.topPad || binderView.topPad.parentNode !== grid || grid.dataset.binderCols !== String(cols)) {
+    for (const el of binderView.rows.values()) {
+      el.remove();
+      binderView.pool.push(el);
+    }
+    binderView.rows.clear();
+    grid.textContent = '';
+    binderView.topPad = document.createElement('div');
+    binderView.topPad.className = 'binder-pad';
+    binderView.bottomPad = document.createElement('div');
+    binderView.bottomPad.className = 'binder-pad';
+    binderView.bottomPad.id = 'binderPadBottom';
+    grid.appendChild(binderView.topPad);
+    grid.appendChild(binderView.bottomPad);
+    grid.dataset.binderCols = String(cols);
+  }
   binderView.startRow = startRow;
   binderView.endRow = endRow;
-  const rowHtml = [];
-  for (let r = startRow; r < endRow; r += 1) {
-    const slice = rows.slice(r * cols, r * cols + cols);
-    rowHtml.push(
-      `<div class="binder-row" style="grid-template-columns:repeat(${cols},minmax(0,1fr));gap:${layout.gap}px;margin-bottom:${layout.gap}px">${slice
-        .map((row) => binderTileHtml(row))
-        .join('')}</div>`,
-    );
+
+  // Rows that left the window go back to the pool.
+  for (const [r, el] of binderView.rows) {
+    if (r < startRow || r >= endRow) {
+      el.remove();
+      binderView.rows.delete(r);
+      binderView.pool.push(el);
+    }
   }
-  grid.dataset.binderCols = String(cols);
-  grid.innerHTML = `<div class="binder-pad" style="height:${binderPx(binderRowTop(startRow))}"></div>${rowHtml.join('')}<div class="binder-pad" id="binderPadBottom" style="height:${binderPx(binderRowTop(totalRows) - binderRowTop(endRow))}"></div>`;
-  // Measure the rows just added: the most common height becomes the row height
-  // and a taller row (a nickname or a long name adds a line) is remembered so
-  // the scroll position stays steady as more rows come in.
-  const rowEls = grid.querySelectorAll('.binder-row');
+
+  // Fill the rows in range, in order, and update their tiles in place.
+  for (let r = startRow; r < endRow; r += 1) {
+    let el = binderView.rows.get(r);
+    if (!el) {
+      el = takeBinderRow(binderView.pool, cols, layout.gap);
+      // Insert before the next row that is already in the grid, or before the bottom pad.
+      let anchor = binderView.bottomPad;
+      let anchorRow = Infinity;
+      for (const [key, rowEl] of binderView.rows) {
+        if (key > r && key < anchorRow) {
+          anchor = rowEl;
+          anchorRow = key;
+        }
+      }
+      grid.insertBefore(el, anchor);
+      binderView.rows.set(r, el);
+    } else if (!force) {
+      // This row is already on screen with the same cards: leave its tiles alone.
+      continue;
+    }
+    const slice = rows.slice(r * cols, r * cols + cols);
+    const tiles = el._tiles;
+    for (let i = 0; i < tiles.length; i += 1) {
+      const tile = tiles[i];
+      if (i < slice.length) {
+        if (tile.style.display === 'none') tile.style.display = '';
+        updateBinderTile(tile, slice[i]);
+      } else if (tile.style.display !== 'none') {
+        tile.style.display = 'none';
+      }
+    }
+  }
+
+  binderView.topPad.style.height = binderPx(binderRowTop(startRow));
+  binderView.bottomPad.style.height = binderPx(binderRowTop(totalRows) - binderRowTop(endRow));
+
+  // Measure the rows that are on screen: the most common height becomes the row
+  // height and a taller row (a nickname or a long name adds a line) is
+  // remembered, so the scroll position stays steady as more rows come in.
+  const firstVisible = Math.max(startRow, Math.floor(viewTop / binderView.baseH));
+  const lastVisible = Math.min(endRow, Math.ceil((viewTop + viewportHeight) / binderView.baseH));
   const heights = [];
-  // Row pitch = the row height plus the gap under it (the grid row height).
-  for (const el of rowEls) heights.push(Math.round((el.getBoundingClientRect().height + layout.gap) * 2) / 2);
+  for (let r = firstVisible; r < lastVisible; r += 1) {
+    const el = binderView.rows.get(r);
+    if (el) heights.push([r, Math.round((el.getBoundingClientRect().height + layout.gap) * 2) / 2]);
+  }
   if (heights.length > 0) {
     const counts = new Map();
-    for (const h of heights) counts.set(h, (counts.get(h) || 0) + 1);
-    let mode = heights[0];
+    for (const [, h] of heights) counts.set(h, (counts.get(h) || 0) + 1);
+    let mode = heights[0][1];
     let best = 0;
     for (const [h, count] of counts) {
       if (count > best || (count === best && h < mode)) {
@@ -1745,13 +1935,13 @@ function binderWindow(force = false) {
       }
     }
     const nextBase = mode > 0 ? mode : binderView.baseH;
-    for (let i = 0; i < heights.length; i += 1) {
-      if (heights[i] > nextBase + 1) binderView.tallRows.set(startRow + i, heights[i]);
+    for (const [r, h] of heights) {
+      if (h > nextBase + 1) binderView.tallRows.set(r, h);
     }
     if (Math.abs(nextBase - binderView.baseH) > 0.4) {
       binderView.baseH = nextBase;
-      const bottom = document.getElementById('binderPadBottom');
-      if (bottom) bottom.style.height = binderPx(binderRowTop(totalRows) - binderRowTop(endRow));
+      binderView.topPad.style.height = binderPx(binderRowTop(startRow));
+      binderView.bottomPad.style.height = binderPx(binderRowTop(totalRows) - binderRowTop(endRow));
     }
   }
 }
@@ -1775,7 +1965,15 @@ function updateBinderList() {
 }
 
 function onBinderScroll() {
-  if (tab !== 'collection' || !binderView.summary || binderView.raf) return;
+  if (tab !== 'collection' || !binderView.summary) return;
+  // While the finger moves, skip shadows, filters and transitions on tiles.
+  const grid = document.getElementById('binderGrid');
+  if (grid && !grid.classList.contains('binder-scrolling')) grid.classList.add('binder-scrolling');
+  clearTimeout(binderView.idleTimer);
+  binderView.idleTimer = setTimeout(() => {
+    if (grid) grid.classList.remove('binder-scrolling');
+  }, 140);
+  if (binderView.raf) return;
   binderView.raf = requestAnimationFrame(() => {
     binderView.raf = 0;
     binderWindow();
@@ -2284,6 +2482,7 @@ function renderLore() {
 }
 
 async function startStoryBattle(chapterId) {
+  await ensureCatalog();
   await loadEvolvedNames();
   clearTimeout(aiTimer);
   const owned = ownedCardsByPower(profile);
@@ -2509,6 +2708,7 @@ function renderBattleSetup() {
 }
 
 async function startBattle() {
+  await ensureCatalog();
   await loadEvolvedNames();
   const owned = ensureSetupCards();
   if (owned.length === 0) return;
@@ -5354,6 +5554,7 @@ function fusionPickCard(cardId) {
 }
 
 async function fusionConfirm() {
+  await ensureCatalog();
   await loadEvolvedNames();
   if (fusionBusy) return;
   const { first, second } = fusionPick;
@@ -7129,14 +7330,40 @@ window.addEventListener('resize', () => {
   if (tab === 'collection' && binderView.summary) binderView.width = -1;
 });
 setInterval(tick, 1000);
+function warmOfflineCache() {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.ready
+    .then((reg) => {
+      if (reg && reg.active) reg.active.postMessage({ type: 'warm', urls: ['js/cards-data.js', 'js/evolved-names.js'] });
+    })
+    .catch(() => {});
+}
+
 applyEffectsState();
 render();
+// The full card list (about 333 KB, 53 KB compressed) is not needed for the
+// first screen. Load it right after the first paint, then refresh the screen.
+loadCardCatalog()
+  .then(() => {
+    profile = normalizeProfile(profile);
+    if (!auth || accountLocked) render();
+    else if (tab === 'home') renderHome();
+    else if (tab === 'collection') renderCollection();
+    else if (tab !== 'home' && !battleState) render();
+  })
+  .catch(() => {});
 // The evolved names table (about 188 KB) is not needed for the first screen.
 // Load it right after the first paint, then refresh a tab that shows names.
 loadEvolvedNames().then(() => {
   if (tab === 'collection') renderCollection();
   else if (tab !== 'home' && !battleState) render();
 });
+// Warm the 4 core sound clips after the first screen, so the first tap plays
+// at once. Nothing plays until the player taps.
+setTimeout(() => {
+  warmCoreSounds();
+}, 30);
+warmOfflineCache();
 checkSavedSession();
 
 // Check for a new version shortly after startup. The result is only a note or
@@ -7151,4 +7378,5 @@ window.__dailyRip = {
   getTab: () => tab,
   getBattle: () => (battleState ? JSON.parse(JSON.stringify(battleState.battle)) : null),
   getLocked: () => (accountLocked ? { ...accountLocked } : null),
+  getCardsReady: () => isCatalogReady(),
 };

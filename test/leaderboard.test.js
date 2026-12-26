@@ -398,6 +398,6 @@ test('the app has a Leaderboard tab, a phone-friendly list and the new offline c
   assert.ok(main.includes('Your rank'));
   assert.ok(online.includes('/api/leaderboard?token='));
   assert.ok(css.includes('.lb-row') && css.includes('minmax(0, 1fr)'), 'rows fit a phone width');
-  assert.ok(sw.includes('daily-rip-web-v51'));
+  assert.ok(sw.includes('daily-rip-web-v52'));
   assert.ok(sw.includes("'js/leaderboard.js'"));
 });

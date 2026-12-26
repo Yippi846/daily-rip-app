@@ -4,7 +4,15 @@
 
 import { NORMAL_CARDS, getCard } from './cards.js';
 
-const NORMAL_IDS = new Set(NORMAL_CARDS.map((card) => card.id));
+let normalIdsCache = null;
+let normalIdsCount = -1;
+function normalIds() {
+  if (!normalIdsCache || normalIdsCount !== NORMAL_CARDS.length) {
+    normalIdsCache = new Set(NORMAL_CARDS.map((card) => card.id));
+    normalIdsCount = NORMAL_CARDS.length;
+  }
+  return normalIdsCache;
+}
 
 export const ACHIEVEMENTS = [
   {
@@ -259,7 +267,7 @@ export function achievementValues(profile, facts = {}) {
   let celestial = 0;
   let divine = 0;
   for (const [id, qty] of Object.entries(collection)) {
-    if (!(Number(qty) > 0) || !NORMAL_IDS.has(id)) continue;
+    if (!(Number(qty) > 0) || !normalIds().has(id)) continue;
     cards += 1;
     const card = getCard(id);
     if (card && card.rarity === 'legendary') legendary = 1;

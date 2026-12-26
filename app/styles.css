@@ -296,7 +296,7 @@ h1, h2, h3, p { margin: 0; }
 .rip-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; perspective: 1200px; }
 .flip-card { aspect-ratio: 0.62; min-height: 0; cursor: default; }
 .rip-cards.armed .flip-card { cursor: pointer; }
-.flip-card .flipper { position: relative; width: 100%; height: 100%; transition: transform 0.55s cubic-bezier(0.3, 0.9, 0.35, 1.15); transform-style: preserve-3d; }
+.flip-card .flipper { position: relative; width: 100%; height: 100%; transition: transform 0.42s cubic-bezier(0.3, 0.7, 0.35, 1.1); transform-style: preserve-3d; }
 .flip-card.revealed .flipper { transform: rotateY(180deg); }
 .flip-card .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 16px; }
 .flip-card .face.back {
@@ -1686,4 +1686,18 @@ body.vfx-boss-roar-shake #app { animation: vfx-screen-shake 0.42s ease; }
 body.effects-off.vfx-boss-charge-glow::after { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   body.vfx-boss-charge-glow::after { animation: none !important; opacity: 0; }
+}
+
+
+/* ---- 1.40.0: cheaper binder rows and scroll frames ---- */
+.binder-row { contain: layout style; }
+.binder-tile { contain: layout style; }
+/* While the finger moves, skip shadows, filters, text glows and transitions on tiles. */
+.binder-grid.binder-scrolling .binder-tile,
+.binder-grid.binder-scrolling .binder-tile * {
+  box-shadow: none !important;
+  filter: none !important;
+  text-shadow: none !important;
+  transition: none !important;
+  animation: none !important;
 }

@@ -54,6 +54,7 @@ import {
   SUSHI_USERNAME,
   getCard,
   isSpecialCard,
+  setCatalog,
 } from './cards.js';
 import {
   BOSS_EXTRA_TRY_COST,
@@ -78,9 +79,12 @@ import { chooseAiAction } from './ai.js';
 import { collectionRows, mergeProfiles, normalizeProfile } from './profile.js';
 import { MAX_LEVEL, MAX_STAGE, battleCard, canUpgrade, evolvedName, setEvolvedNames } from './upgrade.js';
 import { EVOLVED_NAMES } from './evolved-names.js';
+import { CARD_ROWS } from './cards-data.js';
 
-// The online service runs on the Worker (no window), so it loads the evolved
-// names table here and every evolvedName() call below is synchronous.
+// The online service runs on the Worker (no window), so it loads the full card
+// list and the evolved names table here. Every getCard() and evolvedName() call
+// below is synchronous.
+setCatalog(CARD_ROWS);
 setEvolvedNames(EVOLVED_NAMES);
 import { DAILY_QUEST_COUNT, nextStreak, questsForDay, questView } from './daily.js';
 import { newlyEarned } from './achievements.js';

@@ -1,10 +1,12 @@
 // Daily Rip web app service worker.
-// Lean offline cache (1.39.0): only the app shell and the small sound clips are
+// Lean offline cache (1.40.0): only the app shell and the small sound clips are
 // stored at install. Card pictures are kept the first time they are shown, so
-// the phone does not download 186 MB of pictures ahead of time. A reload opens
-// straight from the cache and refreshes the files in the background.
+// the phone does not download 186 MB of pictures ahead of time. The full card
+// list and the evolved names table are cached by the background warm-up after
+// the first screen. A reload opens straight from the cache and refreshes the
+// files in the background.
 
-const CACHE = 'daily-rip-web-v51';
+const CACHE = 'daily-rip-web-v52';
 // Card pictures never change, so they are cached the first time a card is on
 // screen. Keep a cap so the cache stays lean on a phone.
 const IMAGE_CACHE_LIMIT = 400;
@@ -102,6 +104,24 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data === 'skipWaiting') self.skipWaiting();
+  // After the first screen the page asks for the two lazy data files to be
+  // saved, so offline play still works after one open.
+  if (event.data && event.data.type === 'warm' && Array.isArray(event.data.urls)) {
+    event.waitUntil(
+      caches.open(CACHE).then(async (cache) => {
+        for (const url of event.data.urls) {
+          if (typeof url !== 'string' || !url) continue;
+          if (await cache.match(url)) continue;
+          try {
+            const response = await fetch(url);
+            if (response && response.ok && response.type === 'basic') await cache.put(url, response.clone());
+          } catch {
+            // Offline: the next open tries again.
+          }
+        }
+      }),
+    );
+  }
 });
 
 // Picture: cache first, so a card seen once opens offline and scrolls fast.
@@ -142,19 +162,26 @@ function staleWhileRevalidate(request) {
   });
 }
 
-// Page open: try the network for the newest index.html, fall back to the cache.
-function networkFirstPage(request) {
-  return fetch(request)
-    .then((response) => {
-      if (response && response.ok && response.type === 'basic') {
-        const copy = response.clone();
-        caches.open(CACHE).then((cache) => cache.put('index.html', copy)).catch(() => {});
-      }
-      return response;
-    })
-    .catch(() =>
-      caches.match(request).then((cached) => cached || caches.match('index.html')).then((cached) => cached || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } })),
-    );
+// Page open (1.40.0): answer from the cached index.html at once, then fetch the
+// newest page in the background. No network stall on a reload, and updates
+// still land for the next open.
+function cacheFirstPage(request) {
+  return caches.match('index.html').then((cached) => {
+    const fresh = fetch(request)
+      .then((response) => {
+        if (response && response.ok && response.type === 'basic') {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put('index.html', copy)).catch(() => {});
+        }
+        return response;
+      })
+      .catch(() => cached || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } }));
+    if (cached) {
+      fresh.catch(() => {});
+      return cached;
+    }
+    return fresh;
+  });
 }
 
 self.addEventListener('fetch', (event) => {
@@ -166,7 +193,7 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(networkFirstPage(request));
+    event.respondWith(cacheFirstPage(request));
     return;
   }
   if (isImage(url)) {
