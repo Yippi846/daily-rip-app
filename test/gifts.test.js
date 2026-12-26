@@ -601,5 +601,5 @@ test('gift UI, history, schema, cache and messages are present in the app', () =
   assert.ok(schema.includes('CREATE TABLE IF NOT EXISTS gifts'));
   assert.ok(schema.includes('UNIQUE(sender_key, day)'));
   assert.ok(schema.includes('UNIQUE(receiver_key, card_id, day)'));
-  assert.ok(sw.includes('daily-rip-web-v38'), 'new offline cache version');
+  assert.ok(sw.includes('daily-rip-web-v39'), 'new offline cache version');
 });

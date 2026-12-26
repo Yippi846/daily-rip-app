@@ -2,7 +2,7 @@
 // Network first: a reload or reopen gets the newest files when online.
 // The cache is only a fallback so the game still opens with no internet.
 
-const CACHE = 'daily-rip-web-v38';
+const CACHE = 'daily-rip-web-v39';
 const CORE = [
   'index.html',
   'styles.css',
@@ -19,6 +19,7 @@ const CORE = [
   'js/cards.js',
   'js/game.js',
   'js/ai.js',
+  'js/story.js',
   'js/profile.js',
   'js/upgrade.js',
   'js/storage.js',

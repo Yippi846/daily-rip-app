@@ -57,6 +57,7 @@ This project is a port of the rules and the original 19 cards from the Discord b
     sign-in screen; create an account with a new name to keep the local progress.
   - The `Freddie_Mercury` account still gets the four Untouchable band cards when Ani creates
     it with a password (or signs in to it).
+- **Story mode** – the **Battle** tab has a 10-chapter story campaign against the computer. Each chapter is one opponent with its own name, a 1 to 2 line intro before the fight, and a win line after it, with a **Skip** button on the dialogue. The chapters follow the card tiers: Common, Common, Rare, Rare, Epic, Legendary, Mythic, Ancient, Celestial and a Divine boss last. The player's own best card is the hero; each opponent uses one fixed normal card of its tier, and the four Queen band cards are never opponents (10, 15, 20, 25, 30, 35, 40, 45, 50 and 100 coins for a first clear). Chapters unlock in order and cleared chapters can be replayed for fun. After the last chapter a short ending opens free play: the normal random computer battles with the usual 25 coins + 1 extra rip reward. Story progress is saved in the account `progress` row and merges across devices like the rest of the save. Story screens use a flat black background and yellow `#FFD84D` buttons and fit a 320px phone with no sideways scroll. Checks are in `test/story.test.js`.
 - **Daily rip** – one free pack of 3 cards per day. The first two cards use normal odds
   (Common 62%, Rare 25%, Epic 10%, Legendary 3%). The third card is never Common
   (Rare 55%, Epic 35%, Legendary 10%). Free daily rips never give the four new tiers.
@@ -646,6 +647,7 @@ npm test
 - `test/profile.test.js` – daily rip on a saved profile, 00:00 UTC reset, extra rips,
   duplicates, new-card flags, saving and loading, repairing broken saves, 25 coins + 1
   extra rip reward, loss resets streak, pass-and-play gives no reward.
+- `test/story.test.js` – 10 story chapters, tier order, unlock order, first-clear coins, fixed opponents (no Queen cards), account save and merge, beatable with same-tier base cards, ending/free play and 320px UI hooks.
 - `test/ai.test.js` – difficulty card pools (Easy gets Commons, Hard gets Epics and Legendaries), smart moves for Hard, legal moves only,
   Normal is not perfect, Easy can pass.
 - `test/rematch.test.js` – Battle again keeps the same difficulty and card, starts a new

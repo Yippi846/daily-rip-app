@@ -6,6 +6,7 @@ import { BATTLE_REWARD, DEFAULT_USER, openRip, ripStatus } from './game.js';
 import { mergeUpgrades, normalizeUpgrades, statsAt, upgradeSpend, upgradesFor } from './upgrade.js';
 import { normalizeVariantStyle, variantRank } from './shop.js';
 import { mergeSeasons, normalizeSeasons, seasonForTime } from './seasons.js';
+import { mergeStory, normalizeStory } from './story.js';
 
 function normalizeVariants(raw) {
   const out = {};
@@ -50,6 +51,8 @@ export function defaultProfile() {
     onlineWins: 0,
     // Monthly season wins and losses by month key, e.g. { '2026-12': { wins: 3, losses: 1 } }.
     seasons: {},
+    // Story mode chapters cleared, e.g. { cleared: [1, 2] }.
+    story: { cleared: [] },
     record: { wins: 0, losses: 0, streak: 0, bestStreak: 0 },
   };
 }
@@ -152,6 +155,7 @@ export function normalizeProfile(raw) {
     ripAllUsed,
     onlineWins,
     seasons,
+    story: normalizeStory(raw.story),
     record: { wins, losses, streak, bestStreak },
   };
 }
@@ -369,6 +373,7 @@ export function hasProgress(profile) {
     current.coins > 0 ||
     current.extraRips > 0 ||
     current.lastRipDay !== null ||
+    current.story.cleared.length > 0 ||
     current.record.wins > 0 ||
     current.record.losses > 0
   );
@@ -485,6 +490,7 @@ export function mergeProfiles(a, b) {
     ripAllUsed: left.ripAllUsed || right.ripAllUsed,
     onlineWins: Math.max(left.onlineWins, right.onlineWins),
     seasons: mergeSeasons(left.seasons, right.seasons),
+    story: mergeStory(left.story, right.story),
     record: {
       wins: Math.max(left.record.wins, right.record.wins),
       losses: Math.max(left.record.losses, right.record.losses),

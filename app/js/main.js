@@ -102,6 +102,20 @@ import {
   SEASON_REWARD_CARD_NAME,
 } from './seasons.js';
 import { BINDER_TOTAL, binderSummary } from './binder.js';
+import {
+  STORY_CHAPTERS,
+  STORY_ENDING_LINES,
+  STORY_ENDING_TITLE,
+  STORY_REWARD_NOTE,
+  clearStoryChapter,
+  createStoryBattle,
+  getStoryChapter,
+  isStoryChapterUnlocked,
+  isStoryComplete,
+  nextStoryChapter,
+  normalizeStory,
+  storyClearedCount,
+} from './story.js';
 import { ACHIEVEMENTS, achievementRows, earnedMap, formatEarnedDate } from './achievements.js';
 
 const PVP_P2 = 'p2';
@@ -126,6 +140,7 @@ if (!auth) {
 let collectionState = { query: '', rarity: 'all', owned: 'all', stage: 'all', evolved: 'all' };
 let battleSetup = { mode: 'ai', difficulty: 'normal', p1CardId: null, p2CardId: null };
 let battleState = null;
+let storyView = null;
 let aiTimer = null;
 let revealState = null;
 let pendingConfirm = null;
@@ -753,6 +768,7 @@ function pickerHtml(title, side, selectedId) {
 function switchTab(nextTab) {
   if (!auth) return;
   tab = nextTab;
+  if (tab !== 'battle' || (battleState && battleState.battle.status !== 'finished')) storyView = null;
   if (tab !== 'online') {
     stopOnlinePoll();
     stopSocialPoll();
@@ -761,7 +777,8 @@ function switchTab(nextTab) {
   }
   render();
   if (tab === 'battle' && battleState && battleState.resultShown && !battleState.resultOverlayShown) {
-    showResultOverlay();
+    if (battleState.mode === 'story') showStoryOutcomeOverlay();
+    else showResultOverlay();
   }
   if (tab === 'leaderboard') loadLeaderboard();
   if (tab === 'online') {
@@ -1497,9 +1514,283 @@ function renderBattleTab() {
     renderBattleScreen();
   } else if (battleState && battleState.battle.status === 'finished' && !battleState.resultCleared) {
     renderBattleScreen();
+  } else if (storyView === 'chapters') {
+    renderStoryChapters();
   } else {
     renderBattleSetup();
   }
+}
+
+// ---------------------------------------------------------------------------
+// Story mode (10 chapters against the computer)
+// ---------------------------------------------------------------------------
+
+function storyPanelHtml() {
+  const story = normalizeStory(profile.story);
+  const cleared = storyClearedCount(story);
+  const complete = isStoryComplete(story);
+  const next = nextStoryChapter(story);
+  if (complete) {
+    return `
+    <section class="panel story-panel" id="storyPanel">
+      <div class="story-top">
+        <span class="story-kicker">📖 Story complete</span>
+        <span class="story-progress">${cleared} / ${STORY_CHAPTERS.length} cleared</span>
+      </div>
+      <p class="story-note">Free play is open. Fight random computer foes below for ${BATTLE_REWARD.coins} coins and ${BATTLE_REWARD.extraRips} extra rip every win.</p>
+      <div class="story-buttons">
+        <button type="button" class="btn story-btn" data-action="story-free">▶ Free play</button>
+        <button type="button" class="btn story-btn ghost" data-action="story-list">Chapters</button>
+      </div>
+    </section>`;
+  }
+  return `
+    <section class="panel story-panel" id="storyPanel">
+      <div class="story-top">
+        <span class="story-kicker">📖 Story</span>
+        <span class="story-progress">${cleared} / ${STORY_CHAPTERS.length} cleared</span>
+      </div>
+      <div class="story-next-name">Chapter ${next.id}: ${esc(next.name)}</div>
+      <p class="story-note">${esc(RARITY_INFO[next.tier].label)} foe · First clear +${next.reward} 🪙</p>
+      <div class="story-buttons">
+        <button type="button" class="btn story-btn" data-action="story-open" data-chapter="${next.id}">${cleared === 0 ? 'Start story' : 'Continue story'}</button>
+        <button type="button" class="btn story-btn ghost" data-action="story-list">Chapters</button>
+      </div>
+    </section>`;
+}
+
+function renderStoryChapters() {
+  const owned = ownedCardsByPower(profile);
+  const hero = owned.length ? effectiveCard(profile, owned[0].id) || owned[0] : null;
+  const story = normalizeStory(profile.story);
+  const cleared = storyClearedCount(story);
+  const complete = isStoryComplete(story);
+  const rows = STORY_CHAPTERS.map((chapter) => {
+    const card = getCard(chapter.cardId);
+    const done = story.cleared.includes(chapter.id);
+    const unlocked = isStoryChapterUnlocked(story, chapter.id);
+    const isNext = !done && unlocked;
+    const status = done ? 'Cleared ✓' : isNext ? 'Next fight' : 'Locked 🔒';
+    const cls = done ? 'cleared' : isNext ? 'next' : 'locked';
+    return `
+      <div class="story-chapter ${cls}">
+        <img class="story-chapter-art r-${chapter.tier}" src="${esc(card.image)}" alt="" loading="lazy" decoding="async">
+        <div class="story-chapter-info">
+          <div class="story-chapter-top">
+            <span class="story-chapter-num">Chapter ${chapter.id}</span>
+            <span class="story-chapter-status">${status}</span>
+          </div>
+          <div class="story-chapter-name">${esc(chapter.name)}</div>
+          <div class="story-chapter-meta"><span class="rarity-text r-${chapter.tier}">${esc(RARITY_INFO[chapter.tier].label)}</span> · uses ${esc(card.name)}</div>
+          <div class="story-chapter-reward">${done ? 'Replay for fun' : `First clear: +${chapter.reward} 🪙`}</div>
+          ${unlocked
+            ? `<button type="button" class="btn story-btn ${isNext ? '' : 'ghost'} story-chapter-btn" data-action="story-open" data-chapter="${chapter.id}">${done ? 'Replay' : 'Read intro'}</button>`
+            : '<button type="button" class="btn story-btn story-chapter-btn" disabled>Locked</button>'}
+        </div>
+      </div>`;
+  }).join('');
+  view.innerHTML = `
+    <div class="battle-top">
+      <button type="button" class="btn small ghost" data-action="story-back">← Back</button>
+      <div class="bt-title">📖 Story</div>
+      <div class="spacer"></div>
+      <span class="story-progress">${cleared} / ${STORY_CHAPTERS.length}</span>
+    </div>
+    <section class="panel story-panel">
+      <div class="story-hero">
+        ${hero ? `<img class="story-hero-art r-${hero.rarity}" src="${esc(hero.image)}" alt="" decoding="async">` : ''}
+        <div class="story-hero-info">
+          <span class="story-eyebrow">Your hero</span>
+          <span class="story-hero-name">${hero ? esc(hero.name) : 'No cards yet'}</span>
+          <span class="story-hero-note">${hero ? 'Your best card fights for you.' : 'Open a free rip first to get a card.'}</span>
+        </div>
+      </div>
+      ${complete ? '<p class="story-note">All 10 chapters are cleared. Free play is open!</p>' : `<p class="story-note">${esc(STORY_REWARD_NOTE)}</p>`}
+    </section>
+    <section class="panel story-panel story-list">
+      ${rows}
+    </section>`;
+}
+
+function openStoryChapter(chapterId) {
+  const chapter = getStoryChapter(chapterId);
+  if (!chapter) return;
+  const story = normalizeStory(profile.story);
+  if (!isStoryChapterUnlocked(story, chapter.id)) {
+    toast('Clear the chapter before this one first.');
+    return;
+  }
+  showStoryIntro(chapter.id);
+}
+
+function showStoryIntro(chapterId) {
+  const chapter = getStoryChapter(chapterId);
+  if (!chapter) return;
+  const story = normalizeStory(profile.story);
+  if (!isStoryChapterUnlocked(story, chapter.id)) {
+    toast('Clear the chapter before this one first.');
+    return;
+  }
+  const card = getCard(chapter.cardId);
+  const owned = ownedCardsByPower(profile);
+  const hero = owned.length ? effectiveCard(profile, owned[0].id) || owned[0] : null;
+  overlay.className = 'overlay story-overlay';
+  overlay.innerHTML = `
+    <div class="overlay-panel narrow story-modal">
+      <div class="story-eyebrow">Chapter ${chapter.id} of ${STORY_CHAPTERS.length} · ${esc(RARITY_INFO[chapter.tier].label)}</div>
+      <div class="story-foe">
+        <img class="story-foe-art r-${chapter.tier}" src="${esc(card.image)}" alt="${esc(card.name)}" decoding="async">
+        <div class="story-foe-info">
+          <div class="story-foe-name">${esc(chapter.name)}</div>
+          <div class="story-foe-card">Fights with ${esc(card.name)}</div>
+          <div class="story-foe-card">⚔️ ${card.attack} · ❤️ ${card.health}</div>
+        </div>
+      </div>
+      <div class="story-lines">
+        ${chapter.intro.map((line) => `<p class="story-line">${esc(line)}</p>`).join('')}
+      </div>
+      <p class="story-hero-line">Your hero: <b>${hero ? esc(hero.name) : '—'}</b></p>
+      <div class="story-actions">
+        <button type="button" class="btn story-btn" data-action="story-fight" data-chapter="${chapter.id}">⚔️ Fight!</button>
+        <button type="button" class="btn story-btn ghost" data-action="story-skip" data-kind="intro" data-chapter="${chapter.id}">Skip</button>
+      </div>
+    </div>`;
+}
+
+function startStoryBattle(chapterId) {
+  clearTimeout(aiTimer);
+  const owned = ownedCardsByPower(profile);
+  if (owned.length === 0) {
+    toast('Open a free rip first to get a card.');
+    storyView = null;
+    render();
+    return;
+  }
+  const heroBase = owned[0];
+  const playerCard = effectiveCard(profile, heroBase.id) || heroBase;
+  const plan = createStoryBattle({
+    chapterId,
+    profile,
+    playerCard,
+    playerName: profile.name || 'You',
+    now: new Date(),
+    id: `story-${Number(chapterId) || 0}-${Date.now()}`,
+  });
+  if (!plan.ok) {
+    toast(plan.error === 'locked' ? 'Clear the chapter before this one first.' : 'That did not work. Try again.');
+    return;
+  }
+  battleState = {
+    battle: plan.battle,
+    mode: 'story',
+    chapterId: plan.chapter.id,
+    difficulty: plan.difficulty,
+    aiPending: false,
+    handoff: false,
+    resultShown: false,
+    resultOverlayShown: false,
+    resultCleared: false,
+    playerWon: false,
+    storyResult: null,
+  };
+  storyView = null;
+  tab = 'battle';
+  render();
+}
+
+function storyGoFreePlay() {
+  clearBattle();
+  storyView = null;
+  tab = 'battle';
+  render();
+}
+
+function storyContinue(next) {
+  clearBattle();
+  storyView = null;
+  if (next === 'ending') {
+    tab = 'battle';
+    render();
+    showStoryEndingOverlay();
+    return;
+  }
+  const nextId = Number(next);
+  const chapter = getStoryChapter(nextId);
+  tab = 'battle';
+  render();
+  if (chapter && isStoryChapterUnlocked(profile.story, nextId)) showStoryIntro(nextId);
+}
+
+function showStoryOutcomeOverlay() {
+  const state = battleState;
+  if (!state || state.mode !== 'story' || tab !== 'battle') return;
+  const { battle, chapterId } = state;
+  if (battle.status !== 'finished') return;
+  state.resultOverlayShown = true;
+  const chapter = getStoryChapter(chapterId);
+  if (!chapter) return;
+  const card = getCard(chapter.cardId);
+  const story = normalizeStory(profile.story);
+  const cleared = story.cleared.includes(chapter.id);
+  const complete = isStoryComplete(story);
+  const next = nextStoryChapter(story);
+  if (state.playerWon) {
+    const reward = state.storyResult && state.storyResult.firstClear ? state.storyResult.reward : 0;
+    const nextTarget = complete ? 'ending' : String(next.id);
+    overlay.className = 'overlay story-overlay';
+    overlay.innerHTML = `
+      <div class="overlay-panel narrow story-modal">
+        <div class="story-eyebrow">Chapter ${chapter.id} of ${STORY_CHAPTERS.length} · Cleared ✓</div>
+        <div class="result-emoji" aria-hidden="true">🏆</div>
+        <div class="result-title">You win!</div>
+        <div class="story-foe story-foe-small">
+          <img class="story-foe-art r-${chapter.tier}" src="${esc(card.image)}" alt="${esc(card.name)}" decoding="async">
+          <div class="story-foe-info">
+            <div class="story-foe-name">${esc(chapter.name)}</div>
+            <div class="story-foe-card">Chapter ${chapter.id} · ${esc(RARITY_INFO[chapter.tier].label)}</div>
+          </div>
+        </div>
+        <div class="story-lines"><p class="story-line">${esc(chapter.win)}</p></div>
+        ${reward > 0
+          ? `<div class="result-reward">🎁 First clear: +${reward} 🪙 coins!</div>`
+          : '<div class="result-reward">Chapter cleared again<div class="rr-line">Replay battles give no extra coins.</div></div>'}
+        <div class="story-actions">
+          <button type="button" class="btn story-btn" data-action="story-continue" data-next="${nextTarget}">${complete ? '🌟 See ending' : `Next: Chapter ${next.id}`}</button>
+          <button type="button" class="btn story-btn ghost" data-action="story-skip" data-kind="win" data-next="${nextTarget}">Skip</button>
+        </div>
+      </div>`;
+    return;
+  }
+  const draw = !battle.winner_id;
+  overlay.className = 'overlay story-overlay';
+  overlay.innerHTML = `
+    <div class="overlay-panel narrow story-modal">
+      <div class="story-eyebrow">Chapter ${chapter.id} of ${STORY_CHAPTERS.length}</div>
+      <div class="result-emoji" aria-hidden="true">${draw ? '🤝' : '💀'}</div>
+      <div class="result-title">${draw ? 'Draw!' : `${esc(chapter.name)} wins!`}</div>
+      <p class="result-sub">${draw ? 'The battle reached the move limit. Try again!' : `Your card reached 0 HP. ${cleared ? 'You cleared this chapter before. Try again for fun!' : 'Try again. You can beat this foe!'}`}</p>
+      <div class="story-actions">
+        <button type="button" class="btn story-btn" data-action="story-retry" data-chapter="${chapter.id}">⚔️ Try again</button>
+        <button type="button" class="btn story-btn ghost" data-action="story-lose-back">Back to story</button>
+      </div>
+    </div>`;
+}
+
+function showStoryEndingOverlay() {
+  overlay.className = 'overlay story-overlay';
+  overlay.innerHTML = `
+    <div class="overlay-panel narrow story-modal story-ending">
+      <div class="story-ending-art" aria-hidden="true">🌅</div>
+      <div class="story-eyebrow">Chapter ${STORY_CHAPTERS.length} of ${STORY_CHAPTERS.length} · Cleared ✓</div>
+      <div class="result-title">${esc(STORY_ENDING_TITLE)}</div>
+      <div class="story-lines">
+        ${STORY_ENDING_LINES.map((line) => `<p class="story-line">${esc(line)}</p>`).join('')}
+      </div>
+      <div class="story-actions">
+        <button type="button" class="btn story-btn" data-action="story-free">▶ Enter free play</button>
+        <button type="button" class="btn story-btn ghost" data-action="story-skip" data-kind="ending">Skip</button>
+      </div>
+    </div>`;
 }
 
 function renderBattleSetup() {
@@ -1538,6 +1829,7 @@ function renderBattleSetup() {
 
   view.innerHTML = `
     <div class="battle-top"><div class="bt-title">⚔️ Battle</div></div>
+    ${storyPanelHtml()}
     <section class="panel stack">
       <div>
         <div class="section-title">Mode</div>
@@ -1673,7 +1965,7 @@ function fighterHtml(side, { isFoe, isTurn, isWinner }) {
 function renderBattleScreen() {
   if (tab !== 'battle' || !battleState) return;
   const { battle, mode, aiPending } = battleState;
-  const isAi = mode === 'ai';
+  const isAi = mode === 'ai' || mode === 'story';
   const active = battle.status === 'active';
   const foeId = battle.order.find((id) => id !== PLAYER_ID);
   const actorId = battle.turn;
@@ -1719,9 +2011,10 @@ function renderBattleScreen() {
 
   const logLines = battle.log.slice(-5);
 
+  const battleTitle = mode === 'story' && battleState.chapterId ? `📖 Chapter ${battleState.chapterId} · Story` : '⚔️ Battle';
   view.innerHTML = `
     <div class="battle-top">
-      <div class="bt-title">⚔️ Battle</div>
+      <div class="bt-title">${battleTitle}</div>
       <div class="spacer"></div>
       ${active ? '<button type="button" class="btn small ghost" data-action="forfeit">Forfeit</button>' : ''}
     </div>
@@ -1746,7 +2039,7 @@ function doAction(action) {
   if (battle.status !== 'active' || state.aiPending || state.handoff) return;
 
   const actor = battle.turn;
-  if (mode === 'ai' && actor !== PLAYER_ID) return;
+  if ((mode === 'ai' || mode === 'story') && actor !== PLAYER_ID) return;
 
   const result = applyAction(battle, actor, action);
   if (!result.ok) {
@@ -1766,7 +2059,7 @@ function doAction(action) {
     return;
   }
 
-  if (mode === 'ai' && battle.turn === AI_ID) {
+  if ((mode === 'ai' || mode === 'story') && battle.turn === AI_ID) {
     state.aiPending = true;
     renderBattleScreen();
     scheduleAi();
@@ -1827,11 +2120,29 @@ function onBattleFinished() {
         saveProfile();
         if (won) reportDailyEvent('win_battle', 1);
       }
+    } else if (mode === 'story') {
+      const won = battle.winner_id === PLAYER_ID;
+      state.playerWon = won;
+      if (battle.winner_id) {
+        // Story wins count as battle wins, but give only the chapter's first-clear coins (no 25 coins or extra rip).
+        profile = recordBattle(profile, { won, reward: false });
+        if (won) {
+          const result = clearStoryChapter(profile, state.chapterId);
+          if (result.ok) {
+            profile = result.profile;
+            state.storyResult = result;
+          }
+          reportDailyEvent('win_battle', 1);
+        }
+        saveProfile();
+        updateWallet();
+      }
     }
     renderBattleScreen();
     setTimeout(() => {
       if (battleState !== state) return;
-      showResultOverlay();
+      if (mode === 'story') showStoryOutcomeOverlay();
+      else showResultOverlay();
     }, 650);
   }
 }
@@ -4143,6 +4454,20 @@ function handleViewClick(event) {
       battleSetup.mode = el.dataset.mode;
       renderBattleSetup();
       break;
+    case 'story-open':
+      openStoryChapter(el.dataset.chapter);
+      break;
+    case 'story-list':
+      storyView = 'chapters';
+      render();
+      break;
+    case 'story-back':
+      storyView = null;
+      render();
+      break;
+    case 'story-free':
+      storyGoFreePlay();
+      break;
     case 'difficulty':
       battleSetup.difficulty = el.dataset.difficulty;
       renderBattleSetup();
@@ -4174,7 +4499,7 @@ function handleViewClick(event) {
         showConfirm({
           emoji: '🏳️',
           title: 'Forfeit this battle?',
-          text: battleState.mode === 'ai' ? 'This counts as a loss and resets your win streak.' : 'The battle ends and no one wins.',
+          text: (battleState.mode === 'ai' || battleState.mode === 'story') ? 'This counts as a loss and resets your win streak.' : 'The battle ends and no one wins.',
           confirmLabel: 'Forfeit',
           danger: true,
           key: 'forfeit',
@@ -4414,6 +4739,49 @@ async function handleOverlayClick(event) {
       clearBattle();
       startBattle();
       break;
+    case 'story-fight':
+      hideOverlay();
+      startStoryBattle(el.dataset.chapter);
+      break;
+    case 'story-skip': {
+      const kind = el.dataset.kind;
+      if (kind === 'intro') {
+        const chapterId = el.dataset.chapter;
+        hideOverlay();
+        startStoryBattle(chapterId);
+      } else if (kind === 'win') {
+        const next = el.dataset.next;
+        hideOverlay();
+        storyContinue(next);
+      } else {
+        hideOverlay();
+        storyGoFreePlay();
+      }
+      break;
+    }
+    case 'story-continue': {
+      const next = el.dataset.next;
+      hideOverlay();
+      storyContinue(next);
+      break;
+    }
+    case 'story-retry': {
+      const chapterId = el.dataset.chapter;
+      hideOverlay();
+      startStoryBattle(chapterId);
+      break;
+    }
+    case 'story-lose-back':
+      hideOverlay();
+      storyView = null;
+      clearBattle();
+      tab = 'battle';
+      render();
+      break;
+    case 'story-free':
+      hideOverlay();
+      storyGoFreePlay();
+      break;
     case 'play-again':
       hideOverlay();
       clearBattle();
@@ -4437,6 +4805,7 @@ async function handleOverlayClick(event) {
       hideOverlay();
       if (key === 'reset') {
         clearBattle();
+        storyView = null;
         if (await resetProgressEverywhere()) {
           toast('Progress reset.');
           render();
@@ -4444,7 +4813,7 @@ async function handleOverlayClick(event) {
       } else if (key === 'forfeit') {
         const state = battleState;
         if (state && state.battle.status === 'active') {
-          if (state.mode === 'ai') {
+          if (state.mode === 'ai' || state.mode === 'story') {
             profile = recordBattle(profile, { won: false, reward: false });
             saveProfile();
           }

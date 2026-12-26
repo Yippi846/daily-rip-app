@@ -1067,3 +1067,62 @@ h1, h2, h3, p { margin: 0; }
   .season-banner { padding: 12px 14px; }
   .season-past-row { padding: 8px 0; }
 }
+
+/* ---- 1.27.0: story mode (flat black + yellow #FFD84D buttons) ---- */
+.story-panel { background: #000; border-color: #262626; }
+.story-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.story-kicker { font-weight: 900; font-size: 15px; color: #FFD84D; text-transform: uppercase; letter-spacing: 0.6px; overflow-wrap: anywhere; }
+.story-progress { font-size: 12.5px; font-weight: 700; color: #bdbdbd; white-space: nowrap; }
+.story-next-name { font-size: 19px; font-weight: 900; color: #fff; margin-top: 8px; overflow-wrap: anywhere; line-height: 1.25; }
+.story-note { color: #bdbdbd; font-size: 13.5px; margin-top: 4px; overflow-wrap: anywhere; }
+.story-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.story-buttons .btn { flex: 1 1 118px; min-width: 0; white-space: nowrap; }
+.btn.story-btn { background: #FFD84D; border-color: #FFD84D; color: #000; min-height: 52px; font-weight: 900; border-radius: 14px; padding: 10px 14px; }
+.btn.story-btn.ghost { background: transparent; border-color: #3a3a3a; color: #FFD84D; }
+.btn.story-btn:disabled { background: #1a1a1a; border-color: #2a2a2a; color: #777; opacity: 1; }
+.btn.story-btn:active:not(:disabled) { transform: scale(0.98); }
+.overlay.story-overlay { background: rgba(0, 0, 0, 0.92); }
+.overlay-panel.story-modal { background: #000; border: 1px solid #2a2a2a; border-radius: 18px; color: #fff; overflow-wrap: anywhere; max-width: 100%; }
+.story-eyebrow { font-size: 12px; font-weight: 800; color: #FFD84D; text-transform: uppercase; letter-spacing: 0.8px; text-align: center; margin-bottom: 12px; overflow-wrap: anywhere; }
+.story-foe { display: flex; align-items: center; gap: 12px; min-width: 0; margin-bottom: 14px; }
+.story-foe-art { width: 74px; height: 74px; flex: 0 0 74px; border-radius: 14px; object-fit: cover; border: 2px solid #FFD84D; background: #111; display: block; }
+.story-foe-info { min-width: 0; flex: 1; }
+.story-foe-name { font-size: 18px; font-weight: 900; line-height: 1.2; overflow-wrap: anywhere; }
+.story-foe-card { font-size: 12.5px; color: #bdbdbd; margin-top: 3px; overflow-wrap: anywhere; }
+.story-lines { display: grid; gap: 8px; margin: 9px 0; }
+.story-line { font-size: 15px; line-height: 1.4; color: #f2f2f2; overflow-wrap: anywhere; }
+.story-hero-line { font-size: 13px; color: #bdbdbd; text-align: center; margin-top: 10px; overflow-wrap: anywhere; }
+.story-hero-line b { color: #FFD84D; }
+.story-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.story-actions .btn { width: 100%; }
+.story-ending-art { font-size: 56px; text-align: center; line-height: 1; margin-bottom: 6px; }
+.story-hero { display: flex; align-items: center; gap: 12px; min-width: 0; margin-bottom: 10px; }
+.story-hero-art { width: 58px; height: 58px; flex: 0 0 58px; border-radius: 12px; object-fit: cover; border: 2px solid #FFD84D; background: #111; display: block; }
+.story-hero-info { min-width: 0; flex: 1; display: grid; gap: 2px; }
+.story-hero-name { font-size: 16px; font-weight: 900; color: #fff; overflow-wrap: anywhere; }
+.story-hero-note { font-size: 12.5px; color: #bdbdbd; overflow-wrap: anywhere; }
+.story-list { display: grid; gap: 10px; }
+.story-chapter { display: flex; gap: 10px; align-items: flex-start; min-width: 0; padding: 10px; border: 1px solid #262626; border-radius: 14px; background: #0b0b0b; }
+.story-chapter.next { border-color: #FFD84D; }
+.story-chapter.cleared { border-color: #2f5d3a; }
+.story-chapter-art { width: 54px; height: 54px; flex: 0 0 54px; border-radius: 10px; object-fit: cover; border: 2px solid #333; background: #111; display: block; }
+.story-chapter-info { min-width: 0; flex: 1; display: grid; gap: 3px; }
+.story-chapter-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.story-chapter-num { font-size: 11px; font-weight: 800; color: #bdbdbd; text-transform: uppercase; letter-spacing: 0.6px; }
+.story-chapter-status { font-size: 11px; font-weight: 800; color: #FFD84D; }
+.story-chapter.cleared .story-chapter-status { color: #7ee08f; }
+.story-chapter.locked .story-chapter-status { color: #888; }
+.story-chapter-name { font-size: 15px; font-weight: 900; color: #fff; overflow-wrap: anywhere; line-height: 1.2; }
+.story-chapter-meta, .story-chapter-reward { font-size: 12px; color: #bdbdbd; overflow-wrap: anywhere; }
+.btn.story-btn.story-chapter-btn { width: 100%; min-height: 42px; font-size: 14px; margin-top: 4px; padding: 8px 12px; }
+.story-chapter.locked { opacity: 0.68; }
+@media (max-width: 360px) {
+  .story-foe-art { width: 60px; height: 60px; flex-basis: 60px; }
+  .story-chapter-art { width: 46px; height: 46px; flex-basis: 46px; }
+  .story-next-name { font-size: 17px; }
+  .story-foe-name { font-size: 16px; }
+  .story-actions .btn { font-size: 15px; min-height: 50px; }
+  .overlay-panel.story-modal { padding: 16px 12px; }
+  .story-panel { padding: 14px 12px; }
+  .story-buttons .btn { padding-left: 8px; padding-right: 8px; }
+}
