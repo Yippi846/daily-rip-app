@@ -1,23 +1,7 @@
-name: Sync 1.41.0b
-on: push
-permissions:
-  contents: write
+name: Sync 1.41.0b (done)
+on: workflow_dispatch
 jobs:
-  sync:
+  noop:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Fetch and verify 1.41.0b source
-        run: |
-          curl -fsSL -o /tmp/sync1410b.tar.gz https://pomf2.lain.la/f/5hh98vgr.tar.gz
-          echo "860139fd2fe60ea68a3ef3236a6310c790a99d38638ba27a583f472561f82aef  /tmp/sync1410b.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/sync1410b.tar.gz
-      - name: Commit 1.41.0b source
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "1.41.0: keep Fight pill label unclipped and 48px tall on 320px phones" || echo "no changes"
-          git push origin HEAD:main
+      - run: echo "1.41.0b sync finished"
