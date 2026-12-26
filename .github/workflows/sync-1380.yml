@@ -1,0 +1,25 @@
+name: Sync 1.38.0
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-1380.yml'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply 1.38.0 files
+        run: |
+          set -e
+          curl -fsSL "https://pomf2.lain.la/f/4aey3bys.tar.gz" -o /tmp/sync1380.tar.gz || curl -fsSL "https://qu.ax/wZbeT" -o /tmp/sync1380.tar.gz
+          echo "3919f06c22eae2c14bd796a99d824f6b50493f9bb22af065605cbb1b4ef8f1d7  /tmp/sync1380.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/sync1380.tar.gz -C .
+          git config user.name "Daily Rip Sync"
+          git config user.email "sync@daily-rip.local"
+          git add -A
+          git diff --cached --quiet || git commit -m "1.38.0: sound effects with Profile Sound switch and stronger boss fight VFX"
+          git push origin HEAD:main
