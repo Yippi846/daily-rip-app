@@ -37,7 +37,7 @@
 //   POST /api/daily/visit               { token }                -> streak + daily quest state, once per day
 //   POST /api/daily/event               { token, event, count? } -> add progress to today's quest for that event
 //   POST /api/daily/claim               { token, questId }       -> { ok, reward, progress, quests } once only
-//   POST /api/shop/pack                 { token, packId, purchaseId } -> { ok, card, cost, progress }
+//   POST /api/shop/pack                 { token, packId, purchaseId, count? } -> { ok, cost, cards, bestCard, progress }
 //   POST /api/shop/variant              { token, cardId, style, purchaseId } -> { ok, cardId, style, cost, progress }
 //   POST /api/shop/rips                 { token, purchaseId }    -> { ok, extraRips, cost, progress }
 //   GET  /api/leaderboard?token=..      -> { ok, season, seasonalBoards, boards, pastSeasons }  (top 20 and own rank)
@@ -61,12 +61,16 @@ import { MAX_LEVEL, MAX_STAGE, battleCard, canUpgrade, evolvedName } from './upg
 import { DAILY_QUEST_COUNT, nextStreak, questsForDay, questView } from './daily.js';
 import { newlyEarned } from './achievements.js';
 import {
+  SHOP_BULK_SIZES,
   SHOP_EXTRA_RIP_COST,
+  bestShopCard,
   getShopPack,
   getShopVariant,
   normalizePurchaseId,
   normalizeVariantStyle,
   rollShopPack,
+  shopBulkCost,
+  shopBulkDiscount,
   variantRank,
 } from './shop.js';
 import { buildLeaderboard, buildSeasonLeaderboard, leaderboardStats } from './leaderboard.js';
@@ -169,6 +173,7 @@ export const ERROR_MESSAGES = {
   not_enough_coins: 'Not enough coins.',
   purchase_used: 'This purchase was already done.',
   bad_purchase: 'That purchase is not valid.',
+  bad_pack_count: 'Choose 1, 5 or 10 packs.',
   variant_owned: 'You already have this variant.',
   card_not_variantable: 'That card cannot get a variant.',
   account_locked: 'This account is locked.',
@@ -3502,16 +3507,37 @@ function parseRawProfile(rawRow) {
  * row is then changed with a compare-and-set loop, so two buys at the same time
  * cannot both spend the same coins. A failed buy removes its claim.
  */
-async function runShopPurchase(store, { token, purchaseId, item, prepare, now }) {
+async function runShopPurchase(store, { token, purchaseId, item, prepare, now, pullCount = 0 }) {
   const key = await sessionNameKey(store, token, now);
   if (!key) return fail('bad_session');
   const name = await store.getName(key);
   if (!name) return fail('bad_session');
+  if (await accountIsLocked(store, key)) return lockedResult();
   await store.touchPresence(key, now);
   const pid = normalizePurchaseId(purchaseId);
   if (!pid) return fail('bad_purchase');
   const claimed = await store.claimShopPurchase(key, pid, item.kind, item.cost, now);
   if (!claimed) return fail('purchase_used');
+  const day = dayKey(now);
+  const sushiPulls = pullCount > 0 && isSushiUsername(name);
+  if (sushiPulls) {
+    const pullsRow = await store.getDailyPulls(key, day);
+    const used = Math.max(Number(pullsRow.pulls) || 0, Number(pullsRow.observed) || 0);
+    if (used + pullCount > SUSHI_DAILY_PULL_LIMIT) {
+      await store.deleteShopPurchase(key, pid);
+      await store.setAccountLock(key, 'daily_pull_limit', now);
+      await flagSecurity(store, {
+        nameKey: key,
+        kind: 'sushi_daily_pull_limit',
+        detail: `shop=${item.kind} count=${pullCount} day=${day} pulls=${pullsRow.pulls} observed=${pullsRow.observed}`,
+        createdAt: now,
+      });
+      const result = fail('daily_pull_limit');
+      result.locked = true;
+      result.remaining = Math.max(0, SUSHI_DAILY_PULL_LIMIT - used);
+      return result;
+    }
+  }
   try {
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const rawRow = await store.getProgressRaw(key);
@@ -3524,7 +3550,22 @@ async function runShopPurchase(store, { token, purchaseId, item, prepare, now })
       }
       const next = applySpecialCards(name, normalizeProfile(applied.next), rewardIds);
       const saved = await store.putProgressIf(key, rawRow ? rawRow.data : null, next, now);
-      if (saved) return { ok: true, name, cost: item.cost, progress: next, ...applied.result };
+      if (saved) {
+        if (sushiPulls) {
+          const updated = await store.addDailyPulls(key, day, pullCount, now);
+          const total = Math.max(Number(updated.pulls) || 0, Number(updated.observed) || 0);
+          if (total > SUSHI_DAILY_PULL_LIMIT) {
+            await store.setAccountLock(key, 'daily_pulls_exceeded', now);
+            await flagSecurity(store, {
+              nameKey: key,
+              kind: 'sushi_daily_pull_limit',
+              detail: `shop=${item.kind} count=${pullCount} day=${day} pulls=${updated.pulls} observed=${updated.observed}`,
+              createdAt: now,
+            });
+          }
+        }
+        return { ok: true, name, cost: item.cost, progress: next, ...applied.result };
+      }
     }
     await store.deleteShopPurchase(key, pid);
     return fail('server_error');
@@ -3546,33 +3587,72 @@ function spendCoinsOnShop(current, cost) {
   };
 }
 
-/** Buy one card pack with coins. Gives one normal card of the pack rarity or better. */
-export async function buyShopPack(store, { token, packId, purchaseId, now = Date.now(), rng = Math.random } = {}) {
+/**
+ * Buy 1, 5 or 10 card packs with coins in one purchase. One purchase id covers
+ * the whole bulk buy. Each pack gives one normal card of the pack rarity or
+ * better. Bulk packs count toward Sushi's 10-pull daily limit.
+ */
+export async function buyShopPack(
+  store,
+  { token, packId, purchaseId, count = 1, now = Date.now(), rng = Math.random } = {},
+) {
   const pack = getShopPack(packId);
   if (!pack) return fail('bad_item');
-  const rolled = rollShopPack(pack.id, rng);
-  if (!rolled) return fail('server_error');
-  const { card } = rolled;
+  const qty = count === undefined || count === null || count === '' ? 1 : Number(count);
+  if (!Number.isInteger(qty) || !SHOP_BULK_SIZES.includes(qty)) return fail('bad_pack_count');
+  const totalCost = shopBulkCost(pack.cost, qty);
+  if (!Number.isFinite(totalCost) || totalCost <= 0) return fail('bad_item');
+  const rolls = [];
+  for (let i = 0; i < qty; i += 1) {
+    const rolled = rollShopPack(pack.id, rng);
+    if (!rolled) return fail('server_error');
+    rolls.push(rolled);
+  }
   return runShopPurchase(store, {
     token,
     purchaseId,
-    item: { kind: `pack:${pack.id}`, cost: pack.cost },
+    item: { kind: `pack:${pack.id}`, cost: totalCost },
     now,
+    pullCount: qty,
     prepare: (current) => {
-      if (current.coins < pack.cost) return { ok: false, error: 'not_enough_coins' };
-      const owned = current.collection[card.id] ?? 0;
-      const collection = { ...current.collection, [card.id]: owned + 1 };
-      return {
-        ok: true,
-        next: { ...spendCoinsOnShop(current, pack.cost), collection },
-        result: {
-          packId: pack.id,
+      if (current.coins < totalCost) return { ok: false, error: 'not_enough_coins' };
+      const collection = { ...current.collection };
+      const cards = [];
+      for (const rolled of rolls) {
+        const card = rolled.card;
+        const owned = collection[card.id] ?? 0;
+        collection[card.id] = owned + 1;
+        cards.push({
           cardId: card.id,
           card,
           rarity: card.rarity,
           isNew: owned === 0,
           duplicate: owned > 0,
-        },
+        });
+      }
+      const best = bestShopCard(cards);
+      const result = {
+        packId: pack.id,
+        count: qty,
+        cards,
+        cardsAdded: cards.length,
+        cost: totalCost,
+        discountPercent: shopBulkDiscount(qty),
+        bestCardId: best ? best.cardId : null,
+        bestCard: best ? best.card : null,
+      };
+      if (qty === 1 && cards.length === 1) {
+        const only = cards[0];
+        result.cardId = only.cardId;
+        result.card = only.card;
+        result.rarity = only.rarity;
+        result.isNew = only.isNew;
+        result.duplicate = only.duplicate;
+      }
+      return {
+        ok: true,
+        next: { ...spendCoinsOnShop(current, totalCost), collection },
+        result,
       };
     },
   });
@@ -4106,6 +4186,7 @@ export async function handleOnlineRequest(request, store, options = {}) {
         token: body.token,
         packId: body.packId,
         purchaseId: body.purchaseId,
+        count: body.count,
         now,
         rng,
       });

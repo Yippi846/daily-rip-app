@@ -88,13 +88,18 @@ import {
   streakLabel,
 } from './daily.js';
 import {
+  SHOP_BULK_SIZES,
   SHOP_EXTRA_RIP_COST,
   SHOP_PACKS,
   SHOP_VARIANTS,
+  bestShopCard,
   getShopPack,
   getShopVariant,
+  groupShopCards,
   normalizeVariantStyle,
   packOddsText,
+  shopBulkCost,
+  shopBulkDiscount,
   variantRank,
 } from './shop.js';
 import { LEADERBOARD_BOARDS } from './leaderboard.js';
@@ -4361,12 +4366,18 @@ function renderShop() {
   const coins = profile.coins;
   const ownedNormal = collectionRows(profile).filter(({ card }) => RARITIES.includes(card.rarity));
   const packsHtml = SHOP_PACKS.map((pack) => {
-    const canBuy = !shopBusy && coins >= pack.cost;
+    const bulkButtons = SHOP_BULK_SIZES.map((count) => {
+      const total = shopBulkCost(pack.cost, count);
+      const off = shopBulkDiscount(count);
+      const canBuy = !shopBusy && coins >= total;
+      const label = `${count} pack${count === 1 ? '' : 's'} · ${total} coins${off ? ` · ${off}% off` : ''}`;
+      return `<button type="button" class="btn primary shop-bulk-btn" data-action="shop-pack" data-pack="${pack.id}" data-count="${count}" aria-label="${esc(label)}" ${canBuy ? '' : 'disabled'}>\n        <span class="shop-bulk-n">${count}</span>\n        <span class="shop-bulk-cost">${total} 🪙</span>\n        <span class="shop-bulk-off">${off ? `${off}% off` : 'single'}</span>\n      </button>`;
+    }).join('');
     return `
       <div class="shop-pack">
         <div class="shop-pack-title">${esc(pack.name)}</div>
         <div class="shop-pack-sub">${esc(packSubtitle(pack))}</div>
-        <button type="button" class="btn primary big" data-action="shop-pack" data-pack="${pack.id}" ${canBuy ? '' : 'disabled'}>Buy · ${pack.cost} 🪙</button>
+        <div class="shop-bulk-row">${bulkButtons}</div>
         <div class="shop-odds">${esc(packOddsText(pack))}</div>
       </div>`;
   }).join('');
@@ -4403,7 +4414,7 @@ function renderShop() {
     ${shopError ? `<p class="online-error">${esc(shopError)}</p>` : ''}
     <section class="panel stack">
       <div class="section-title">🎴 Card packs</div>
-      <p class="shop-help">Each pack gives one card. Duplicates add a copy, like a rip.</p>
+      <p class="shop-help">Each pack gives one card. Duplicates add a copy, like a rip. Buy 5 packs at once for 5% off, or 10 packs at once for 10% off. The price on each button is the total coin cost.</p>
       <div class="shop-packs">${packsHtml}</div>
     </section>
     <section class="panel stack">
@@ -4423,6 +4434,10 @@ function renderShop() {
 
 function showShopRevealOverlay() {
   if (!shopReveal) return;
+  if (shopReveal.count > 1 || Array.isArray(shopReveal.cards)) {
+    showShopBulkRevealOverlay();
+    return;
+  }
   const { pack, card, isNew } = shopReveal;
   overlay.className = 'overlay';
   overlay.innerHTML = `
@@ -4436,17 +4451,86 @@ function showShopRevealOverlay() {
     </div>`;
 }
 
-async function shopBuyPack(packId) {
+function showShopBulkRevealOverlay() {
+  const reveal = shopReveal;
+  if (!reveal) return;
+  const cards = Array.isArray(reveal.cards) ? reveal.cards : [];
+  const bestEntry = bestShopCard(cards);
+  const best = reveal.bestCard || (bestEntry && bestEntry.card) || null;
+  const bestIndex = best ? cards.findIndex((entry) => entry.card && entry.card.id === best.id) : -1;
+  const rest = cards.filter((_, index) => index !== bestIndex);
+  const groups = groupShopCards(rest);
+  const cardsAdded = Number(reveal.cardsAdded) || cards.length;
+  const cost = Number(reveal.cost) || 0;
+  const off = Number(reveal.discountPercent) || shopBulkDiscount(reveal.count);
+  const groupsHtml = groups
+    .map((group) => {
+      const count = group.cards.reduce((sum, row) => sum + row.count, 0);
+      const rows = group.cards
+        .map((row) => `
+          <div class="shop-got-card r-${row.card.rarity}">
+            ${row.isNew ? '<span class="badge new shop-got-new">NEW</span>' : ''}
+            ${row.count > 1 ? `<span class="shop-got-count">×${row.count}</span>` : ''}
+            <img src="${esc(row.card.image)}" alt="${esc(row.card.name)}" loading="lazy" decoding="async">
+            <div class="shop-got-name">${esc(row.card.name)}</div>
+            <div class="shop-got-rarity rarity-text">${esc(rarityLabel(group.rarity))}</div>
+          </div>`)
+        .join('');
+      return `
+        <div class="shop-got-group">
+          <div class="shop-got-head">
+            <span class="rarity-text r-${group.rarity}">${esc(rarityLabel(group.rarity))}</span>
+            <span class="shop-got-total">${count} card${count === 1 ? '' : 's'}</span>
+          </div>
+          <div class="shop-got-grid">${rows}</div>
+        </div>`;
+    })
+    .join('');
+  overlay.className = 'overlay';
+  overlay.innerHTML = `
+    <div class="overlay-panel shop-bulk-panel">
+      <div class="rip-head">
+        <h2>Opened ${esc(String(reveal.count || cards.length))} ${esc(reveal.pack ? reveal.pack.name : 'card pack')}${reveal.count === 1 ? '' : 's'}!</h2>
+        <p>${off > 0 ? `${off}% bulk saving` : 'Card pack purchase'}</p>
+      </div>
+      <div class="shop-bulk-summary">
+        <div class="oa-stat"><b>${cost} 🪙</b><span>coins spent</span></div>
+        <div class="oa-stat"><b>${cardsAdded}</b><span>cards added</span></div>
+        ${off > 0 ? `<div class="oa-stat"><b>${off}%</b><span>saved</span></div>` : ''}
+      </div>
+      ${best ? `<div class="shop-best">
+        <div class="shop-best-label">✨ Best pull</div>
+        <div class="shop-pop shop-best-card">${cardFaceHtml(best, { isNew: Boolean(bestEntry && bestEntry.isNew) })}</div>
+      </div>` : ''}
+      ${groupsHtml ? `<div class="shop-got"><div class="shop-got-title">More cards from this buy</div>${groupsHtml}</div>` : ''}
+      <div class="rip-actions">
+        <button type="button" class="btn primary big" data-action="shop-done">OK</button>
+      </div>
+    </div>`;
+}
+
+async function shopBuyPack(packId, count = 1) {
   if (!auth || !auth.token || shopBusy) return;
   const pack = getShopPack(packId);
   if (!pack) return;
+  const qty = Number(count);
+  if (!SHOP_BULK_SIZES.includes(qty)) return;
+  const totalCost = shopBulkCost(pack.cost, qty);
+  if (profile.coins < totalCost) {
+    shopError = ONLINE_MESSAGES.not_enough_coins;
+    toast(shopError);
+    renderShop();
+    return;
+  }
   shopBusy = true;
   shopError = '';
   renderShop();
   const token = auth.token;
+  // One purchase id for the whole bulk buy: a double tap cannot charge or open twice.
+  const purchaseId = newPurchaseId('pack');
   let result = null;
   try {
-    result = await onlineClient.buyPack(token, pack.id, newPurchaseId('pack'));
+    result = await onlineClient.buyPack(token, pack.id, purchaseId, qty);
   } catch {
     result = null;
   }
@@ -4457,13 +4541,37 @@ async function shopBuyPack(packId) {
       handleBadSession(token);
       return;
     }
+    if (result && result.error === 'daily_pull_limit') {
+      const message = result.message || ONLINE_MESSAGES.daily_pull_limit;
+      toast(message);
+      if (auth) enterLockedState(auth.username, message);
+      return;
+    }
+    if (result && result.error === 'account_locked') {
+      if (auth) enterLockedState(auth.username);
+      return;
+    }
     shopError = (result && result.message) || ONLINE_MESSAGES.server_error;
     toast(shopError);
     renderShop();
     return;
   }
   if (result.progress) applyServerProgress(result.progress);
-  shopReveal = { pack, card: result.card, isNew: Boolean(result.isNew) };
+  if (qty === 1 || !Array.isArray(result.cards) || result.cards.length === 1) {
+    shopReveal = { pack, card: result.card, isNew: Boolean(result.isNew) };
+  } else {
+    const cards = result.cards;
+    const best = result.bestCard || (bestShopCard(cards) || {}).card || null;
+    shopReveal = {
+      pack,
+      count: qty,
+      cards,
+      bestCard: best,
+      cost: Number(result.cost) || totalCost,
+      cardsAdded: Number(result.cardsAdded) || cards.length,
+      discountPercent: Number(result.discountPercent) || shopBulkDiscount(qty),
+    };
+  }
   renderShop();
   showShopRevealOverlay();
 }
@@ -5104,7 +5212,7 @@ function handleViewClick(event) {
       claimDailyQuest(el.dataset.quest);
       break;
     case 'shop-pack':
-      shopBuyPack(el.dataset.pack);
+      shopBuyPack(el.dataset.pack, Number(el.dataset.count) || 1);
       break;
     case 'shop-variant':
       shopBuyVariant(el.dataset.card, el.dataset.style);

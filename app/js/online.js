@@ -64,6 +64,7 @@ export const ONLINE_MESSAGES = {
   not_enough_coins: 'Not enough coins.',
   purchase_used: 'This purchase was already done.',
   bad_purchase: 'That purchase is not valid.',
+  bad_pack_count: 'Choose 1, 5 or 10 packs.',
   variant_owned: 'You already have this variant.',
   card_not_variantable: 'That card cannot get a variant.',
   account_locked: 'This account is locked.',
@@ -263,7 +264,8 @@ export function createOnlineClient({
     visitDaily: (token) => call('POST', '/api/daily/visit', { token }),
     dailyEvent: (token, event, count = 1) => call('POST', '/api/daily/event', { token, event, count }),
     claimDailyQuest: (token, questId) => call('POST', '/api/daily/claim', { token, questId }),
-    buyPack: (token, packId, purchaseId) => call('POST', '/api/shop/pack', { token, packId, purchaseId }),
+    buyPack: (token, packId, purchaseId, count = 1) =>
+      call('POST', '/api/shop/pack', { token, packId, purchaseId, count }),
     buyVariant: (token, cardId, style, purchaseId) =>
       call('POST', '/api/shop/variant', { token, cardId, style, purchaseId }),
     buyExtraRips: (token, purchaseId) => call('POST', '/api/shop/rips', { token, purchaseId }),

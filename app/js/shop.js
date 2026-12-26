@@ -59,6 +59,64 @@ export const SHOP_VARIANTS = [
 
 export const VARIANT_STYLES = SHOP_VARIANTS.map((variant) => variant.id);
 
+// Bulk pack buys: 1 at the normal price, 5 at 5% off and 10 at 10% off.
+export const SHOP_BULK_SIZES = [1, 5, 10];
+export const SHOP_BULK_OFF_PERCENT = { 1: 0, 5: 5, 10: 10 };
+
+/** Percent off for a bulk pack count (1, 5 or 10). 0 for other counts. */
+export function shopBulkDiscount(count) {
+  return SHOP_BULK_OFF_PERCENT[Number(count)] || 0;
+}
+
+/** Total coin cost for buying count packs at once. Null for an unsupported count. */
+export function shopBulkCost(cost, count) {
+  const qty = Number(count);
+  if (!SHOP_BULK_SIZES.includes(qty)) return null;
+  const single = Math.max(0, Math.floor(Number(cost) || 0));
+  return Math.round((single * qty * (100 - shopBulkDiscount(qty))) / 100);
+}
+
+/** The best card from a list of pack pulls (highest rarity wins; first one on a tie). */
+export function bestShopCard(cards) {
+  const list = Array.isArray(cards) ? cards : [];
+  let best = null;
+  let bestRank = -1;
+  for (const entry of list) {
+    const card = entry && entry.card ? entry.card : entry;
+    if (!card || !RARITIES.includes(card.rarity)) continue;
+    const rank = RARITIES.indexOf(card.rarity);
+    if (rank > bestRank) {
+      best = entry;
+      bestRank = rank;
+    }
+  }
+  return best;
+}
+
+/** Group pack pulls by rarity, highest rarity first, and count copies of the same card. */
+export function groupShopCards(cards) {
+  const list = Array.isArray(cards) ? cards : [];
+  const groups = new Map();
+  for (const entry of list) {
+    const card = entry && entry.card ? entry.card : entry;
+    if (!card || !RARITIES.includes(card.rarity)) continue;
+    if (!groups.has(card.rarity)) groups.set(card.rarity, new Map());
+    const rows = groups.get(card.rarity);
+    const row = rows.get(card.id) || { card, count: 0, isNew: false };
+    row.count += 1;
+    if (entry && entry.isNew) row.isNew = true;
+    rows.set(card.id, row);
+  }
+  return [...groups.entries()]
+    .sort((a, b) => RARITIES.indexOf(b[0]) - RARITIES.indexOf(a[0]))
+    .map(([rarity, rows]) => ({
+      rarity,
+      cards: [...rows.values()].sort(
+        (a, b) => b.count - a.count || a.card.name.localeCompare(b.card.name),
+      ),
+    }));
+}
+
 // One extra rip costs a fixed number of coins.
 export const SHOP_EXTRA_RIP_COST = 50;
 

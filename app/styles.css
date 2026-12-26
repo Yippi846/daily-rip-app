@@ -817,7 +817,39 @@ h1, h2, h3, p { margin: 0; }
 /* ---- 1.17.0: coin shop, card variants, extra rips ---- */
 .shop-help { font-size: 13px; color: var(--muted); margin: 0; }
 .shop-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
-.shop-pack { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 2px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.shop-pack { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px; border: 2px solid #262626; border-radius: 12px; background: #000; }
+.shop-bulk-row { display: flex; flex-wrap: nowrap; gap: 4px; width: 100%; min-width: 0; }
+.btn.primary.shop-bulk-btn { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 52px; padding: 5px 2px; border-radius: 10px; border-color: #FFD84D; background: #FFD84D; color: #000; font-size: 11px; line-height: 1.1; white-space: normal; overflow: hidden; }
+.btn.primary.shop-bulk-btn:disabled { background: #1a1a1a; border-color: #2a2a2a; color: #777; opacity: 1; }
+.shop-bulk-btn .shop-bulk-n { font-size: 15px; font-weight: 900; line-height: 1; }
+.shop-bulk-btn .shop-bulk-cost { font-size: 11px; font-weight: 800; white-space: nowrap; }
+.shop-bulk-btn .shop-bulk-off { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.2px; opacity: 0.85; }
+#view[data-tab="shop"] .panel { background: #000; border-color: #262626; }
+#view[data-tab="shop"] .shop-help, #view[data-tab="shop"] .muted, #view[data-tab="shop"] .shop-pack-sub, #view[data-tab="shop"] .shop-row-meta { color: #bdbdbd; }
+#view[data-tab="shop"] .btn.primary { background: #FFD84D; border-color: #FFD84D; color: #000; }
+#view[data-tab="shop"] .btn.primary:disabled { background: #1a1a1a; border-color: #2a2a2a; color: #777; opacity: 1; }
+#view[data-tab="shop"] .shop-row { background: #0b0b0b; border-color: #262626; }
+.shop-bulk-panel { max-width: 720px; background: #000; border-color: #262626; color: #fff; }
+.shop-bulk-panel .btn.primary.big { background: #FFD84D; border-color: #FFD84D; color: #000; }
+.shop-bulk-summary { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 12px; }
+.shop-best { text-align: center; margin: 6px 0 14px; }
+.shop-best-label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: #FFD84D; margin-bottom: 6px; }
+.shop-best-card { position: relative; display: inline-block; width: min(100%, 220px); max-width: 220px; border-radius: 16px; overflow: hidden; }
+.shop-best-card .card-face { width: 100%; margin: 0 auto 8px; animation: shop-pop 0.5s ease-out; }
+.shop-best-card::after { content: ""; position: absolute; inset: 0; border-radius: 16px; pointer-events: none; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.5) 48%, transparent 66%); transform: translateX(-120%); animation: shop-shine 1.1s ease-out 0.15s 1 both; }
+@keyframes shop-shine { 0% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+.shop-got { display: flex; flex-direction: column; gap: 10px; }
+.shop-got-title { font-size: 13px; font-weight: 700; color: #bdbdbd; text-align: center; }
+.shop-got-group { display: flex; flex-direction: column; gap: 6px; }
+.shop-got-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; padding: 0 2px; }
+.shop-got-total { color: #bdbdbd; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.shop-got-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.shop-got-card { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; overflow: hidden; background: #0b0b0b; border: 1.5px solid #262626; border-top: 3px solid var(--rc, #262626); border-radius: 10px; padding: 6px 4px 5px; }
+.shop-got-card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 7px; background: #111; display: block; }
+.shop-got-name { font-size: 10.5px; font-weight: 700; line-height: 1.15; margin-top: 4px; overflow-wrap: anywhere; }
+.shop-got-rarity { font-size: 8.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; margin-top: 2px; }
+.shop-got-new { position: absolute; top: 4px; left: 4px; font-size: 8px; padding: 1px 4px; z-index: 1; }
+.shop-got-count { position: absolute; top: 4px; right: 4px; font-size: 10px; font-weight: 800; background: #000; border: 1px solid #2a2a2a; border-radius: 999px; padding: 1px 5px; z-index: 1; }
 .shop-pack-title { font-weight: 700; font-size: 15px; }
 .shop-pack-sub { font-size: 12px; color: var(--muted); }
 .shop-odds { font-size: 12px; font-weight: 600; color: var(--text); }
@@ -860,10 +892,11 @@ h1, h2, h3, p { margin: 0; }
   .quest-main { grid-column: 1 / -1; flex: none; }
   .quest-action { min-width: 0; text-align: right; }
   .quest-progress { white-space: nowrap; }
-  .shop-packs { gap: 8px; }
+  .shop-packs { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .shop-pack { padding: 8px; }
   .shop-pack-title { font-size: 14px; }
-  .shop-pack .btn.big { min-height: 46px; padding: 8px 6px; font-size: 14px; }
+  .shop-bulk-btn { min-height: 48px; padding: 4px 2px; font-size: 10.5px; }
+  .shop-bulk-btn .shop-bulk-cost { font-size: 10.5px; }
   .shop-odds { font-size: 11px; }
   .shop-variants { max-height: none; overflow: visible; }
   .shop-row { padding: 8px; }

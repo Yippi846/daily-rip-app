@@ -89,6 +89,15 @@ This project is a port of the rules and the original 19 cards from the Discord b
   The server checks the coins, refuses a replayed purchase id, needs an owned normal card
   for a variant, ignores variants sent by a device save, and uses a compare-and-set update
   so two buys cannot spend the same coins twice.
+  Since 1.31.0 every pack also sells in bulk with buttons for 1, 5 and 10 packs in one row.
+  1 pack costs the normal price, 5 packs cost 5% less and 10 packs cost 10% less. The total
+  coin costs are Common 190 / 360, Rare 475 / 900, Epic 1045 / 1980, Mythic 2375 / 4500,
+  Ancient 4275 / 8100, Celestial 6650 / 12600 and Divine 10450 / 19800. One purchase id
+  covers the whole bulk buy. The server opens all packs once, charges the bulk total once,
+  refuses a replay or double tap, and checks coins before saving. One summary screen shows
+  coins spent, cards added, the best pull in a bigger card with the shiny effect, and the
+  other cards grouped by rarity. Coin packs count as pulls for Sushi's 10-pull daily limit
+  and use the same lock.
 - **Leaderboard** – the **Ranks** tab shows three all-time boards: **Wins** (most battle wins, with W-L), **Cards** (unique normal cards out of 1580) and **Power** (attack + health of each card you own, with upgrades and evolutions). Each board shows the top 20 with rank, username and number. Your own row is highlighted, also when you are outside the top 20. Special cards (Sushi the Loser and the four band cards) never count in cards or power. Only signed-in players can read it, and the reply has no passwords, sessions, emails or saves. The server builds the numbers from the saved `progress` rows in D1 and caches them in memory for 30 seconds; it stores no second copy. Works on web, Windows and Android with the same account data.
 - **Card binder** – the **Cards** tab is a binder of all 1580 normal cards. It shows a count at the top like `142 of 1580 owned`, a search box for card names, and filters for rarity, owned / not owned, stage (Base, Evolved 1, Evolved 2, Ascended) and Evolved / Not evolved. Each tile shows the card number (`#001` to `#1580`), name, rarity colour, copies (`×3`) and highest stage reached. Tapping a tile opens the usual card detail window. Special cards (Sushi the Loser and the four Queen cards) appear in the binder only when this player owns them, and never add to the 1580 ready count. The binder works from the saved state on the device: no new server calls and no save format change. Checks are in `test/binder.test.js`.
 - **Achievements** – the **Profile** tab has 26 badges to earn and keep. Each badge shows an icon, a short name, a one-line description, locked or earned state, the date earned, and progress like `37 / 100 wins`. They cover wins (10, 50, 100, 500), 50 battles played, first rip, Rip all used, 7-day and 30-day streaks, first evolved card, stage 3 card, level 5 card, 2,500 coins earned, cards owned (50, 150, 300, all 1580), first trade, first online battle win, all 3 daily quests in one day, a Legendary pull, Mythic pull, Celestial pull, Divine pull, the first Ascended card, and a funny one for 100 losses. The server checks them on each account save and stores earned rows in the D1 `achievements` table, so each badge is granted once and a device save cannot mark it earned. Old saves still load; the save gains two small fields (`ripAllUsed` and `onlineWins`). Checks are in `test/achievements.test.js`.
@@ -717,6 +726,11 @@ npm test
   over limit refused and flagged, new UTC day reset, other accounts uncapped, computer battle
   25+1 reward once per win, 10-second gap, hourly/daily caps, suspicious no-win wallet jumps
   flagged, normal win save not flagged, HTTP status codes and client/server message match.
+- `test/bulk.test.js` – bulk shop pack prices (1 normal, 5 5% off, 10 10% off), best-card and
+  rarity grouping helpers, one-charge 10-pack buy and replay refusal, same-id double-tap race,
+  short coins message and no change, single pack unchanged, Sushi coin packs sharing the daily
+  pull count and lock, new UTC day reset, locked account refusal, HTTP route count/errors,
+  flat black/yellow style, 320px layout, cache and version hooks.
 - `test/team.test.js` – 3v3 team fight: fight order, survivor keeps remaining HP and ability use,
   new card enters at full HP and moves first after a knock-out, side with cards left wins, duel
   log, too-few-cards message, team validation (3 different owned cards, no 1v1 request), both

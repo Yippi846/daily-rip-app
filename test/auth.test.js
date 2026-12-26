@@ -217,7 +217,7 @@ test('too many wrong sign-in tries lock the account and the address for 15 minut
   assert.equal(locked.error, 'too_many_attempts');
   assert.equal(locked.message, 'Too many wrong tries. Wait 15 minutes and try again.');
   // Another address does not unlock the account.
-  const otherIp = await signInAccount(store, { name: 'Ani', password: PASSWORD, now: T0 + 13000, ip: '2.2.2.2' });
+  const otherIp = await signInAccount(store, { name: 'Ani', password: PASSWORD, now: T0 + 13100, ip: '2.2.2.2' });
   assert.equal(otherIp.ok, false);
   assert.equal(otherIp.error, 'too_many_attempts');
   // After 15 minutes the right password works again.
