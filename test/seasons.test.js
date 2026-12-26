@@ -469,7 +469,7 @@ test('D1 schema, adapter methods and UI hooks for seasons are present', async ()
   for (const snippet of ['.season-banner', '.season-badge', '.season-card', '.r-season', '.season-winner']) {
     assert.ok(css.includes(snippet), `styles.css includes ${snippet}`);
   }
-  assert.ok(sw.includes('daily-rip-web-v53'));
+  assert.ok(sw.includes('daily-rip-web-v54'));
   assert.ok(sw.includes("'js/seasons.js'"));
   assert.ok(existsSync(path.join(root, 'app', 'images/cards/season-crown.jpg')), 'season crown art exists');
   assert.ok(sw.includes("url.pathname.startsWith('/images/')"), 'season art is cached on first view');

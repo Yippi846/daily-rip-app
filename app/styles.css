@@ -1692,7 +1692,7 @@ body.effects-off.vfx-boss-charge-glow::after { display: none !important; }
 /* ---- 1.40.0: cheaper binder rows and scroll frames ---- */
 .binder-row { contain: layout style; }
 .binder-tile { contain: layout style; }
-/* While the finger moves, skip shadows, filters, text glows and transitions on tiles. */
+/* While the finger moves, skip blurred shadows, filters, text glows and transitions on tiles. */
 .binder-grid.binder-scrolling .binder-tile,
 .binder-grid.binder-scrolling .binder-tile * {
   box-shadow: none !important;
@@ -1700,6 +1700,18 @@ body.effects-off.vfx-boss-charge-glow::after { display: none !important; }
   text-shadow: none !important;
   transition: none !important;
   animation: none !important;
+}
+/* 1.42.0: special cards keep their static glow ring in scroll mode. */
+.binder-grid.binder-scrolling .binder-tile.binder-glow {
+  animation: none !important;
+  filter: none !important;
+  transition: none !important;
+}
+.binder-grid.binder-scrolling .binder-tile.binder-glow:not(.glow-gold):not(.glow-season):not(.glow-holo):not(.glow-loser) {
+  box-shadow: none !important;
+}
+.binder-grid.binder-scrolling .binder-tile.binder-glow * {
+  box-shadow: none !important;
 }
 
 
@@ -1742,4 +1754,41 @@ body.effects-off.vfx-boss-charge-glow::after { display: none !important; }
   .nav-fight { width: 100%; margin: 6px 0; }
   .nav-sheet { align-items: center; }
   .overlay { padding-bottom: calc(16px + var(--safe-b)); }
+}
+
+
+/* ---- 1.42.0: steady glows on special binder cards while scrolling ---- */
+/* Static layered rings: no blur, no filter and no animation. The gold glow
+   (evolved, Ascended, fused, gold style, Boss Crown) never pauses on scroll. */
+.binder-tile.binder-glow {
+  animation: none !important;
+  filter: none !important;
+  transition: none !important;
+}
+.binder-tile.glow-gold {
+  border-color: #FFD84D !important;
+  box-shadow: 0 0 0 1px #FFD84D, 0 0 0 3px rgba(255, 216, 77, 0.55), 0 0 0 4px rgba(255, 216, 77, 0.24) !important;
+}
+.binder-tile.glow-season {
+  border-color: #79f2e4 !important;
+  box-shadow: 0 0 0 1px #79f2e4, 0 0 0 3px rgba(92, 225, 208, 0.55), 0 0 0 4px rgba(92, 225, 208, 0.24) !important;
+}
+.binder-tile.glow-holo {
+  box-shadow: 0 0 0 1px #FFD84D, 0 0 0 3px rgba(77, 232, 255, 0.55), 0 0 0 4px rgba(255, 94, 196, 0.28) !important;
+}
+.binder-tile.glow-loser {
+  border-color: #ff004c !important;
+  box-shadow: 0 0 0 1px #FFD84D, 0 0 0 3px rgba(255, 0, 76, 0.6), 0 0 0 4px rgba(255, 210, 63, 0.3) !important;
+}
+.binder-grid.binder-scrolling .binder-tile.glow-gold {
+  box-shadow: 0 0 0 1px #FFD84D, 0 0 0 3px rgba(255, 216, 77, 0.55), 0 0 0 4px rgba(255, 216, 77, 0.24) !important;
+}
+.binder-grid.binder-scrolling .binder-tile.glow-season {
+  box-shadow: 0 0 0 1px #79f2e4, 0 0 0 3px rgba(92, 225, 208, 0.55), 0 0 0 4px rgba(92, 225, 208, 0.24) !important;
+}
+.binder-grid.binder-scrolling .binder-tile.glow-holo {
+  box-shadow: 0 0 0 1px #FFD84D, 0 0 0 3px rgba(77, 232, 255, 0.55), 0 0 0 4px rgba(255, 94, 196, 0.28) !important;
+}
+.binder-grid.binder-scrolling .binder-tile.glow-loser {
+  box-shadow: 0 0 0 1px #FFD84D, 0 0 0 3px rgba(255, 0, 76, 0.6), 0 0 0 4px rgba(255, 210, 63, 0.3) !important;
 }

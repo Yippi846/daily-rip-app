@@ -8,7 +8,7 @@ import { NAV_BUTTONS, NAV_MENUS, ALL_TAB_IDS, navMenuForTab, isNavMenuActive } f
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
 
-test('1.41.0 one Fight button reaches every fight type and every tab stays reachable', () => {
+test('1.42.0 one Fight button reaches every fight type and every tab stays reachable', () => {
   assert.equal(NAV_BUTTONS.length, 6, 'the bottom bar has 6 calm buttons');
   assert.deepEqual(
     NAV_MENUS.fight.items.map((item) => item.tab),
@@ -42,7 +42,7 @@ test('1.41.0 one Fight button reaches every fight type and every tab stays reach
   assert.ok(!isNavMenuActive('fight', 'home'));
 });
 
-test('1.41.0 bottom bar markup: 6 buttons, yellow Fight pill and two plain lists', () => {
+test('1.42.0 bottom bar markup: 6 buttons, yellow Fight pill and two plain lists', () => {
   const html = read('app/index.html');
   assert.equal((html.match(/class="nav-btn/g) || []).length, 6, 'six nav buttons, one line');
   const nav = html.slice(html.indexOf('<nav class="nav"'), html.indexOf('</nav>'));
@@ -63,7 +63,7 @@ test('1.41.0 bottom bar markup: 6 buttons, yellow Fight pill and two plain lists
   assert.ok(sheet.includes('data-sheet="fight"') && sheet.includes('data-sheet="more"'));
 });
 
-test('1.41.0 bar CSS: shorter, black, yellow pill, fits 320px, above overlays', () => {
+test('1.42.0 bar CSS: shorter, black, yellow pill, fits 320px, above overlays', () => {
   const css = read('app/styles.css');
   assert.ok(css.includes('--nav-h: 56px;'), 'bar is shorter than 68 px');
   assert.ok(css.includes('grid-template-columns: repeat(6, minmax(0, 1fr));'), 'six equal columns');
@@ -82,7 +82,7 @@ test('1.41.0 bar CSS: shorter, black, yellow pill, fits 320px, above overlays', 
   assert.ok(css.includes('.overlay { padding-bottom: calc(var(--nav-h) + var(--safe-b) + 16px); }'));
 });
 
-test('1.41.0 bar taps run at once: pointerdown, cancel scroll work, close overlay, sheet goes to tab', () => {
+test('1.42.0 bar taps run at once: pointerdown, cancel scroll work, close overlay, sheet goes to tab', () => {
   const main = read('app/js/main.js');
   assert.ok(main.includes("import { isNavMenuActive } from './nav.js';"));
   assert.ok(main.includes("const navSheet = document.getElementById('navSheet');"));
@@ -106,7 +106,7 @@ test('1.41.0 bar taps run at once: pointerdown, cancel scroll work, close overla
   assert.ok(!main.includes("if (btn) switchTab(btn.dataset.tab);"));
 });
 
-test('1.41.0 binder scroll keeps frames light and pictures wait for idle', () => {
+test('1.42.0 binder scroll keeps frames light and pictures wait for idle', () => {
   const main = read('app/js/main.js');
   assert.ok(main.includes('function loadBinderImages()'));
   assert.ok(main.includes('if (binderView.scrolling && !binderView.forcePass) {'), 'pictures wait while scrolling');
@@ -119,7 +119,7 @@ test('1.41.0 binder scroll keeps frames light and pictures wait for idle', () =>
   assert.ok(binderWin.includes('let layout = binderView.layout;'), 'layout is cached during scroll');
 });
 
-test('1.41.0 Start is above the cards and Battle again is on the result screen', () => {
+test('1.42.0 Start is above the cards and Battle again is on the result screen', () => {
   const main = read('app/js/main.js');
   const setup = main.slice(main.indexOf('function renderBattleSetup()'), main.indexOf('async function startBattle()'));
   const startPos = setup.indexOf('id="startBar"');
@@ -138,17 +138,17 @@ test('1.41.0 Start is above the cards and Battle again is on the result screen',
   assert.ok(css.includes('#startBar { margin-top: 0; margin-bottom: 12px; }'));
 });
 
-test('1.41.0 version, cache and notes', () => {
-  assert.equal(JSON.parse(read('app/version.json')).version, '1.41.0');
-  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.41.0'"));
-  assert.ok(read('app/sw.js').includes("const CACHE = 'daily-rip-web-v53';"));
+test('1.42.0 version, cache and notes', () => {
+  assert.equal(JSON.parse(read('app/version.json')).version, '1.42.0');
+  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.42.0'"));
+  assert.ok(read('app/sw.js').includes("const CACHE = 'daily-rip-web-v54';"));
   assert.ok(read('app/sw.js').includes("'js/nav.js'"), 'nav helper is in the offline shell');
   assert.ok(read('app/index.html').includes('<link rel="modulepreload" href="js/nav.js">'));
-  assert.ok(existsSync(path.join(root, 'release-notes/1.41.0.md')));
-  const notes = read('release-notes/1.41.0.md');
-  for (const text of ['1.41.0', 'Fight', 'Battle again', 'Start', 'daily-rip-web-v53', 'pointerdown']) {
+  assert.ok(existsSync(path.join(root, 'release-notes/1.42.0.md')));
+  const notes = read('release-notes/1.42.0.md');
+  for (const text of ['1.42.0', 'Fight', 'Battle again', 'Start', 'daily-rip-web-v54', 'pointerdown']) {
     assert.ok(notes.includes(text), `release notes mention ${text}`);
   }
   const readme = read('README.md');
-  for (const text of ['1.41.0', 'daily-rip-web-v53', 'test/nav.test.js']) assert.ok(readme.includes(text), `README mentions ${text}`);
+  for (const text of ['1.42.0', 'daily-rip-web-v54', 'test/nav.test.js']) assert.ok(readme.includes(text), `README mentions ${text}`);
 });

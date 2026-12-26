@@ -1,6 +1,6 @@
 {
   "name": "daily-rip-app",
-  "version": "1.41.0",
+  "version": "1.42.0",
   "private": true,
   "description": "Daily Rip - a standalone creature card game for Windows, iPhone/iPad and Android",
   "type": "module",

@@ -182,6 +182,7 @@ import {
 } from './vfx.js';
 import { playRevealSound, playSound, playTap, setSoundEnabled, unlockSound, warmCoreSounds } from './sfx.js';
 import { isNavMenuActive } from './nav.js';
+import { binderGlowClass } from './glow.js';
 
 const PVP_P2 = 'p2';
 
@@ -1700,8 +1701,9 @@ function binderTileHtml({ card, quantity, owned, number, stage, evolved, ascende
   const bossCard = card.id === BOSS_CROWN_CARD_ID;
   const variant = owned && !fused ? normalizeVariantStyle(profile.variants[card.id]) : null;
   const rarityName = card.rarity === SPECIAL_RARITY ? 'Special' : card.rarity === SUSHI_RARITY ? 'Loser' : rarityLabel(card.rarity);
+  const glowClass = binderGlowClass({ rarity: card.rarity, evolved, ascended, fused, loser, seasonCard, bossCard, variant });
   return `
-          <button type="button" class="card-tile binder-tile r-${card.rarity} ${owned ? '' : 'unowned'} ${evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${bossCard ? 'boss-card' : ''} ${fused ? 'fused-card' : ''} ${variant ? `v-${variant}` : ''}"
+          <button type="button" class="card-tile binder-tile r-${card.rarity} ${owned ? '' : 'unowned'} ${evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${bossCard ? 'boss-card' : ''} ${fused ? 'fused-card' : ''} ${variant ? `v-${variant}` : ''} ${glowClass}"
             data-action="detail" data-card="${card.id}">
             <span class="ct-num">${esc(number)}</span>
             <span class="ct-qty">${fused ? (refined ? '✦ Refined' : '🧬 Fused') : `×${quantity}`}</span>
@@ -1748,12 +1750,13 @@ function updateBinderTile(el, { card, quantity, owned, number, stage, evolved, a
   const bossCard = card.id === BOSS_CROWN_CARD_ID;
   const variant = owned && !fused ? normalizeVariantStyle(profile.variants[card.id]) : null;
   const rarityName = card.rarity === SPECIAL_RARITY ? 'Special' : card.rarity === SUSHI_RARITY ? 'Loser' : rarityLabel(card.rarity);
+  const glowClass = binderGlowClass({ rarity: card.rarity, evolved, ascended, fused, loser, seasonCard, bossCard, variant });
   const refs = el._binder;
   if (el.dataset.card !== card.id) {
     el.dataset.card = card.id;
     el.dataset.action = 'detail';
   }
-  el.className = `card-tile binder-tile r-${card.rarity} ${owned ? '' : 'unowned'} ${evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${bossCard ? 'boss-card' : ''} ${fused ? 'fused-card' : ''} ${variant ? `v-${variant}` : ''}`;
+  el.className = `card-tile binder-tile r-${card.rarity} ${owned ? '' : 'unowned'} ${evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${bossCard ? 'boss-card' : ''} ${fused ? 'fused-card' : ''} ${variant ? `v-${variant}` : ''} ${glowClass}`;
   refs.num.textContent = number;
   refs.qty.textContent = fused ? (refined ? '✦ Refined' : '🧬 Fused') : `×${quantity}`;
   const src = disp.image;
