@@ -685,12 +685,8 @@ def leopard(p):
     return p
 
 
-@recipe
-def jaguar(p):
-    p = background('rainforest')
-    p.shadow(278, 452, 132)
-    draw_big_cat(p, '#d99b4e', '#f5dfb5', '#3b2a22', '#d99b4e', 'jaguar')
-    return p
+# jaguar: hand-repainted in 1.34.0 to replace the cursed teddy-like picture.
+# Its source is tools/fresh_art/jaguar.jpg; this script does not overwrite it.
 
 
 @recipe

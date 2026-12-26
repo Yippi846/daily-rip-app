@@ -734,7 +734,7 @@ npm test
 - `test/vfx.test.js` – light visual effects: tier colours, high-tier screen flash, bigger bursts
   for rarer pulls, big-hit rule, capped canvas particles, Effects switch default and saving,
   reduced motion, battle hit/KO, rip and bulk best-card hooks, evolve/ascend flash, coin pop,
-  story title fade-in, CSS hooks, no video files, 1.33.0 cache and version hooks.
+  story title fade-in, CSS hooks, no video files, 1.34.0 cache and version hooks. The Mire Jaguar base picture was repainted by hand into tools/fresh_art/jaguar.jpg, and all four forms were rebuilt from it.
 - `test/team.test.js` – 3v3 team fight: fight order, survivor keeps remaining HP and ability use,
   new card enters at full HP and moves first after a knock-out, side with cards left wins, duel
   log, too-few-cards message, team validation (3 different owned cards, no 1v1 request), both
