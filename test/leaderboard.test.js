@@ -391,13 +391,13 @@ test('the app has a Leaderboard tab, a phone-friendly list and the new offline c
   const sw = readFileSync(path.join(root, 'app', 'sw.js'), 'utf8');
   const online = readFileSync(path.join(root, 'app', 'js', 'online.js'), 'utf8');
   assert.ok(html.includes('data-tab="leaderboard"'));
-  assert.equal((html.match(/class="nav-btn"/g) || []).length, 11, 'eleven tabs fit the nav');
-  assert.ok(css.includes('repeat(11, 1fr)'));
+  assert.ok((html.match(/class="nav-btn"/g) || []).length <= 6, 'the bottom bar stays short (one line, 6 buttons)');
+  assert.ok(css.includes('repeat(6, minmax(0, 1fr))'));
   assert.ok(main.includes('renderLeaderboard') && main.includes('loadLeaderboard'));
   assert.ok(main.includes('leaderboard-board') && main.includes('leaderboard-refresh'));
   assert.ok(main.includes('Your rank'));
   assert.ok(online.includes('/api/leaderboard?token='));
   assert.ok(css.includes('.lb-row') && css.includes('minmax(0, 1fr)'), 'rows fit a phone width');
-  assert.ok(sw.includes('daily-rip-web-v52'));
+  assert.ok(sw.includes('daily-rip-web-v53'));
   assert.ok(sw.includes("'js/leaderboard.js'"));
 });

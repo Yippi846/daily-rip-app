@@ -32,6 +32,7 @@
   <link rel="modulepreload" href="js/fusion.js">
   <link rel="modulepreload" href="js/game.js">
   <link rel="modulepreload" href="js/leaderboard.js">
+  <link rel="modulepreload" href="js/nav.js">
   <link rel="modulepreload" href="js/online.js">
   <link rel="modulepreload" href="js/profile.js">
   <link rel="modulepreload" href="js/seasons.js">
@@ -60,16 +61,31 @@
     <nav class="nav" id="nav" aria-label="Main">
       <button type="button" class="nav-btn" data-tab="home"><span class="nav-icon" aria-hidden="true">🎁</span><span>Rip</span></button>
       <button type="button" class="nav-btn" data-tab="collection"><span class="nav-icon" aria-hidden="true">🃏</span><span>Cards</span></button>
-      <button type="button" class="nav-btn" data-tab="battle"><span class="nav-icon" aria-hidden="true">⚔️</span><span>Battle</span></button>
-      <button type="button" class="nav-btn" data-tab="boss"><span class="nav-icon" aria-hidden="true">👹</span><span>Boss</span></button>
-      <button type="button" class="nav-btn" data-tab="online"><span class="nav-icon" aria-hidden="true">🌐</span><span>Online</span></button>
-      <button type="button" class="nav-btn" data-tab="quests"><span class="nav-icon" aria-hidden="true">🎯</span><span>Quests</span></button>
-      <button type="button" class="nav-btn" data-tab="shop"><span class="nav-icon" aria-hidden="true">🛒</span><span>Shop</span></button>
-      <button type="button" class="nav-btn" data-tab="fusion"><span class="nav-icon" aria-hidden="true">🧬</span><span>Fusion</span></button>
-      <button type="button" class="nav-btn" data-tab="leaderboard"><span class="nav-icon" aria-hidden="true">🏆</span><span>Ranks</span></button>
+      <button type="button" class="nav-btn nav-fight" data-nav-menu="fight" aria-haspopup="dialog" aria-controls="navSheet"><span class="nav-icon" aria-hidden="true">⚔️</span><span>Fight</span></button>
       <button type="button" class="nav-btn" data-tab="lore"><span class="nav-icon" aria-hidden="true">📜</span><span>Lore</span></button>
+      <button type="button" class="nav-btn" data-nav-menu="more" aria-haspopup="dialog" aria-controls="navSheet"><span class="nav-icon" aria-hidden="true">☰</span><span>More</span></button>
       <button type="button" class="nav-btn" data-tab="profile"><span class="nav-icon" aria-hidden="true">📊</span><span>Profile</span></button>
     </nav>
+
+    <div id="navSheet" class="nav-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="navSheetTitle">
+      <div class="nav-sheet-panel" role="document">
+        <div class="nav-sheet-head">
+          <b id="navSheetTitle">Fight</b>
+          <button type="button" class="nav-sheet-close" data-action="nav-sheet-close" aria-label="Close menu">✕</button>
+        </div>
+        <div class="nav-sheet-list" data-sheet="fight">
+          <button type="button" class="nav-sheet-item" data-action="nav-go" data-tab="battle"><span class="nsi-icon" aria-hidden="true">🤖</span><span><b>Computer fight</b><small>1 vs 1 against the computer · Battle tab</small></span></button>
+          <button type="button" class="nav-sheet-item" data-action="nav-go" data-tab="online"><span class="nsi-icon" aria-hidden="true">👥</span><span><b>Friend 3v3 battle</b><small>Friends, codes and public lobbies · Online tab</small></span></button>
+          <button type="button" class="nav-sheet-item" data-action="nav-go" data-tab="boss"><span class="nsi-icon" aria-hidden="true">👹</span><span><b>Weekly boss</b><small>Fight the weekly boss · Boss tab</small></span></button>
+        </div>
+        <div class="nav-sheet-list" data-sheet="more" hidden>
+          <button type="button" class="nav-sheet-item" data-action="nav-go" data-tab="quests"><span class="nsi-icon" aria-hidden="true">🎯</span><span><b>Quests</b><small>Daily quests</small></span></button>
+          <button type="button" class="nav-sheet-item" data-action="nav-go" data-tab="shop"><span class="nsi-icon" aria-hidden="true">🛒</span><span><b>Shop</b><small>Packs, coins and styles</small></span></button>
+          <button type="button" class="nav-sheet-item" data-action="nav-go" data-tab="fusion"><span class="nsi-icon" aria-hidden="true">🧬</span><span><b>Fusion</b><small>Fuse two cards</small></span></button>
+          <button type="button" class="nav-sheet-item" data-action="nav-go" data-tab="leaderboard"><span class="nsi-icon" aria-hidden="true">🏆</span><span><b>Ranks</b><small>Leaderboards</small></span></button>
+        </div>
+      </div>
+    </div>
 
     <main id="view" class="view" tabindex="-1"></main>
   </div>

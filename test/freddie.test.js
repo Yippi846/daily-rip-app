@@ -122,7 +122,7 @@ test('the four band cards exist with 3939 attack, 3939 health, a real 256x256 ph
   assert.equal(RARITY_INFO.untouchable.label, 'Untouchable');
 
   const sw = readFileSync(path.join(root, 'app', 'sw.js'), 'utf8');
-  assert.ok(sw.includes('daily-rip-web-v52'), 'new offline cache version');
+  assert.ok(sw.includes('daily-rip-web-v53'), 'new offline cache version');
   assert.ok(sw.includes("url.pathname.startsWith('/images/')"), 'Freddie photo is cached on first view');
 
   for (const member of BAND) {

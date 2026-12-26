@@ -745,7 +745,7 @@ test('D1 schema, adapter methods and cache hooks for the boss tables are present
   assert.ok(core.includes("path === '/api/boss/try'"));
   assert.ok(core.includes("boss_too_fast: 'Boss fights are coming in too fast. Wait a few seconds.'"));
   // Offline cache: new files and version.
-  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v52';"));
+  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v53';"));
   assert.ok(sw.includes("'js/boss.js'"));
   assert.ok(existsSync(path.join(root, 'app', 'images/cards/boss-crown.jpg')), 'boss crown art exists');
   assert.ok(sw.includes("url.pathname.startsWith('/images/')"), 'boss art is cached on first view');
@@ -763,11 +763,11 @@ test('boss UI hooks: Boss tab, flat black + yellow style, replay, try button and
   const sw = read('app/sw.js');
 
   assert.ok(html.includes('data-tab="boss"'));
-  assert.ok(html.includes('>Boss</span>'));
-  assert.equal((html.match(/class="nav-btn"/g) || []).length, 11, 'eleven tabs fit the nav');
-  assert.ok(css.includes('repeat(11, 1fr)'));
+  assert.ok(html.includes('>Weekly boss</b>') && html.includes('data-tab="boss"'), 'Weekly boss is in the Fight menu');
+  assert.ok((html.match(/class="nav-btn"/g) || []).length <= 6, 'the bottom bar stays short (one line, 6 buttons)');
+  assert.ok(css.includes('repeat(6, minmax(0, 1fr))'));
   assert.ok(css.includes('overflow-x: hidden'));
-  for (const text of ['.boss-hero', '.boss-art', '.boss-hp-bar', '.boss-reward-card', '.boss-crown-art', '#FFD84D', 'repeat(11, 1fr)', '#view[data-tab="boss"] .btn.primary', 'overflow-wrap: anywhere']) {
+  for (const text of ['.boss-hero', '.boss-art', '.boss-hp-bar', '.boss-reward-card', '.boss-crown-art', '#FFD84D', 'repeat(6, minmax(0, 1fr))', '#view[data-tab="boss"] .btn.primary', 'overflow-wrap: anywhere']) {
     assert.ok(css.includes(text), `styles.css includes ${text}`);
   }
   for (const text of [
@@ -816,22 +816,22 @@ test('boss UI hooks: Boss tab, flat black + yellow style, replay, try button and
   assert.ok(main.includes('ONLINE_MESSAGES.boss_closed'));
   assert.ok(main.includes('ONLINE_MESSAGES.bad_team'));
   assert.ok(sw.includes("'js/boss.js'"));
-  // Version 1.40.0 in every place.
-  assert.ok(read('app/version.json').includes('1.40.0'));
-  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.40.0'"));
-  assert.ok(read('package.json').includes('"version": "1.40.0"'));
-  assert.ok(read('android/app/build.gradle').includes('versionCode 14000'));
-  assert.ok(read('android/app/build.gradle').includes('versionName "1.40.0"'));
+  // Version 1.41.0 in every place.
+  assert.ok(read('app/version.json').includes('1.41.0'));
+  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.41.0'"));
+  assert.ok(read('package.json').includes('"version": "1.41.0"'));
+  assert.ok(read('android/app/build.gradle').includes('versionCode 14100'));
+  assert.ok(read('android/app/build.gradle').includes('versionName "1.41.0"'));
   const ios = read('ios/App/App.xcodeproj/project.pbxproj');
-  assert.equal((ios.match(/CURRENT_PROJECT_VERSION = 14000;/g) || []).length, 2);
-  assert.equal((ios.match(/MARKETING_VERSION = 1\.40\.0;/g) || []).length, 2);
+  assert.equal((ios.match(/CURRENT_PROJECT_VERSION = 14100;/g) || []).length, 2);
+  assert.equal((ios.match(/MARKETING_VERSION = 1\.41\.0;/g) || []).length, 2);
   // Release notes and README cover the boss event.
   const notes = read('release-notes/1.37.0.md');
   for (const text of ['weekly boss', 'Boss tab', 'Boss Crown', 'daily-rip-web-v49', '/api/boss/fight', '5 free tries', 'Top 3', '25 coins']) {
     assert.ok(notes.includes(text), `release notes mention ${text}`);
   }
   const readme = read('README.md');
-  for (const text of ['1.40.0', 'weekly boss battle', 'Boss Crown', 'daily-rip-web-v52', 'test/boss.test.js']) {
+  for (const text of ['1.41.0', 'weekly boss battle', 'Boss Crown', 'daily-rip-web-v53', 'test/boss.test.js']) {
     assert.ok(readme.includes(text), `README mentions ${text}`);
   }
 });

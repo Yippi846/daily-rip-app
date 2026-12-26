@@ -1,4 +1,4 @@
-// Tests for the 1.40.0 performance work: lean offline cache, windowed binder,
+// Tests for the 1.41.0 performance work: lean offline cache, windowed binder,
 // lazy sound loading, split evolved names and cheaper effects.
 
 import test from 'node:test';
@@ -13,10 +13,10 @@ import { MAX_PARTICLES } from '../app/js/vfx.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
 
-test('1.40.0 offline cache stores the app shell and sounds, not all 12,000 pictures', () => {
+test('1.41.0 offline cache stores the app shell and sounds, not all 12,000 pictures', () => {
   const sw = read('app/sw.js');
   assert.ok(sw.length < 20000, `sw.js is small (${sw.length} bytes)`);
-  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v52';"));
+  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v53';"));
   const core = sw.match(/const CORE = \[([\s\S]*?)\n\];/);
   assert.ok(core, 'CORE list exists');
   const items = [...core[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
@@ -179,29 +179,29 @@ test('effects use cheaper transforms and stop when nothing plays', () => {
   assert.ok(vfx.includes('cancelAnimationFrame(rafId)'));
 });
 
-test('1.40.0 version, cache, release notes and README are in place', () => {
-  assert.ok(read('app/version.json').includes('1.40.0'));
-  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.40.0'"));
-  assert.ok(read('package.json').includes('"version": "1.40.0"'));
-  assert.ok(read('android/app/build.gradle').includes('versionCode 14000'));
-  assert.ok(read('android/app/build.gradle').includes('versionName "1.40.0"'));
+test('1.41.0 version, cache, release notes and README are in place', () => {
+  assert.ok(read('app/version.json').includes('1.41.0'));
+  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.41.0'"));
+  assert.ok(read('package.json').includes('"version": "1.41.0"'));
+  assert.ok(read('android/app/build.gradle').includes('versionCode 14100'));
+  assert.ok(read('android/app/build.gradle').includes('versionName "1.41.0"'));
   const ios = read('ios/App/App.xcodeproj/project.pbxproj');
-  assert.equal((ios.match(/CURRENT_PROJECT_VERSION = 14000;/g) || []).length, 2);
-  assert.equal((ios.match(/MARKETING_VERSION = 1\.40\.0;/g) || []).length, 2);
-  assert.ok(read('app/sw.js').includes("const CACHE = 'daily-rip-web-v52';"));
-  assert.ok(existsSync(path.join(root, 'release-notes', '1.40.0.md')));
-  const notes = read('release-notes/1.40.0.md');
-  for (const text of ['1.40.0', 'Card list split', 'Binder', 'daily-rip-web-v52', '3,080', '16']) {
+  assert.equal((ios.match(/CURRENT_PROJECT_VERSION = 14100;/g) || []).length, 2);
+  assert.equal((ios.match(/MARKETING_VERSION = 1\.41\.0;/g) || []).length, 2);
+  assert.ok(read('app/sw.js').includes("const CACHE = 'daily-rip-web-v53';"));
+  assert.ok(existsSync(path.join(root, 'release-notes', '1.41.0.md')));
+  const notes = read('release-notes/1.41.0.md');
+  for (const text of ['1.41.0', 'Card list split', 'Binder', 'daily-rip-web-v53', '3,080', '16']) {
     assert.ok(notes.includes(text), `release notes mention ${text}`);
   }
   const readme = read('README.md');
-  for (const text of ['1.40.0', 'daily-rip-web-v52', 'test/perf.test.js']) {
+  for (const text of ['1.41.0', 'daily-rip-web-v53', 'test/perf.test.js']) {
     assert.ok(readme.includes(text), `README mentions ${text}`);
   }
 });
 
 
-test('1.40.0 splits the card list out of the first screen', () => {
+test('1.41.0 splits the card list out of the first screen', () => {
   const cards = read('app/js/cards.js');
   const data = read('app/js/cards-data.js');
   const main = read('app/js/main.js');
@@ -228,7 +228,7 @@ test('1.40.0 splits the card list out of the first screen', () => {
   assert.ok(main.includes('function ensureCatalog()'));
 });
 
-test('1.40.0 Home counts straight from the save and the reveal starts sooner', () => {
+test('1.41.0 Home counts straight from the save and the reveal starts sooner', () => {
   const main = read('app/js/main.js');
   const home = main.slice(main.indexOf('function renderHome()'), main.indexOf('function tick()'));
   assert.ok(home.includes('for (const value of Object.values(collection))'));
@@ -244,7 +244,7 @@ test('1.40.0 Home counts straight from the save and the reveal starts sooner', (
   assert.ok(!reveal.includes('step = 520'));
 });
 
-test('1.40.0 scroll styles are cheap and tiles are reused', () => {
+test('1.41.0 scroll styles are cheap and tiles are reused', () => {
   const css = read('app/styles.css');
   assert.ok(css.includes('.binder-row { contain: layout style; }'));
   assert.ok(css.includes('.binder-tile { contain: layout style; }'), 'tiles are layout-contained');
@@ -261,7 +261,7 @@ test('1.40.0 scroll styles are cheap and tiles are reused', () => {
   assert.ok(main.includes("clearTimeout(binderView.idleTimer)"));
 });
 
-test('1.40.0 offline update path warms the lazy data files', () => {
+test('1.41.0 offline update path warms the lazy data files', () => {
   const sw = read('app/sw.js');
   const main = read('app/js/main.js');
   const index = read('app/index.html');
