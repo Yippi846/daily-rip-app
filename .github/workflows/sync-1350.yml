@@ -12,7 +12,11 @@ jobs:
       - name: Apply 1.35.0 files
         run: |
           set -e
-          curl -fsSL -A "Mozilla/5.0" -o /tmp/sync1350.tar.gz "https://tmpfiles.org/dl/wvAKqcpIC7d2/sync1350.tar.gz"
+          PAGE=$(curl -fsSL -A "Mozilla/5.0" "https://tmpfiles.org/wvAKqcpIC7d2/sync1350.tar.gz")
+          DL=$(printf '%s' "$PAGE" | grep -oE 'href="https://tmpfiles.org/dl/[^"]+"' | head -1 | sed 's/href="//;s/"$//')
+          echo "link: $DL"
+          curl -fsSL -A "Mozilla/5.0" -o /tmp/sync1350.tar.gz "$DL"
+          file /tmp/sync1350.tar.gz
           tar -xzf /tmp/sync1350.tar.gz -C .
           git config user.name "Yippi846"
           git config user.email "beybladecool017@gmail.com"
