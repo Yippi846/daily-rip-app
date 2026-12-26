@@ -1,0 +1,23 @@
+name: Sync 1.40.0
+on: push
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch and verify 1.40.0 source
+        run: |
+          curl -fsSL -o /tmp/sync1400.tar.gz https://pomf2.lain.la/f/cc1y0sy4.tar.gz
+          echo "3b6c132f91dec00b899e5218d8fb4506b781005c764965e2e60a21c56c718623  /tmp/sync1400.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/sync1400.tar.gz
+      - name: Commit 1.40.0 source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "1.40.0 source" || echo "no changes"
+          git push origin HEAD:main
