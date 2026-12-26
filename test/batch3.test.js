@@ -107,7 +107,7 @@ test('batch 3 adds 1500 cards #1581-#3080 to the 3080 card normal set', () => {
   assert.equal(newCards.length, NEW_COUNT);
   assert.equal(firstNew.id, 'cherry-vole');
   assert.equal(lastNew.id, 'fabled-eagle');
-  assert.equal(CARDS.length, 3086);
+  assert.equal(CARDS.length, 3087);
   assert.equal(NEW_COUNT, Object.values(RARITY_COUNTS).reduce((a, b) => a + b, 0));
   for (const rarity of RARITIES) {
     const inNew = newCards.filter((card) => card.rarity === rarity).length;
@@ -264,7 +264,7 @@ test('every new card has four 256x256 JPEG pictures under 50 KB with unique byte
   }
   assert.equal(newHashes.size, NEW_COUNT * 4);
   // Picture folders hold one file per normal card (plus the 6 special pictures in cards/).
-  assert.equal(readdirSync(path.join(root, 'app', 'images', 'cards')).length, 3086);
+  assert.equal(readdirSync(path.join(root, 'app', 'images', 'cards')).length, 3087);
   for (const dir of ['evolved', 'evolved3', 'ascended']) {
     assert.equal(readdirSync(path.join(root, 'app', 'images', dir)).length, 3080, `${dir} count`);
   }
@@ -430,17 +430,17 @@ test('new cards work with fusion, nicknames and the unchanged Sushi/special rule
   }
 });
 
-test('1.36.0 version, offline cache and release notes cover batch 3', () => {
-  assert.equal(read('app/version.json').includes('1.36.0'), true);
-  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.36.0'"));
-  assert.ok(read('package.json').includes('"version": "1.36.0"'));
-  assert.ok(read('android/app/build.gradle').includes('versionCode 13600'));
-  assert.ok(read('android/app/build.gradle').includes('versionName "1.36.0"'));
+test('1.37.0 version, offline cache and release notes cover batch 3', () => {
+  assert.equal(read('app/version.json').includes('1.37.0'), true);
+  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.37.0'"));
+  assert.ok(read('package.json').includes('"version": "1.37.0"'));
+  assert.ok(read('android/app/build.gradle').includes('versionCode 13700'));
+  assert.ok(read('android/app/build.gradle').includes('versionName "1.37.0"'));
   const ios = read('ios/App/App.xcodeproj/project.pbxproj');
-  assert.equal((ios.match(/CURRENT_PROJECT_VERSION = 13600;/g) || []).length, 2);
-  assert.equal((ios.match(/MARKETING_VERSION = 1\.36\.0;/g) || []).length, 2);
+  assert.equal((ios.match(/CURRENT_PROJECT_VERSION = 13700;/g) || []).length, 2);
+  assert.equal((ios.match(/MARKETING_VERSION = 1\.37\.0;/g) || []).length, 2);
   const sw = read('app/sw.js');
-  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v48';"));
+  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v49';"));
   const notes = read('release-notes/1.36.0.md');
   for (const text of ['1,500', '#1581', '#3080', '3,080', 'daily-rip-web-v48', '20 new creatures']) {
     assert.ok(notes.includes(text), `release notes mention ${text}`);
@@ -456,7 +456,7 @@ test('1.36.0 version, offline cache and release notes cover batch 3', () => {
   const lb = read('app/js/leaderboard.js');
   assert.ok(lb.includes('out of 3080'));
   const readme = read('README.md');
-  for (const text of ['3080 normal creature cards', '#1581 to #3080', '830 Common', 'daily-rip-web-v48', 'test/batch3.test.js']) {
+  for (const text of ['3080 normal creature cards', '#1581 to #3080', '830 Common', 'daily-rip-web-v49', 'test/batch3.test.js']) {
     assert.ok(readme.includes(text), `README mentions ${text}`);
   }
 });

@@ -628,7 +628,7 @@ test('online teams can use a fused card and keep its nickname on the card snapsh
 // UI hooks and version
 // ---------------------------------------------------------------------------
 
-test('1.36.0 adds the Fusion tab, nickname fields and the new offline cache', () => {
+test('1.37.0 adds the Fusion tab, nickname fields and the new offline cache', () => {
   const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
   const html = read('app/index.html');
   const main = read('app/js/main.js');
@@ -637,8 +637,8 @@ test('1.36.0 adds the Fusion tab, nickname fields and the new offline cache', ()
   const online = read('app/js/online.js');
   assert.ok(html.includes('data-tab="fusion"'));
   assert.ok(html.includes('data-tab="shop"'));
-  assert.equal((html.match(/class="nav-btn"/g) || []).length, 10, 'ten tabs fit the nav');
-  assert.ok(css.includes('repeat(10, 1fr)'));
+  assert.equal((html.match(/class="nav-btn"/g) || []).length, 11, 'eleven tabs fit the nav');
+  assert.ok(css.includes('repeat(11, 1fr)'));
   assert.ok(css.includes('overflow-x: hidden'));
   assert.ok(css.includes('#FFD84D'));
   assert.ok(main.includes('function renderFusion') && main.includes('function fusionConfirm'));
@@ -649,14 +649,14 @@ test('1.36.0 adds the Fusion tab, nickname fields and the new offline cache', ()
   assert.ok(main.includes('ct-nick') && main.includes('cf-nick') && main.includes('pc-nick') && main.includes('f-nick'));
   assert.ok(main.includes("case 'ability2'") || main.includes("data-action=\"ability2\""));
   assert.ok(online.includes("call('POST', '/api/fusion'"));
-  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v48';"));
+  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v49';"));
   assert.ok(sw.includes("'js/fusion.js'"));
-  assert.ok(read('app/version.json').includes('1.36.0'));
-  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.36.0'"));
-  assert.ok(read('package.json').includes('"version": "1.36.0"'));
-  assert.ok(read('android/app/build.gradle').includes('versionCode 13600'));
-  assert.ok(read('android/app/build.gradle').includes('versionName "1.36.0"'));
-  assert.ok(read('ios/App/App.xcodeproj/project.pbxproj').includes('CURRENT_PROJECT_VERSION = 13600;'));
-  assert.ok(read('ios/App/App.xcodeproj/project.pbxproj').includes('MARKETING_VERSION = 1.36.0;'));
-  assert.ok(existsSync(path.join(root, 'release-notes', '1.36.0.md')));
+  assert.ok(read('app/version.json').includes('1.37.0'));
+  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.37.0'"));
+  assert.ok(read('package.json').includes('"version": "1.37.0"'));
+  assert.ok(read('android/app/build.gradle').includes('versionCode 13700'));
+  assert.ok(read('android/app/build.gradle').includes('versionName "1.37.0"'));
+  assert.ok(read('ios/App/App.xcodeproj/project.pbxproj').includes('CURRENT_PROJECT_VERSION = 13700;'));
+  assert.ok(read('ios/App/App.xcodeproj/project.pbxproj').includes('MARKETING_VERSION = 1.37.0;'));
+  assert.ok(existsSync(path.join(root, 'release-notes', '1.37.0.md')));
 });

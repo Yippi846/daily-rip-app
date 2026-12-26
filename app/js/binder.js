@@ -3,6 +3,7 @@
 
 import {
   ALL_SPECIAL_CARD_IDS,
+  BOSS_REWARD_CARD_IDS,
   CARDS,
   NORMAL_CARDS,
   RARITIES,
@@ -18,6 +19,9 @@ const NORMAL_NUMBER = new Map(NORMAL_CARDS.map((card, index) => [card.id, index 
 const SPECIAL_NUMBER = new Map([
   ...ALL_SPECIAL_CARD_IDS.map((id, index) => [id, `S${index + 1}`]),
   ...SEASON_REWARD_CARD_IDS.map((id, index) => [id, `S${ALL_SPECIAL_CARD_IDS.length + index + 1}`]),
+  ...BOSS_REWARD_CARD_IDS.map(
+    (id, index) => [id, `S${ALL_SPECIAL_CARD_IDS.length + SEASON_REWARD_CARD_IDS.length + index + 1}`],
+  ),
 ]);
 
 /** Catalog number for a card: #001 to #3080 for normal cards, #S1 to #5 for special cards. */

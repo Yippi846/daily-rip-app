@@ -13,6 +13,8 @@ import {
   RARITY_INFO,
   SEASON_REWARD_CARD_IDS,
   SEASON_REWARD_RARITY,
+  BOSS_REWARD_CARD_IDS,
+  BOSS_REWARD_RARITY,
   SPECIAL_CARD_IDS,
   SPECIAL_CARDS,
   SPECIAL_RARITY,
@@ -70,8 +72,8 @@ const STAT_RANGES = {
 const FIRST_CARD_COUNT = 100; // the original 100 cards, kept unchanged
 const NEW_CARD_COUNT = 2980;
 
-test('card catalog has 3080 normal cards, 4 special Untouchable cards, 1 joke card and 1 season reward card', () => {
-  assert.equal(CARDS.length, 3086);
+test('card catalog has 3080 normal cards, 4 special Untouchable cards, 1 joke card, 1 season reward card and 1 boss reward card', () => {
+  assert.equal(CARDS.length, 3087);
   assert.equal(NORMAL_CARDS.length, 3080);
   assert.equal(SPECIAL_CARDS.length, 4);
   const ids = new Set();
@@ -83,7 +85,7 @@ test('card catalog has 3080 normal cards, 4 special Untouchable cards, 1 joke ca
     names.add(card.name);
     assert.ok(card.name && card.emoji && card.ability?.name && card.ability?.text, `card ${card.id} is missing text`);
     assert.ok(
-      RARITIES.includes(card.rarity) || card.rarity === SPECIAL_RARITY || card.rarity === SUSHI_RARITY || card.rarity === SEASON_REWARD_RARITY,
+      RARITIES.includes(card.rarity) || card.rarity === SPECIAL_RARITY || card.rarity === SUSHI_RARITY || card.rarity === SEASON_REWARD_RARITY || card.rarity === BOSS_REWARD_RARITY,
       `card ${card.id} has bad rarity`,
     );
     if (card.rarity === SUSHI_RARITY) continue;
@@ -98,7 +100,7 @@ test('card catalog has 3080 normal cards, 4 special Untouchable cards, 1 joke ca
   assert.equal(getCard(CARDS[0].id), CARDS[0]);
   assert.equal(getCard('not-a-card'), undefined);
   // Special cards are the four band cards plus the Sushi joke card. None can be ripped.
-  assert.deepEqual(CARDS.filter(isSpecialCard).map((card) => card.id).sort(), [...SPECIAL_CARD_IDS, SUSHI_CARD_ID, ...SEASON_REWARD_CARD_IDS].sort());
+  assert.deepEqual(CARDS.filter(isSpecialCard).map((card) => card.id).sort(), [...SPECIAL_CARD_IDS, SUSHI_CARD_ID, ...SEASON_REWARD_CARD_IDS, ...BOSS_REWARD_CARD_IDS].sort());
   assert.equal(JOKE_CARDS.length, 1);
   assert.equal(JOKE_CARDS[0].id, SUSHI_CARD_ID);
 });

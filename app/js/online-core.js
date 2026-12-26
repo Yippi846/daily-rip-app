@@ -44,6 +44,7 @@
 
 import {
   ALL_SPECIAL_CARD_IDS,
+  BOSS_REWARD_CARD_IDS,
   CARDS,
   RARITIES,
   SEASON_CROWN_CARD_ID,
@@ -54,6 +55,24 @@ import {
   getCard,
   isSpecialCard,
 } from './cards.js';
+import {
+  BOSS_EXTRA_TRY_COST,
+  BOSS_EXTRA_TRY_MAX,
+  BOSS_FIGHT_COOLDOWN_MS,
+  BOSS_FREE_TRIES,
+  BOSS_JOIN_COINS,
+  BOSS_MAX_FIGHT_ID,
+  BOSS_MAX_HP,
+  BOSS_MAX_PAST_WEEKS,
+  BOSS_PLACE_COINS,
+  BOSS_REWARD_CARD,
+  BOSS_REWARD_PLACES,
+  BOSS_TEAM_SIZE,
+  bossForWeek,
+  bossRewardCard,
+  bossRewardsFor,
+  simulateBossFight,
+} from './boss.js';
 import { BATTLE_REWARD, MAX_BATTLE_TURNS, applyAction, createBattle, dayKey } from './game.js';
 import { chooseAiAction } from './ai.js';
 import { collectionRows, mergeProfiles, normalizeProfile } from './profile.js';
@@ -190,6 +209,11 @@ export const ERROR_MESSAGES = {
   battle_too_fast: 'Battle rewards are coming in too fast. Wait a few seconds.',
   battle_reward_limit: 'Computer battle reward limit reached. Try again later.',
   bad_win: 'That battle win is not valid.',
+  bad_fight: 'That boss fight is not valid.',
+  boss_closed: 'The boss for this week is closed.',
+  boss_no_tries: 'No boss tries left today. Wait for tomorrow or buy more tries with coins.',
+  boss_too_fast: 'Boss fights are coming in too fast. Wait a few seconds.',
+  boss_tries_max: 'You already bought the most extra tries for today.',
   server_error: 'The online service had a problem. Try again.',
   no_service: 'Online play needs internet.',
 };
@@ -394,6 +418,59 @@ function seasonRewardFromRow(row) {
   };
 }
 
+function bossWeekFromRow(row) {
+  return {
+    weekKey: row.week_key,
+    bossCardId: row.boss_card_id,
+    bossBaseCardId: row.boss_base_card_id || '',
+    bossName: row.boss_name,
+    maxHp: Number(row.max_hp) || 0,
+    hp: Number(row.hp) || 0,
+    startsAt: Number(row.starts_at) || 0,
+    endsAt: Number(row.ends_at) || 0,
+    finalizedAt: row.finalized_at == null ? null : Number(row.finalized_at),
+    winnerName: row.winner_name == null ? null : row.winner_name,
+  };
+}
+
+function bossDamageFromRow(row) {
+  return {
+    weekKey: row.week_key,
+    nameKey: row.name_key,
+    name: row.name,
+    damage: Number(row.damage) || 0,
+    best: Number(row.best) || 0,
+    fights: Number(row.fights) || 0,
+    updatedAt: Number(row.updated_at) || 0,
+  };
+}
+
+function bossFightFromRow(row) {
+  return {
+    nameKey: row.name_key,
+    fightId: row.fight_id,
+    weekKey: row.week_key,
+    day: row.day,
+    damage: Number(row.damage) || 0,
+    createdAt: Number(row.created_at) || 0,
+    finishedAt: row.finished_at == null ? null : Number(row.finished_at),
+  };
+}
+
+function bossRewardFromRow(row) {
+  return {
+    weekKey: row.week_key,
+    nameKey: row.name_key,
+    name: row.name,
+    place: Number(row.place) || 0,
+    damage: Number(row.damage) || 0,
+    coins: Number(row.coins) || 0,
+    cardId: row.card_id == null ? null : row.card_id,
+    awardedAt: Number(row.awarded_at) || 0,
+    paid: Number(row.paid) || 0,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Stores
 // ---------------------------------------------------------------------------
@@ -420,6 +497,11 @@ export function memoryStore() {
   const accountLocks = new Map();
   const dailyPulls = new Map();
   const battleRewards = new Map();
+  const bossWeeks = new Map();
+  const bossDamage = new Map();
+  const bossFights = new Map();
+  const bossTries = new Map();
+  const bossRewards = new Map();
   const securityFlags = [];
   const store = {
     securityFlags,
@@ -440,6 +522,11 @@ export function memoryStore() {
     achievements,
     seasons,
     seasonRewards,
+    bossWeeks,
+    bossDamage,
+    bossFights,
+    bossTries,
+    bossRewards,
     async init() {},
     async claimUsername(key, name, now) {
       if (usernames.has(key)) return false;
@@ -540,6 +627,122 @@ export function memoryStore() {
         if (rowKey.startsWith(prefix) && row.awardedAt >= sinceMs) out.push({ ...row });
       }
       return out.sort((a, b) => a.awardedAt - b.awardedAt);
+    },
+    async getBossWeek(weekKey) {
+      const row = bossWeeks.get(weekKey);
+      return row ? clone(row) : null;
+    },
+    async putBossWeek(week) {
+      bossWeeks.set(week.weekKey, clone(week));
+      return true;
+    },
+    async listBossWeeks() {
+      return [...bossWeeks.values()].map(clone).sort((a, b) => b.startsAt - a.startsAt);
+    },
+    async damageBossWeek(weekKey, amount) {
+      const row = bossWeeks.get(weekKey);
+      if (!row) return null;
+      row.hp = Math.max(0, row.hp - Math.max(0, Math.floor(Number(amount) || 0)));
+      return clone(row);
+    },
+    async getBossDamage(weekKey, key) {
+      const row = bossDamage.get(`${weekKey}\u0000${key}`);
+      return row ? clone(row) : null;
+    },
+    async addBossDamage(weekKey, key, name, amount, now) {
+      const rowKey = `${weekKey}\u0000${key}`;
+      const row = bossDamage.get(rowKey) || {
+        weekKey,
+        nameKey: key,
+        name,
+        damage: 0,
+        best: 0,
+        fights: 0,
+        updatedAt: now,
+      };
+      const hit = Math.max(0, Math.floor(Number(amount) || 0));
+      row.name = name;
+      row.damage += hit;
+      row.best = Math.max(row.best, hit);
+      row.fights += 1;
+      row.updatedAt = now;
+      bossDamage.set(rowKey, row);
+      return clone(row);
+    },
+    async listBossDamage(weekKey) {
+      return [...bossDamage.values()].filter((row) => row.weekKey === weekKey).map(clone);
+    },
+    async getBossFight(key, fightId) {
+      const row = bossFights.get(`${key}\u0000${fightId}`);
+      return row ? clone(row) : null;
+    },
+    async putBossFight(fight) {
+      const rowKey = `${fight.nameKey}\u0000${fight.fightId}`;
+      if (bossFights.has(rowKey)) return false;
+      bossFights.set(rowKey, clone({ ...fight, damage: 0, finishedAt: null }));
+      return true;
+    },
+    async finishBossFight(key, fightId, damage, now) {
+      const row = bossFights.get(`${key}\u0000${fightId}`);
+      if (!row) return false;
+      row.damage = Math.max(0, Math.floor(Number(damage) || 0));
+      row.finishedAt = now;
+      return true;
+    },
+    async deleteBossFight(key, fightId) {
+      return bossFights.delete(`${key}\u0000${fightId}`);
+    },
+    async getBossTries(key, day) {
+      const row = bossTries.get(`${key}\u0000${day}`);
+      return row ? { ...row } : { used: 0, extra: 0, lastFightAt: 0, updatedAt: null };
+    },
+    async claimBossTry(key, day, maxTries, now) {
+      const rowKey = `${key}\u0000${day}`;
+      const row = bossTries.get(rowKey) || { used: 0, extra: 0, lastFightAt: 0, updatedAt: now };
+      if (row.used >= maxTries) {
+        bossTries.set(rowKey, row);
+        return false;
+      }
+      row.used += 1;
+      row.lastFightAt = now;
+      row.updatedAt = now;
+      bossTries.set(rowKey, row);
+      return true;
+    },
+    async refundBossTry(key, day, now) {
+      const row = bossTries.get(`${key}\u0000${day}`);
+      if (!row) return false;
+      row.used = Math.max(0, row.used - 1);
+      row.updatedAt = now;
+      return true;
+    },
+    async addBossExtraTry(key, day, now) {
+      const rowKey = `${key}\u0000${day}`;
+      const row = bossTries.get(rowKey) || { used: 0, extra: 0, lastFightAt: 0, updatedAt: now };
+      row.extra += 1;
+      row.updatedAt = now;
+      bossTries.set(rowKey, row);
+      return { ...row };
+    },
+    async getBossReward(weekKey, key) {
+      const row = bossRewards.get(`${weekKey}\u0000${key}`);
+      return row ? clone(row) : null;
+    },
+    async claimBossReward(reward) {
+      const rowKey = `${reward.weekKey}\u0000${reward.nameKey}`;
+      if (bossRewards.has(rowKey)) return false;
+      bossRewards.set(rowKey, { ...reward, paid: 0, paidAt: null });
+      return true;
+    },
+    async listBossRewardsForWeek(weekKey) {
+      return [...bossRewards.values()].filter((row) => row.weekKey === weekKey).map(clone);
+    },
+    async markBossRewardPaid(weekKey, key, now) {
+      const row = bossRewards.get(`${weekKey}\u0000${key}`);
+      if (!row) return false;
+      row.paid = 1;
+      row.paidAt = now;
+      return true;
     },
     async addSecurityFlag(flag) {
       const id = securityFlags.length + 1;
@@ -798,6 +1001,9 @@ export function memoryStore() {
       for (const row of seasonRewards.values()) {
         if (row.nameKey === nameKey && row.cardId && !out.includes(row.cardId)) out.push(row.cardId);
       }
+      for (const row of bossRewards.values()) {
+        if (row.nameKey === nameKey && row.cardId && !out.includes(row.cardId)) out.push(row.cardId);
+      }
       return out;
     },
     async leaderboardRows() {
@@ -942,6 +1148,34 @@ export function d1Store(db) {
           .prepare(
             'CREATE TABLE IF NOT EXISTS security_flags (id INTEGER PRIMARY KEY AUTOINCREMENT, name_key TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT NOT NULL, created_at INTEGER NOT NULL, reviewed INTEGER NOT NULL DEFAULT 0)',
           )
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS boss_weeks (week_key TEXT PRIMARY KEY, boss_card_id TEXT NOT NULL, boss_base_card_id TEXT NOT NULL DEFAULT \'\', boss_name TEXT NOT NULL, max_hp INTEGER NOT NULL, hp INTEGER NOT NULL, starts_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, finalized_at INTEGER, winner_name TEXT)',
+          )
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS boss_damage (week_key TEXT NOT NULL, name_key TEXT NOT NULL, name TEXT NOT NULL, damage INTEGER NOT NULL DEFAULT 0, best INTEGER NOT NULL DEFAULT 0, fights INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, PRIMARY KEY (week_key, name_key))',
+          )
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS boss_fights (name_key TEXT NOT NULL, fight_id TEXT NOT NULL, week_key TEXT NOT NULL, day TEXT NOT NULL, damage INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, finished_at INTEGER, PRIMARY KEY (name_key, fight_id))',
+          )
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS boss_tries (name_key TEXT NOT NULL, day TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, extra INTEGER NOT NULL DEFAULT 0, last_fight_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, PRIMARY KEY (name_key, day))',
+          )
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS boss_rewards (week_key TEXT NOT NULL, name_key TEXT NOT NULL, name TEXT NOT NULL, place INTEGER NOT NULL, damage INTEGER NOT NULL, coins INTEGER NOT NULL, card_id TEXT, awarded_at INTEGER NOT NULL, paid INTEGER NOT NULL DEFAULT 0, paid_at INTEGER, PRIMARY KEY (week_key, name_key))',
+          )
+          .run();
+        await db
+          .prepare('CREATE INDEX IF NOT EXISTS boss_rewards_name ON boss_rewards (name_key)')
           .run();
       })().catch((error) => {
         schemaReady = null;
@@ -1489,7 +1723,15 @@ export function d1Store(db) {
         .prepare('SELECT DISTINCT card_id FROM season_rewards WHERE name_key = ?')
         .bind(nameKey)
         .all();
-      return ((rows && rows.results) || []).map((row) => row.card_id).filter(Boolean);
+      const bossRows = await db
+        .prepare('SELECT DISTINCT card_id FROM boss_rewards WHERE name_key = ?')
+        .bind(nameKey)
+        .all();
+      const out = [];
+      for (const row of [...((rows && rows.results) || []), ...((bossRows && bossRows.results) || [])]) {
+        if (row && row.card_id && !out.includes(row.card_id)) out.push(row.card_id);
+      }
+      return out;
     },
     async getAccountLock(key) {
       await ready();
@@ -1593,6 +1835,218 @@ export function d1Store(db) {
         coins: row.coins,
         rips: row.rips,
       }));
+    },
+    async getBossWeek(weekKey) {
+      await ready();
+      const row = await db
+        .prepare(
+          'SELECT week_key, boss_card_id, boss_base_card_id, boss_name, max_hp, hp, starts_at, ends_at, finalized_at, winner_name FROM boss_weeks WHERE week_key = ?',
+        )
+        .bind(weekKey)
+        .first();
+      return row ? bossWeekFromRow(row) : null;
+    },
+    async putBossWeek(week) {
+      await ready();
+      await db
+        .prepare(
+          'INSERT INTO boss_weeks (week_key, boss_card_id, boss_base_card_id, boss_name, max_hp, hp, starts_at, ends_at, finalized_at, winner_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(week_key) DO UPDATE SET boss_card_id = excluded.boss_card_id, boss_base_card_id = excluded.boss_base_card_id, boss_name = excluded.boss_name, max_hp = excluded.max_hp, hp = excluded.hp, starts_at = excluded.starts_at, ends_at = excluded.ends_at, finalized_at = excluded.finalized_at, winner_name = excluded.winner_name',
+        )
+        .bind(
+          week.weekKey,
+          week.bossCardId,
+          week.bossBaseCardId || '',
+          week.bossName,
+          week.maxHp,
+          week.hp,
+          week.startsAt,
+          week.endsAt,
+          week.finalizedAt == null ? null : week.finalizedAt,
+          week.winnerName == null ? null : week.winnerName,
+        )
+        .run();
+      return true;
+    },
+    async listBossWeeks() {
+      await ready();
+      const rows = await db
+        .prepare(
+          'SELECT week_key, boss_card_id, boss_base_card_id, boss_name, max_hp, hp, starts_at, ends_at, finalized_at, winner_name FROM boss_weeks ORDER BY starts_at DESC',
+        )
+        .all();
+      return ((rows && rows.results) || []).map(bossWeekFromRow);
+    },
+    async damageBossWeek(weekKey, amount) {
+      await ready();
+      const hit = Math.max(0, Math.floor(Number(amount) || 0));
+      await db
+        .prepare('UPDATE boss_weeks SET hp = MAX(0, hp - ?) WHERE week_key = ?')
+        .bind(hit, weekKey)
+        .run();
+      return this.getBossWeek(weekKey);
+    },
+    async getBossDamage(weekKey, key) {
+      await ready();
+      const row = await db
+        .prepare(
+          'SELECT week_key, name_key, name, damage, best, fights, updated_at FROM boss_damage WHERE week_key = ? AND name_key = ?',
+        )
+        .bind(weekKey, key)
+        .first();
+      return row ? bossDamageFromRow(row) : null;
+    },
+    async addBossDamage(weekKey, key, name, amount, now) {
+      await ready();
+      const hit = Math.max(0, Math.floor(Number(amount) || 0));
+      await db
+        .prepare(
+          'INSERT INTO boss_damage (week_key, name_key, name, damage, best, fights, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?) ON CONFLICT(week_key, name_key) DO UPDATE SET name = excluded.name, damage = damage + excluded.damage, best = MAX(best, excluded.best), fights = fights + 1, updated_at = excluded.updated_at',
+        )
+        .bind(weekKey, key, name, hit, hit, now)
+        .run();
+      return this.getBossDamage(weekKey, key);
+    },
+    async listBossDamage(weekKey) {
+      await ready();
+      const rows = await db
+        .prepare(
+          'SELECT week_key, name_key, name, damage, best, fights, updated_at FROM boss_damage WHERE week_key = ? ORDER BY damage DESC, best DESC, name ASC',
+        )
+        .bind(weekKey)
+        .all();
+      return ((rows && rows.results) || []).map(bossDamageFromRow);
+    },
+    async getBossFight(key, fightId) {
+      await ready();
+      const row = await db
+        .prepare(
+          'SELECT name_key, fight_id, week_key, day, damage, created_at, finished_at FROM boss_fights WHERE name_key = ? AND fight_id = ?',
+        )
+        .bind(key, fightId)
+        .first();
+      return row ? bossFightFromRow(row) : null;
+    },
+    async putBossFight(fight) {
+      await ready();
+      const result = await db
+        .prepare(
+          'INSERT OR IGNORE INTO boss_fights (name_key, fight_id, week_key, day, damage, created_at) VALUES (?, ?, ?, ?, 0, ?)',
+        )
+        .bind(fight.nameKey, fight.fightId, fight.weekKey, fight.day, fight.createdAt)
+        .run();
+      const changes = result && result.meta ? Number(result.meta.changes) : 0;
+      return changes > 0;
+    },
+    async finishBossFight(key, fightId, damage, now) {
+      await ready();
+      await db
+        .prepare('UPDATE boss_fights SET damage = ?, finished_at = ? WHERE name_key = ? AND fight_id = ?')
+        .bind(Math.max(0, Math.floor(Number(damage) || 0)), now, key, fightId)
+        .run();
+      return true;
+    },
+    async deleteBossFight(key, fightId) {
+      await ready();
+      await db.prepare('DELETE FROM boss_fights WHERE name_key = ? AND fight_id = ?').bind(key, fightId).run();
+      return true;
+    },
+    async getBossTries(key, day) {
+      await ready();
+      const row = await db
+        .prepare('SELECT used, extra, last_fight_at, updated_at FROM boss_tries WHERE name_key = ? AND day = ?')
+        .bind(key, day)
+        .first();
+      return row
+        ? {
+            used: Number(row.used) || 0,
+            extra: Number(row.extra) || 0,
+            lastFightAt: Number(row.last_fight_at) || 0,
+            updatedAt: row.updated_at,
+          }
+        : { used: 0, extra: 0, lastFightAt: 0, updatedAt: null };
+    },
+    async claimBossTry(key, day, maxTries, now) {
+      await ready();
+      await db
+        .prepare(
+          'INSERT OR IGNORE INTO boss_tries (name_key, day, used, extra, last_fight_at, updated_at) VALUES (?, ?, 0, 0, 0, ?)',
+        )
+        .bind(key, day, now)
+        .run();
+      const result = await db
+        .prepare(
+          'UPDATE boss_tries SET used = used + 1, last_fight_at = ?, updated_at = ? WHERE name_key = ? AND day = ? AND used < ?',
+        )
+        .bind(now, now, key, day, maxTries)
+        .run();
+      const changes = result && result.meta ? Number(result.meta.changes) : 0;
+      return changes > 0;
+    },
+    async refundBossTry(key, day, now) {
+      await ready();
+      await db
+        .prepare('UPDATE boss_tries SET used = MAX(0, used - 1), updated_at = ? WHERE name_key = ? AND day = ?')
+        .bind(now, key, day)
+        .run();
+      return true;
+    },
+    async addBossExtraTry(key, day, now) {
+      await ready();
+      await db
+        .prepare(
+          'INSERT INTO boss_tries (name_key, day, used, extra, last_fight_at, updated_at) VALUES (?, ?, 0, 1, 0, ?) ON CONFLICT(name_key, day) DO UPDATE SET extra = extra + 1, updated_at = excluded.updated_at',
+        )
+        .bind(key, day, now)
+        .run();
+      return this.getBossTries(key, day);
+    },
+    async getBossReward(weekKey, key) {
+      await ready();
+      const row = await db
+        .prepare(
+          'SELECT week_key, name_key, name, place, damage, coins, card_id, awarded_at, paid FROM boss_rewards WHERE week_key = ? AND name_key = ?',
+        )
+        .bind(weekKey, key)
+        .first();
+      return row ? bossRewardFromRow(row) : null;
+    },
+    async claimBossReward(reward) {
+      await ready();
+      const result = await db
+        .prepare(
+          'INSERT OR IGNORE INTO boss_rewards (week_key, name_key, name, place, damage, coins, card_id, awarded_at, paid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
+        )
+        .bind(
+          reward.weekKey,
+          reward.nameKey,
+          reward.name,
+          reward.place,
+          reward.damage,
+          reward.coins,
+          reward.cardId == null ? null : reward.cardId,
+          reward.awardedAt,
+        )
+        .run();
+      const changes = result && result.meta ? Number(result.meta.changes) : 0;
+      return changes > 0;
+    },
+    async listBossRewardsForWeek(weekKey) {
+      await ready();
+      const rows = await db
+        .prepare(
+          'SELECT week_key, name_key, name, place, damage, coins, card_id, awarded_at, paid FROM boss_rewards WHERE week_key = ? ORDER BY place ASC',
+        )
+        .bind(weekKey)
+        .all();
+      return ((rows && rows.results) || []).map(bossRewardFromRow);
+    },
+    async markBossRewardPaid(weekKey, key, now) {
+      await ready();
+      await db
+        .prepare('UPDATE boss_rewards SET paid = 1, paid_at = ? WHERE week_key = ? AND name_key = ?')
+        .bind(now, weekKey, key)
+        .run();
+      return true;
     },
     async addSecurityFlag(flag) {
       await ready();
@@ -1778,6 +2232,7 @@ export async function signInAccount(store, { name, password, now = Date.now(), i
   const token = await startSession(store, key, now);
   await store.touchPresence(key, now);
   await processSeasons(store, now);
+  await processBoss(store, now);
   return accountResult(canonical, token);
 }
 
@@ -1802,6 +2257,7 @@ export async function getSessionAccount(store, { token, now = Date.now() } = {})
   if (await accountIsLocked(store, session.nameKey)) return lockedResult();
   await store.touchPresence(session.nameKey, now);
   await processSeasons(store, now);
+  await processBoss(store, now);
   const result = { ok: true, name };
   const granted = grantedCardsFor(name);
   if (granted.length > 0) result.granted = granted;
@@ -1899,6 +2355,17 @@ function applySpecialCards(name, profile, allowedRewardIds = []) {
       changed = true;
     }
   }
+  for (const id of BOSS_REWARD_CARD_IDS) {
+    if (rewardAllowed.has(id)) {
+      if (collection[id] !== 1) {
+        collection[id] = 1;
+        changed = true;
+      }
+    } else if (Object.prototype.hasOwnProperty.call(collection, id)) {
+      delete collection[id];
+      changed = true;
+    }
+  }
   return changed ? { ...profile, collection } : profile;
 }
 
@@ -1918,6 +2385,7 @@ export async function getAccountProgress(store, { token, now = Date.now() } = {}
   if (await accountIsLocked(store, key)) return lockedResult();
   await store.touchPresence(key, now);
   await processSeasons(store, now);
+  await processBoss(store, now);
   const row = await store.getProgress(key);
   const rewardIds = await rewardCardIds(store, key);
   const progress = applySpecialCards(name, normalizeProfile(row ? row.profile : null), rewardIds);
@@ -3814,6 +4282,493 @@ export async function performFusion(
 }
 
 // ---------------------------------------------------------------------------
+// Weekly boss event (one shared HP pool for all players, stored in D1)
+// ---------------------------------------------------------------------------
+
+export const BOSS_TOP_LIMIT = 10;
+
+/** Add a boss reward (coins and, for 1st place, the Boss Crown card) to one account save. */
+async function applyBossRewardToProgress(store, key, reward, now) {
+  if (typeof store.getProgressRaw !== 'function' || typeof store.putProgressIf !== 'function') return false;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    // eslint-disable-next-line no-await-in-loop
+    const rawRow = await store.getProgressRaw(key);
+    // eslint-disable-next-line no-await-in-loop
+    const name = await store.getName(key);
+    if (!name) return false;
+    const current = normalizeProfile(parseRawProfile(rawRow));
+    const coins = Math.max(0, Math.floor(Number(reward.coins) || 0));
+    const collection = { ...current.collection };
+    if (reward.cardId) collection[reward.cardId] = 1;
+    const changed = {
+      ...current,
+      coins: current.coins + coins,
+      coinsEarned: current.coinsEarned + coins,
+      collection,
+    };
+    // eslint-disable-next-line no-await-in-loop
+    const allowed = await rewardCardIds(store, key);
+    const next = applySpecialCards(name, normalizeProfile(changed), allowed);
+    // eslint-disable-next-line no-await-in-loop
+    const saved = await store.putProgressIf(key, rawRow ? rawRow.data : null, next, now);
+    if (saved) return true;
+  }
+  return false;
+}
+
+/** Pay every unpaid boss reward row of one week (once per player). Returns true when all are paid. */
+async function payBossRewards(store, weekKey, now) {
+  if (typeof store.listBossRewardsForWeek !== 'function') return true;
+  const rewards = await store.listBossRewardsForWeek(weekKey);
+  let allPaid = true;
+  for (const reward of rewards) {
+    if (reward.paid) continue;
+    // eslint-disable-next-line no-await-in-loop
+    const ok = await applyBossRewardToProgress(store, reward.nameKey, reward, now);
+    if (ok && typeof store.markBossRewardPaid === 'function') {
+      // eslint-disable-next-line no-await-in-loop
+      await store.markBossRewardPaid(weekKey, reward.nameKey, now);
+    } else {
+      allPaid = false;
+    }
+  }
+  return allPaid;
+}
+
+/**
+ * Close one boss week: rank the players who joined, write one reward row per
+ * player (unique key, so a retry cannot pay twice), pay them into the server
+ * saves and mark the week finished. The top damage dealer gets the Boss Crown
+ * card, the top 3 get extra coins and every player who joined gets the join coins.
+ */
+async function finalizeBossWeek(store, week, now) {
+  const rows = typeof store.listBossDamage === 'function' ? await store.listBossDamage(week.weekKey) : [];
+  const ranked = bossRewardsFor(rows, BOSS_REWARD_PLACES);
+  for (const row of ranked) {
+    if (typeof store.claimBossReward === 'function') {
+      // eslint-disable-next-line no-await-in-loop
+      await store.claimBossReward({
+        weekKey: week.weekKey,
+        nameKey: row.nameKey,
+        name: row.name,
+        place: row.place,
+        damage: row.damage,
+        coins: row.coins,
+        cardId: row.cardId,
+        awardedAt: now,
+      });
+    }
+  }
+  const allPaid = await payBossRewards(store, week.weekKey, now);
+  // Only mark the week finished when every reward reached its save. If not, a
+  // later call retries the unpaid rows.
+  if (!allPaid) return false;
+  const winner = ranked.find((row) => row.place === 1);
+  await store.putBossWeek({
+    ...week,
+    hp: Math.max(0, Math.floor(Number(week.hp) || 0)),
+    finalizedAt: now,
+    winnerName: winner ? winner.name : null,
+  });
+  return true;
+}
+
+/**
+ * Lazy boss rollover. Called on sign in, on the progress read and on every boss
+ * request, so no cron job is needed. It opens the current week's boss row in D1
+ * and closes every finished week once: at Monday 00:00 UTC, or when the shared
+ * HP pool reaches 0.
+ */
+export async function processBoss(store, now = Date.now()) {
+  const def = bossForWeek(now);
+  if (typeof store.getBossWeek !== 'function' || typeof store.putBossWeek !== 'function') {
+    return { current: null, changed: false };
+  }
+  let changed = false;
+  const existing = await store.getBossWeek(def.week.key);
+  if (!existing) {
+    await store.putBossWeek({
+      weekKey: def.week.key,
+      bossCardId: def.boss.id,
+      bossBaseCardId: def.boss.cardId,
+      bossName: def.boss.name,
+      maxHp: BOSS_MAX_HP,
+      hp: BOSS_MAX_HP,
+      startsAt: def.week.startsAt,
+      endsAt: def.week.endsAt,
+      finalizedAt: null,
+      winnerName: null,
+    });
+    changed = true;
+  }
+  const weeks = typeof store.listBossWeeks === 'function' ? await store.listBossWeeks() : [];
+  for (const week of weeks) {
+    if (week.finalizedAt != null) continue;
+    const ended = Number(week.endsAt) <= now || Number(week.hp) <= 0;
+    if (!ended) continue;
+    // eslint-disable-next-line no-await-in-loop
+    const done = await finalizeBossWeek(store, week, now);
+    if (done) changed = true;
+  }
+  return { current: await store.getBossWeek(def.week.key), changed };
+}
+
+/** Build the public Boss tab data for one signed-in player. */
+async function buildBossView(store, key, name, now) {
+  const def = bossForWeek(now);
+  const stored = await store.getBossWeek(def.week.key);
+  const week = stored || {
+    weekKey: def.week.key,
+    bossCardId: def.boss.id,
+    bossBaseCardId: def.boss.cardId,
+    bossName: def.boss.name,
+    maxHp: BOSS_MAX_HP,
+    hp: BOSS_MAX_HP,
+    startsAt: def.week.startsAt,
+    endsAt: def.week.endsAt,
+    finalizedAt: null,
+    winnerName: null,
+  };
+  const rows = typeof store.listBossDamage === 'function' ? await store.listBossDamage(def.week.key) : [];
+  const ranked = bossRewardsFor(rows, BOSS_REWARD_PLACES);
+  const top = ranked.slice(0, BOSS_TOP_LIMIT).map((row) => ({
+    place: row.place,
+    name: row.name,
+    damage: row.damage,
+    best: row.best,
+    fights: row.fights,
+    me: row.nameKey === key,
+  }));
+  const mine = ranked.find((row) => row.nameKey === key) || null;
+  const day = dayKey(now);
+  const tries =
+    typeof store.getBossTries === 'function'
+      ? await store.getBossTries(key, day)
+      : { used: 0, extra: 0, lastFightAt: 0 };
+  const triesMax = BOSS_FREE_TRIES + (Number(tries.extra) || 0);
+  const maxHp = Number(week.maxHp) || BOSS_MAX_HP;
+  const hp = Math.max(0, Math.min(maxHp, Number(week.hp)));
+  const closed = week.finalizedAt != null || Number(week.hp) <= 0 || now >= Number(week.endsAt);
+  const reward =
+    typeof store.getBossReward === 'function' ? await store.getBossReward(def.week.key, key) : null;
+  const pastWeeks = [];
+  if (typeof store.listBossWeeks === 'function') {
+    const weeks = (await store.listBossWeeks())
+      .filter((row) => row.finalizedAt != null && row.weekKey !== def.week.key)
+      .slice(0, BOSS_MAX_PAST_WEEKS);
+    for (const past of weeks) {
+      const rewards =
+        typeof store.listBossRewardsForWeek === 'function'
+          ? await store.listBossRewardsForWeek(past.weekKey)
+          : [];
+      const myReward = rewards.find((row) => row.nameKey === key) || null;
+      const top3 = rewards
+        .filter((row) => row.place >= 1 && row.place <= BOSS_REWARD_PLACES)
+        .sort((a, b) => a.place - b.place)
+        .map((row) => ({ place: row.place, name: row.name, damage: row.damage, coins: row.coins }));
+      pastWeeks.push({
+        weekKey: past.weekKey,
+        bossName: past.bossName,
+        state: Number(past.hp) <= 0 ? 'defeated' : 'ended',
+        winner: past.winnerName || (top3[0] ? top3[0].name : null),
+        top3,
+        myReward: myReward
+          ? { place: myReward.place, coins: myReward.coins, cardId: myReward.cardId }
+          : null,
+      });
+    }
+  }
+  const crown = bossRewardCard();
+  return {
+    week: {
+      key: def.week.key,
+      startsAt: def.week.startsAt,
+      endsAt: def.week.endsAt,
+      daysLeft: def.week.daysLeft,
+      endsInText: def.week.endsInText,
+      closed,
+    },
+    boss: { ...def.boss, health: maxHp },
+    bossHp: hp,
+    bossMaxHp: maxHp,
+    damage: maxHp - hp,
+    state: closed ? (hp <= 0 ? 'defeated' : 'ended') : 'open',
+    winner: week.winnerName || (ranked[0] ? ranked[0].name : null),
+    joined: ranked.length,
+    top,
+    me: {
+      name,
+      damage: mine ? mine.damage : 0,
+      best: mine ? mine.best : 0,
+      fights: mine ? mine.fights : 0,
+      rank: mine ? mine.place : null,
+      triesLeft: Math.max(0, triesMax - (Number(tries.used) || 0)),
+      triesMax,
+      freeTries: BOSS_FREE_TRIES,
+      extraTries: Number(tries.extra) || 0,
+      extraTriesMax: BOSS_EXTRA_TRY_MAX,
+      extraTryCost: BOSS_EXTRA_TRY_COST,
+      reward: reward ? { place: reward.place, coins: reward.coins, cardId: reward.cardId } : null,
+    },
+    rewards: {
+      joinCoins: BOSS_JOIN_COINS,
+      placeCoins: BOSS_PLACE_COINS.slice(),
+      places: [
+        { place: 1, coins: BOSS_JOIN_COINS + BOSS_PLACE_COINS[0], cardId: BOSS_REWARD_CARD, card: crown },
+        { place: 2, coins: BOSS_JOIN_COINS + BOSS_PLACE_COINS[1], cardId: null, card: null },
+        { place: 3, coins: BOSS_JOIN_COINS + BOSS_PLACE_COINS[2], cardId: null, card: null },
+      ],
+      crownCard: crown,
+    },
+    pastWeeks,
+  };
+}
+
+/** The Boss tab data: boss, shared HP bar, tries, your damage, top 10 and rewards. */
+export async function getBossStatus(store, { token, now = Date.now() } = {}) {
+  const key = await sessionNameKey(store, token, now);
+  if (!key) return fail('bad_session');
+  const name = await store.getName(key);
+  if (!name) return fail('bad_session');
+  if (await accountIsLocked(store, key)) return lockedResult();
+  await store.touchPresence(key, now);
+  await processBoss(store, now);
+  return { ok: true, ...(await buildBossView(store, key, name, now)) };
+}
+
+/**
+ * One boss fight: the server checks the 3 cards are owned, checks the daily
+ * tries and the short gap between fights, runs the 3v3 fight on the server
+ * (never from client numbers), takes the damage from the shared HP pool, and
+ * stores your total damage. The fight id makes a replayed request harmless.
+ * When the shared HP pool reaches 0, the week closes and rewards are paid.
+ */
+export async function fightBoss(
+  store,
+  { token, cardIds, fightId, now = Date.now(), rng = Math.random } = {},
+) {
+  const key = await sessionNameKey(store, token, now);
+  if (!key) return fail('bad_session');
+  const name = await store.getName(key);
+  if (!name) return fail('bad_session');
+  if (await accountIsLocked(store, key)) return lockedResult();
+  await store.touchPresence(key, now);
+  await processBoss(store, now);
+
+  const id = typeof fightId === 'string' ? fightId.trim() : '';
+  if (!id || id.length > BOSS_MAX_FIGHT_ID || !/^[A-Za-z0-9:_-]+$/.test(id)) return fail('bad_fight');
+
+  const def = bossForWeek(now);
+  const week = await store.getBossWeek(def.week.key);
+  if (!week || week.finalizedAt != null || now >= Number(week.endsAt) || Number(week.hp) <= 0) {
+    return fail('boss_closed');
+  }
+
+  const day = dayKey(now);
+  const tries = await store.getBossTries(key, day);
+  const triesMax = BOSS_FREE_TRIES + (Number(tries.extra) || 0);
+
+  const duplicateView = async () => {
+    const mine = await store.getBossDamage(def.week.key, key);
+    return {
+      ok: true,
+      duplicate: true,
+      fightId: id,
+      damage: existing ? existing.damage : 0,
+      bossHp: Math.max(0, Number(week.hp)),
+      bossMaxHp: Number(week.maxHp) || BOSS_MAX_HP,
+      state: Number(week.hp) <= 0 ? 'defeated' : 'open',
+      me: {
+        damage: mine ? mine.damage : 0,
+        best: mine ? mine.best : 0,
+        fights: mine ? mine.fights : 0,
+        triesLeft: Math.max(0, triesMax - (Number(tries.used) || 0)),
+        triesMax,
+      },
+    };
+  };
+
+  const existing = await store.getBossFight(key, id);
+  if (existing) return duplicateView();
+
+  // Team check: 3 different cards this player owns (or fused cards), same rules as online play.
+  const savedRow = await store.getProgress(key);
+  const savedProfile = normalizeProfile(savedRow ? savedRow.profile : null);
+  const ownedProfile = ownedProfileFor(name, savedProfile);
+  const ownedIds = new Set(
+    CARDS.filter((card) => (ownedProfile.collection[card.id] ?? 0) > 0).map((card) => card.id),
+  );
+  for (const fused of ownedProfile.fusions) ownedIds.add(fused.id);
+  if (ownedIds.size < BOSS_TEAM_SIZE) return fail('need_three_cards');
+  const rawTeam = Array.isArray(cardIds) ? cardIds : null;
+  if (!rawTeam || rawTeam.length !== BOSS_TEAM_SIZE) return fail('bad_team');
+  const teamIds = rawTeam.map((cardId) => (typeof cardId === 'string' ? cardId : ''));
+  if (new Set(teamIds).size !== BOSS_TEAM_SIZE) return fail('bad_team');
+  const cards = [];
+  for (const cardId of teamIds) {
+    const base = getCard(cardId);
+    const fused = base ? null : fusionFor(ownedProfile, cardId);
+    const card = base || fused;
+    if (!card) return fail('bad_team');
+    if (base) {
+      // Only Freddie_Mercury can fight with the Untouchable band cards, and only
+      // Sushi can fight with the loser card.
+      if (card.rarity === 'untouchable' && !isFreddieUsername(name)) return fail('bad_card');
+      if (card.id === SUSHI_CARD_ID && !isSushiUsername(name)) return fail('bad_card');
+      if (!((ownedProfile.collection[card.id] ?? 0) > 0)) return fail('bad_card');
+    }
+    const battle = battleCard(ownedProfile, cardId);
+    if (!battle) return fail('bad_card');
+    cards.push({ ...battle, nickname: nicknameFor(ownedProfile, cardId) });
+  }
+
+  // Tries and rate checks.
+  if ((Number(tries.used) || 0) >= triesMax) return fail('boss_no_tries');
+  const lastAt = Number(tries.lastFightAt) || 0;
+  if (lastAt > 0 && now - lastAt < BOSS_FIGHT_COOLDOWN_MS) {
+    const waitMs = BOSS_FIGHT_COOLDOWN_MS - (now - lastAt);
+    await flagSecurity(store, {
+      nameKey: key,
+      kind: 'boss_too_fast',
+      detail: `fightId=${id} gapMs=${now - lastAt} waitMs=${waitMs}`,
+      createdAt: now,
+    });
+    const result = fail('boss_too_fast');
+    result.waitMs = waitMs;
+    return result;
+  }
+
+  // Claim the fight id first so a replayed request cannot deal damage twice.
+  const claimed = await store.putBossFight({
+    nameKey: key,
+    fightId: id,
+    weekKey: def.week.key,
+    day,
+    createdAt: now,
+  });
+  if (!claimed) {
+    const raced = await store.getBossFight(key, id);
+    const mine = await store.getBossDamage(def.week.key, key);
+    return {
+      ok: true,
+      duplicate: true,
+      fightId: id,
+      damage: raced ? raced.damage : 0,
+      bossHp: Math.max(0, Number(week.hp)),
+      bossMaxHp: Number(week.maxHp) || BOSS_MAX_HP,
+      state: Number(week.hp) <= 0 ? 'defeated' : 'open',
+      me: {
+        damage: mine ? mine.damage : 0,
+        best: mine ? mine.best : 0,
+        fights: mine ? mine.fights : 0,
+        triesLeft: Math.max(0, triesMax - (Number(tries.used) || 0)),
+        triesMax,
+      },
+    };
+  }
+  const gotTry = await store.claimBossTry(key, day, triesMax, now);
+  if (!gotTry) {
+    await store.deleteBossFight(key, id);
+    return fail('boss_no_tries');
+  }
+
+  const hpBefore = Math.max(0, Math.min(Number(week.maxHp) || BOSS_MAX_HP, Number(week.hp)));
+  let fight;
+  try {
+    fight = simulateBossFight({
+      team: cards.map((card) => ({ cardId: card.id, card })),
+      boss: def.boss,
+      bossHp: hpBefore,
+      playerName: name,
+      now,
+      rng,
+    });
+  } catch {
+    await store.deleteBossFight(key, id);
+    if (typeof store.refundBossTry === 'function') await store.refundBossTry(key, day, now);
+    return fail('server_error');
+  }
+  const requested = Math.max(0, Math.min(hpBefore, Math.floor(Number(fight.damage) || 0)));
+  let updatedWeek = week;
+  if (requested > 0) {
+    updatedWeek = (await store.damageBossWeek(def.week.key, requested)) || week;
+  }
+  const hpAfter = Math.max(0, Math.min(hpBefore, Number(updatedWeek.hp)));
+  const dealt = Math.max(0, hpBefore - hpAfter);
+  await store.finishBossFight(key, id, dealt, now);
+  const mine = await store.addBossDamage(def.week.key, key, name, dealt, now);
+  if (Number(updatedWeek.hp) <= 0) await processBoss(store, now);
+  const freshWeek = (await store.getBossWeek(def.week.key)) || updatedWeek;
+  const closed = freshWeek.finalizedAt != null || Number(freshWeek.hp) <= 0;
+  const rankRows = typeof store.listBossDamage === 'function' ? await store.listBossDamage(def.week.key) : [];
+  const ranked = bossRewardsFor(rankRows, BOSS_REWARD_PLACES);
+  const myRank = ranked.find((row) => row.nameKey === key);
+  const reward = typeof store.getBossReward === 'function' ? await store.getBossReward(def.week.key, key) : null;
+  const freshTries = await store.getBossTries(key, day);
+  const freshMax = BOSS_FREE_TRIES + (Number(freshTries.extra) || 0);
+  const view = await buildBossView(store, key, name, now);
+  return {
+    ok: true,
+    fightId: id,
+    damage: dealt,
+    bossHp: Math.max(0, Number(freshWeek.hp)),
+    bossMaxHp: Number(freshWeek.maxHp) || BOSS_MAX_HP,
+    state: closed ? (Number(freshWeek.hp) <= 0 ? 'defeated' : 'ended') : 'open',
+    winner: fight.winner,
+    steps: fight.steps,
+    log: fight.log,
+    duels: fight.duels,
+    triesLeft: Math.max(0, freshMax - (Number(freshTries.used) || 0)),
+    triesMax: freshMax,
+    me: {
+      damage: mine ? mine.damage : 0,
+      best: mine ? mine.best : 0,
+      fights: mine ? mine.fights : 0,
+      rank: myRank ? myRank.place : null,
+    },
+    reward: reward ? { place: reward.place, coins: reward.coins, cardId: reward.cardId } : null,
+    status: view,
+  };
+}
+
+/** Buy one more boss try for today with coins. One purchase id per buy. */
+export async function buyBossTry(store, { token, purchaseId, now = Date.now() } = {}) {
+  const key = await sessionNameKey(store, token, now);
+  if (!key) return fail('bad_session');
+  const name = await store.getName(key);
+  if (!name) return fail('bad_session');
+  if (await accountIsLocked(store, key)) return lockedResult();
+  await store.touchPresence(key, now);
+  await processBoss(store, now);
+  const def = bossForWeek(now);
+  const week = await store.getBossWeek(def.week.key);
+  if (!week || week.finalizedAt != null || now >= Number(week.endsAt) || Number(week.hp) <= 0) {
+    return fail('boss_closed');
+  }
+  const day = dayKey(now);
+  const tries = await store.getBossTries(key, day);
+  if ((Number(tries.extra) || 0) >= BOSS_EXTRA_TRY_MAX) return fail('boss_tries_max');
+  const result = await runShopPurchase(store, {
+    token,
+    purchaseId,
+    item: { kind: 'boss-try', cost: BOSS_EXTRA_TRY_COST },
+    now,
+    prepare: (current) => {
+      if (current.coins < BOSS_EXTRA_TRY_COST) return { ok: false, error: 'not_enough_coins' };
+      return {
+        ok: true,
+        next: spendCoinsOnShop(current, BOSS_EXTRA_TRY_COST),
+        result: { cost: BOSS_EXTRA_TRY_COST },
+      };
+    },
+  });
+  if (!result.ok) return result;
+  await store.addBossExtraTry(key, day, now);
+  const status = await buildBossView(store, key, name, now);
+  return { ok: true, cost: BOSS_EXTRA_TRY_COST, name, progress: result.progress, status };
+}
+
+// ---------------------------------------------------------------------------
 // Leaderboard and monthly seasons
 // ---------------------------------------------------------------------------
 
@@ -4053,7 +5008,15 @@ function accountErrorStatus(error) {
   if (error === 'account_exists' || error === 'username_taken') return 409;
   if (error === 'bad_credentials' || error === 'bad_session') return 401;
   if (error === 'account_locked') return 403;
-  if (error === 'too_many_attempts' || error === 'daily_pull_limit' || error === 'battle_too_fast' || error === 'battle_reward_limit') return 429;
+  if (
+    error === 'too_many_attempts' ||
+    error === 'daily_pull_limit' ||
+    error === 'battle_too_fast' ||
+    error === 'battle_reward_limit' ||
+    error === 'boss_too_fast'
+  ) {
+    return 429;
+  }
   return 400;
 }
 
@@ -4330,6 +5293,26 @@ export async function handleOnlineRequest(request, store, options = {}) {
     }
     if (request.method === 'GET' && path === '/api/leaderboard') {
       const result = await getLeaderboard(store, { token: url.searchParams.get('token'), now });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'GET' && path === '/api/boss') {
+      const result = await getBossStatus(store, { token: url.searchParams.get('token'), now });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/boss/fight') {
+      const body = await readJson(request);
+      const result = await fightBoss(store, {
+        token: body.token,
+        cardIds: body.cardIds,
+        fightId: body.fightId,
+        now,
+        rng,
+      });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/boss/try') {
+      const body = await readJson(request);
+      const result = await buyBossTry(store, { token: body.token, purchaseId: body.purchaseId, now });
       return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
     }
     return jsonResponse(fail('not_found'), 404);

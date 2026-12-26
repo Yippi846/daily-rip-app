@@ -14,6 +14,9 @@ import {
   SEASON_REWARD_RARITY,
   SEASON_REWARD_CARD_IDS,
   SEASON_CROWN_CARD_ID,
+  BOSS_REWARD_RARITY,
+  BOSS_REWARD_CARD_IDS,
+  BOSS_CROWN_CARD_ID,
   PACK_SIZE,
   getCard,
   isSpecialCard,
@@ -121,6 +124,12 @@ import {
   seasonRewardPlaceLabel,
   SEASON_REWARD_CARD_NAME,
 } from './seasons.js';
+import {
+  BOSS_EXTRA_TRY_MAX,
+  BOSS_FREE_TRIES,
+  BOSS_REWARD_CARD_NAME,
+  BOSS_TEAM_SIZE,
+} from './boss.js';
 import { BINDER_TOTAL, binderSummary } from './binder.js';
 import {
   CODEX_ENTRIES,
@@ -312,6 +321,26 @@ const leaderboard = {
   data: null,
   board: 'wins',
   scope: 'season', // 'season' or 'alltime'
+};
+
+// Weekly boss state. One shared boss per UTC week; the server checks every fight.
+const boss = {
+  loaded: false,
+  loading: false,
+  error: '',
+  data: null,
+  screen: 'view', // view | pick | replay | result
+  draft: [],
+  teamError: '',
+  busy: false,
+  battle: null,
+  battleStep: -1,
+  current: null,
+  prevPlayers: null,
+  logLines: [],
+  timer: null,
+  result: null,
+  startBossHp: 0,
 };
 
 const view = document.getElementById('view');
@@ -825,12 +854,14 @@ function cardFaceHtml(card, { isNew = false, variant = null, nickname = '' } = {
   const style = normalizeVariantStyle(variant);
   const ascended = isAscendedCard(card);
   const seasonCard = card.id === SEASON_CROWN_CARD_ID;
+  const bossCard = card.id === BOSS_CROWN_CARD_ID;
   const fused = Boolean(card.fused);
   const refined = Boolean(card.refined);
   const marker = hasForm(card) ? `<span class="badge lvl cf-lvl">${formLabel(card.level, card.stage)}</span>` : '';
   const loserTag = loser ? '<span class="badge new cf-new">🤡 LOSER</span>' : '';
   const ascendedTag = ascended ? '<span class="badge ascended-badge cf-ascended">✦ ASCENDED</span>' : '';
   const seasonTag = seasonCard ? '<span class="badge season-badge cf-season">🏆 TOP 3</span>' : '';
+  const bossTag = bossCard ? '<span class="badge boss-badge cf-boss">👑 BOSS WINNER</span>' : '';
   const fusedTag = refined
     ? '<span class="badge refined-badge cf-refined">✦ REFINED</span>'
     : fused
@@ -841,11 +872,12 @@ function cardFaceHtml(card, { isNew = false, variant = null, nickname = '' } = {
     ? `<b>${esc(ability.name)}</b>: ${esc(ability.text)}<br><b>${esc(secondAbility.name)}</b>: ${esc(secondAbility.text)}`
     : `<b>${esc(ability.name)}</b>: ${esc(ability.text)}`;
   return `
-    <div class="card-face r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${fused ? 'fused-card' : ''} ${style ? `v-${style}` : ''}">
+    <div class="card-face r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${bossCard ? 'boss-card' : ''} ${fused ? 'fused-card' : ''} ${style ? `v-${style}` : ''}">
       ${isNew ? '<span class="badge new cf-new">NEW!</span>' : ''}
       ${loserTag}
       ${ascendedTag}
       ${seasonTag}
+      ${bossTag}
       ${fusedTag}
       ${marker}
       <div class="cf-art"><img src="${esc(card.image)}" alt="${esc(card.name)}" loading="lazy" decoding="async"></div>
@@ -861,15 +893,17 @@ function pickCardHtml(card, attrs = '', nickname = '', tag = '') {
   const loser = isLoserCard(card);
   const ascended = isAscendedCard(card);
   const seasonCard = card.id === SEASON_CROWN_CARD_ID;
+  const bossCard = card.id === BOSS_CROWN_CARD_ID;
   const fused = Boolean(card.fused);
   const refined = Boolean(card.refined);
   return `
-          <button type="button" class="pick-card r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${fused ? 'fused-card' : ''} ${attrs.includes('selected') ? 'selected' : ''}" ${attrs}>
+          <button type="button" class="pick-card r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${bossCard ? 'boss-card' : ''} ${fused ? 'fused-card' : ''} ${attrs.includes('selected') ? 'selected' : ''}" ${attrs}>
             ${tag ? `<span class="pc-tag">${esc(tag)}</span>` : ''}
             <img class="pc-art" src="${esc(card.image)}" alt="" loading="lazy" decoding="async">
             <span class="pc-name">${esc(loser ? shownName(card) : card.name)}</span>
             ${nickname ? `<span class="pc-nick">“${esc(nickname)}”</span>` : ''}
             ${seasonCard ? '<span class="pc-level season-pill">🏆 TOP 3</span>' : ''}
+            ${bossCard ? '<span class="pc-level boss-pill">👑 TOP 1</span>' : ''}
             ${ascended ? '<span class="pc-level ascended-pill">✦ ASCENDED</span>' : ''}
             ${refined ? '<span class="pc-level fused-pill">✦ REFINED</span>' : fused ? '<span class="pc-level fused-pill">🧬 FUSED</span>' : ''}
             ${hasForm(card) ? `<span class="pc-level">${formLabel(card.level, card.stage)}</span>` : ''}
@@ -904,12 +938,21 @@ function switchTab(nextTab) {
     clearTimeout(onlineReplayTimer);
     onlineReplayTimer = null;
   }
+  if (tab !== 'boss') {
+    if (boss.timer) {
+      clearTimeout(boss.timer);
+      boss.timer = null;
+    }
+    if (boss.screen === 'replay') boss.screen = 'result';
+    if (boss.screen === 'pick') boss.screen = 'view';
+  }
   render();
   if (tab === 'battle' && battleState && battleState.resultShown && !battleState.resultOverlayShown) {
     if (battleState.mode === 'story') showStoryOutcomeOverlay();
     else showResultOverlay();
   }
   if (tab === 'leaderboard') loadLeaderboard();
+  if (tab === 'boss') loadBoss();
   if (tab === 'online') {
     if (!online.checked) {
       online.checked = true;
@@ -946,6 +989,7 @@ function render() {
   else if (tab === 'collection') renderCollection();
   else if (tab === 'battle') renderBattleTab();
   else if (tab === 'online') renderOnline();
+  else if (tab === 'boss') renderBoss();
   else if (tab === 'quests') renderQuests();
   else if (tab === 'shop') renderShop();
   else if (tab === 'fusion') renderFusion();
@@ -1545,10 +1589,12 @@ function renderCollection(keepSearchFocus = false) {
   const hasSpecial = SPECIAL_CARD_IDS.some((id) => (profile.collection[id] ?? 0) > 0);
   const hasJoke = (profile.collection[SUSHI_CARD_ID] ?? 0) > 0;
   const hasReward = SEASON_REWARD_CARD_IDS.some((id) => (profile.collection[id] ?? 0) > 0);
+  const hasBossReward = BOSS_REWARD_CARD_IDS.some((id) => (profile.collection[id] ?? 0) > 0);
   const rarities = [
     { id: 'all', label: 'All' },
     ...RARITIES.map((rarity) => ({ id: rarity, label: RARITY_INFO[rarity].label })),
     ...(hasReward ? [{ id: SEASON_REWARD_RARITY, label: 'Season' }] : []),
+    ...(hasBossReward ? [{ id: BOSS_REWARD_RARITY, label: 'Boss' }] : []),
     ...(hasSpecial ? [{ id: SPECIAL_RARITY, label: 'Special' }] : []),
     ...(hasJoke ? [{ id: SUSHI_RARITY, label: 'Loser' }] : []),
   ];
@@ -1602,10 +1648,11 @@ function renderCollection(keepSearchFocus = false) {
           const disp = fused ? card : owned ? displayCard(card.id) || card : card;
           const loser = isLoserCard(disp);
           const seasonCard = card.id === SEASON_CROWN_CARD_ID;
+          const bossCard = card.id === BOSS_CROWN_CARD_ID;
           const variant = owned && !fused ? normalizeVariantStyle(profile.variants[card.id]) : null;
           const rarityName = card.rarity === SPECIAL_RARITY ? 'Special' : card.rarity === SUSHI_RARITY ? 'Loser' : rarityLabel(card.rarity);
           return `
-          <button type="button" class="card-tile binder-tile r-${card.rarity} ${owned ? '' : 'unowned'} ${evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${fused ? 'fused-card' : ''} ${variant ? `v-${variant}` : ''}"
+          <button type="button" class="card-tile binder-tile r-${card.rarity} ${owned ? '' : 'unowned'} ${evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${bossCard ? 'boss-card' : ''} ${fused ? 'fused-card' : ''} ${variant ? `v-${variant}` : ''}"
             data-action="detail" data-card="${card.id}">
             <span class="ct-num">${esc(number)}</span>
             <span class="ct-qty">${fused ? (refined ? '✦ Refined' : '🧬 Fused') : `×${quantity}`}</span>
@@ -1613,7 +1660,7 @@ function renderCollection(keepSearchFocus = false) {
             <span class="ct-name">${esc(loser ? shownName(disp) : disp.name)}</span>
             ${nickname ? `<span class="ct-nick">“${esc(nickname)}”</span>` : ''}
             <span class="ct-rarity rarity-text r-${card.rarity}">${esc(rarityName)}</span>
-            <span class="ct-stage ${ascended ? 'is-ascended' : seasonCard ? 'is-season' : evolved ? 'is-evolved' : fused ? 'is-evolved' : ''}">${fused ? (refined ? '✦ Refined' : '🧬 Fused') : seasonCard ? '🏆 Top 3' : ascended ? '✦ Ascended' : `${evolved ? '★ ' : ''}Stage ${stage}`}</span>
+            <span class="ct-stage ${ascended ? 'is-ascended' : bossCard ? 'is-boss' : seasonCard ? 'is-season' : evolved ? 'is-evolved' : fused ? 'is-evolved' : ''}">${fused ? (refined ? '✦ Refined' : '🧬 Fused') : bossCard ? '👑 Top 1' : seasonCard ? '🏆 Top 3' : ascended ? '✦ Ascended' : `${evolved ? '★ ' : ''}Stage ${stage}`}</span>
           </button>`;
         })
         .join('')}
@@ -1767,7 +1814,7 @@ function openCardDetail(cardId) {
           ${upgradeHtml}
           ${nicknameHtml}
           ${owned && variantInfo ? `<p class="variant-line">✨ ${esc(variantInfo.name)}</p>` : ''}
-          <p class="owned-line">${isFused ? 'In your collection · bonus fused card · untradable · cannot be fused again' : qty > 0 ? `In your collection ×${qty}` : card.rarity === SPECIAL_RARITY ? 'Only the username Freddie_Mercury can own this card.' : card.rarity === SUSHI_RARITY ? 'Only the username Sushi can own this card.' : card.rarity === SEASON_REWARD_RARITY ? 'Only the top 3 players of a finished season earn this card. It cannot be traded or gifted.' : 'Not in your collection yet. Rip packs to find it.'}</p>
+          <p class="owned-line">${isFused ? 'In your collection · bonus fused card · untradable · cannot be fused again' : qty > 0 ? `In your collection ×${qty}` : card.rarity === SPECIAL_RARITY ? 'Only the username Freddie_Mercury can own this card.' : card.rarity === SUSHI_RARITY ? 'Only the username Sushi can own this card.' : card.rarity === SEASON_REWARD_RARITY ? 'Only the top 3 players of a finished season earn this card. It cannot be traded or gifted.' : card.rarity === BOSS_REWARD_RARITY ? 'Only the top damage dealer of a finished boss week earns this card. It cannot be traded or gifted.' : 'Not in your collection yet. Rip packs to find it.'}</p>
         </div>
       </div>
       <div class="rip-actions">
@@ -3421,6 +3468,18 @@ function grantSeasonRewardCards(rewards) {
     if (message) toast(message);
   }
   return changed;
+}
+
+/** Put the Boss Crown into this device's collection after the server awarded it. */
+function grantBossRewardCards(data) {
+  const reward = data && data.me && data.me.reward;
+  if (!reward || !reward.cardId || !BOSS_REWARD_CARD_IDS.includes(reward.cardId)) return false;
+  const card = getCard(reward.cardId);
+  if (!card || (profile.collection[card.id] ?? 0) > 0) return false;
+  profile.collection = { ...profile.collection, [card.id]: 1 };
+  saveProfile();
+  toast(`👑 Top damage in the boss week: you earned the ${card.name}!`);
+  return true;
 }
 
 /** Ask the online service for the special cards for this username. Only Freddie_Mercury gets them. */
@@ -5359,6 +5418,550 @@ async function loadLeaderboard() {
   if (tab === 'leaderboard') renderLeaderboard();
 }
 
+// ---------------------------------------------------------------------------
+// Weekly boss battle (one shared boss per UTC week, server checked)
+// ---------------------------------------------------------------------------
+
+async function loadBoss() {
+  if (!auth || !auth.token || boss.loading) return;
+  const token = auth.token;
+  boss.loading = true;
+  boss.error = '';
+  if (tab === 'boss' && (boss.screen === 'view' || boss.screen === 'result')) renderBoss();
+  let result = null;
+  try {
+    result = await onlineClient.getBoss(token);
+  } catch {
+    result = null;
+  }
+  if (!auth || auth.token !== token) return;
+  boss.loading = false;
+  if (!result || !result.ok) {
+    if (result && result.error === 'bad_session') {
+      handleBadSession(token);
+      return;
+    }
+    if (result && result.error === 'account_locked') {
+      if (auth) enterLockedState(auth.username);
+      return;
+    }
+    boss.error = (result && result.message) || ONLINE_MESSAGES.server_error;
+    if (tab === 'boss' && (boss.screen === 'view' || boss.screen === 'result')) renderBoss();
+    return;
+  }
+  boss.loaded = true;
+  boss.data = result;
+  boss.error = '';
+  grantBossRewardCards(result);
+  if (tab === 'boss' && (boss.screen === 'view' || boss.screen === 'result')) renderBoss();
+}
+
+/** Cards this player can put on a boss team (best first, with real level and stage). */
+function bossTeamCards() {
+  return ownedCardsByPower(profile).map((card) => effectiveCard(profile, card.id) || card);
+}
+
+function startBossPick() {
+  if (boss.busy || !boss.data) return;
+  if (boss.data.state !== 'open') {
+    toast(ONLINE_MESSAGES.boss_closed);
+    return;
+  }
+  if (boss.data.me.triesLeft <= 0) {
+    toast(ONLINE_MESSAGES.boss_no_tries);
+    return;
+  }
+  if (bossTeamCards().length < BOSS_TEAM_SIZE) {
+    toast(`${ONLINE_MESSAGES.need_three_cards} You have ${bossTeamCards().length} of ${BOSS_TEAM_SIZE} cards.`);
+    return;
+  }
+  boss.draft = onlineSavedTeam();
+  boss.teamError = '';
+  boss.screen = 'pick';
+  renderBoss();
+}
+
+function bossTeamToggle(cardId) {
+  if (boss.busy) return;
+  const draft = boss.draft;
+  const at = draft.indexOf(cardId);
+  if (at >= 0) draft.splice(at, 1);
+  else if (draft.length >= BOSS_TEAM_SIZE) {
+    toast('Your team is full. Remove a card first.');
+    return;
+  } else draft.push(cardId);
+  boss.teamError = '';
+  renderBoss();
+}
+
+function bossTeamMove(index, delta) {
+  if (boss.busy) return;
+  const to = index + delta;
+  if (index < 0 || index >= boss.draft.length || to < 0 || to >= boss.draft.length) return;
+  const [cardId] = boss.draft.splice(index, 1);
+  boss.draft.splice(to, 0, cardId);
+  boss.teamError = '';
+  renderBoss();
+}
+
+function bossTeamRemove(index) {
+  if (boss.busy) return;
+  if (index < 0 || index >= boss.draft.length) return;
+  boss.draft.splice(index, 1);
+  boss.teamError = '';
+  renderBoss();
+}
+
+async function bossConfirmFight() {
+  if (!auth || !auth.token || boss.busy) return;
+  if (boss.draft.length !== BOSS_TEAM_SIZE) {
+    boss.teamError = ONLINE_MESSAGES.bad_team;
+    renderBoss();
+    return;
+  }
+  const token = auth.token;
+  const team = [...boss.draft];
+  boss.busy = true;
+  boss.teamError = '';
+  renderBoss();
+  let result = null;
+  try {
+    result = await onlineClient.fightBoss(token, team, newPurchaseId('boss'));
+  } catch {
+    result = null;
+  }
+  if (!auth || auth.token !== token) return;
+  boss.busy = false;
+  if (!result || !result.ok) {
+    if (result && result.error === 'bad_session') {
+      handleBadSession(token);
+      return;
+    }
+    if (result && result.error === 'account_locked') {
+      if (auth) enterLockedState(auth.username);
+      return;
+    }
+    const message = (result && result.message) || ONLINE_MESSAGES.server_error;
+    if (result && ['boss_closed', 'boss_no_tries'].includes(result.error)) {
+      toast(message);
+      boss.screen = 'view';
+      loadBoss();
+      return;
+    }
+    boss.teamError = message;
+    renderBoss();
+    return;
+  }
+  if (result.status) {
+    boss.data = result.status;
+    grantBossRewardCards(result.status);
+  }
+  // The team stays ready for the next fight.
+  profile.onlineTeam = team;
+  saveProfile();
+  beginBossReplay(result, team);
+}
+
+function beginBossReplay(result, team) {
+  if (boss.timer) {
+    clearTimeout(boss.timer);
+    boss.timer = null;
+  }
+  boss.screen = 'replay';
+  boss.result = {
+    fightId: result.fightId,
+    damage: Number(result.damage) || 0,
+    bossHp: Number(result.bossHp) || 0,
+    bossMaxHp: Number(result.bossMaxHp) || 0,
+    state: result.state,
+    winner: result.winner,
+    defeated: result.state === 'defeated',
+    reward: result.reward || null,
+    team,
+  };
+  boss.startBossHp = Math.min(
+    Number(result.bossMaxHp) || 0,
+    (Number(result.bossHp) || 0) + (Number(result.damage) || 0),
+  );
+  boss.battle = {
+    steps: Array.isArray(result.steps) ? result.steps : [],
+    log: Array.isArray(result.log) ? result.log : [],
+  };
+  boss.battleStep = -1;
+  boss.current = null;
+  boss.prevPlayers = null;
+  boss.logLines = [];
+  renderBoss();
+  boss.timer = setTimeout(playBossStep, 650);
+}
+
+function playBossStep() {
+  boss.timer = null;
+  const battle = boss.battle;
+  if (!battle) return;
+  const steps = battle.steps;
+  if (!steps || steps.length === 0) {
+    finishBossReplay();
+    return;
+  }
+  boss.battleStep += 1;
+  if (boss.battleStep >= steps.length) {
+    finishBossReplay();
+    return;
+  }
+  const step = steps[boss.battleStep];
+  if (boss.battleStep === 0) {
+    const p = step.players || {};
+    boss.prevPlayers = {
+      player: p.player ? { ...p.player, hp: p.player.max_hp } : null,
+      boss: p.boss ? { ...p.boss, hp: boss.startBossHp } : null,
+    };
+  } else {
+    boss.prevPlayers = boss.current && boss.current.players ? boss.current.players : null;
+  }
+  boss.current = step;
+  if (Array.isArray(step.events) && step.events.length > 0) {
+    boss.logLines.push(...step.events);
+    if (boss.logLines.length > 8) boss.logLines = boss.logLines.slice(-8);
+  }
+  if (tab === 'boss' && boss.screen === 'replay') {
+    renderBossFight();
+    showBossStepFx(step);
+  }
+  boss.timer = setTimeout(playBossStep, 700);
+}
+
+/** Play the normal hit effect on the card that lost HP in this step. */
+function showBossStepFx(step) {
+  if (!fxActive() || !step || !step.players || !boss.prevPlayers) return;
+  for (const role of ['boss', 'player']) {
+    const side = step.players[role];
+    const before = boss.prevPlayers[role];
+    if (!side || !before) continue;
+    const dealt = Math.max(0, (Number(before.hp) || 0) - (Number(side.hp) || 0));
+    if (dealt <= 0) continue;
+    const card = sideCard(side) || getCard(side.card_id);
+    const el = view.querySelector(`.fighter[data-fighter="${role}"]`);
+    if (!el) continue;
+    playHitFx(el, {
+      rarity: card ? card.rarity : 'common',
+      big: isBigHit(dealt, side.max_hp),
+      ko: Number(side.hp) <= 0,
+    });
+  }
+}
+
+function finishBossReplay() {
+  if (boss.timer) {
+    clearTimeout(boss.timer);
+    boss.timer = null;
+  }
+  boss.screen = 'result';
+  if (boss.data) grantBossRewardCards(boss.data);
+  if (boss.result && boss.result.reward) syncProgress({ quiet: true });
+  if (tab === 'boss') renderBoss();
+}
+
+async function bossBuyTry() {
+  if (!auth || !auth.token || boss.busy) return;
+  const token = auth.token;
+  boss.busy = true;
+  renderBoss();
+  let result = null;
+  try {
+    result = await onlineClient.buyBossTry(token, newPurchaseId('boss'));
+  } catch {
+    result = null;
+  }
+  if (!auth || auth.token !== token) return;
+  boss.busy = false;
+  if (!result || !result.ok) {
+    if (result && result.error === 'bad_session') {
+      handleBadSession(token);
+      return;
+    }
+    if (result && result.error === 'account_locked') {
+      if (auth) enterLockedState(auth.username);
+      return;
+    }
+    toast((result && result.message) || ONLINE_MESSAGES.server_error);
+    renderBoss();
+    return;
+  }
+  if (result.progress) applyServerProgress(result.progress);
+  if (result.status) boss.data = result.status;
+  toast(`+1 boss try for ${Number(result.cost) || 50} coins.`);
+  renderBoss();
+}
+
+function bossSlotHtml(cardId, index) {
+  const base = getCard(cardId);
+  const card = base ? effectiveCard(profile, cardId) || base : effectiveCard(profile, cardId);
+  if (!card) return '';
+  const nick = nicknameFor(profile, card.id);
+  return `
+    <div class="online-team-slot">
+      <span class="ots-num">${index + 1}</span>
+      <img class="ots-art" src="${esc(card.image)}" alt="" decoding="async">
+      <div class="ots-info">
+        <span class="ots-name">${esc(card.name)}</span>
+        ${nick ? `<span class="ots-nick">“${esc(nick)}”</span>` : card.fused ? `<span class="ots-nick">${card.refined ? '✦ Refined' : '🧬 Fused'}</span>` : ''}
+        <span class="ots-stats">⚔️ ${shownAttack(card)} · ❤️ ${shownHealth(card)}</span>
+      </div>
+      <span class="ots-actions">
+        <button type="button" class="ots-btn" data-action="boss-team-up" data-index="${index}" aria-label="Move card ${index + 1} up" ${index === 0 ? 'disabled' : ''}>↑</button>
+        <button type="button" class="ots-btn" data-action="boss-team-down" data-index="${index}" aria-label="Move card ${index + 1} down" ${index === boss.draft.length - 1 ? 'disabled' : ''}>↓</button>
+        <button type="button" class="ots-btn remove" data-action="boss-team-remove" data-index="${index}" aria-label="Remove card ${index + 1}">✕</button>
+      </span>
+    </div>`;
+}
+
+function bossTopHtml(data) {
+  const me = data.me;
+  const top = Array.isArray(data.top) ? data.top : [];
+  if (top.length === 0) return '<p class="muted">No one has fought the boss this week yet. Be the first!</p>';
+  const rows = top
+    .map(
+      (row) => `<div class="lb-row ${row.me ? 'boss-me' : ''}"><span class="lb-rank">${row.place}</span><span class="lb-name">${esc(row.name)}${row.me ? ' <span class="muted">(you)</span>' : ''}</span><span class="lb-value">${row.damage}</span></div>`,
+    )
+    .join('');
+  const own =
+    me.rank && me.rank > 10
+      ? `<div class="lb-sep">Your rank</div><div class="lb-row boss-me"><span class="lb-rank">${me.rank}</span><span class="lb-name">${esc(me.name)} <span class="muted">(you)</span></span><span class="lb-value">${me.damage}</span></div>`
+      : '';
+  return `<div class="lb-list">
+    <div class="lb-row is-head"><span class="lb-rank">#</span><span class="lb-name">Player</span><span class="lb-value">Damage</span></div>
+    ${rows}
+    ${own}
+  </div>`;
+}
+
+function bossPastHtml(data) {
+  const past = Array.isArray(data.pastWeeks) ? data.pastWeeks : [];
+  if (past.length === 0) return '';
+  return `
+    <section class="panel stack boss-past">
+      <div class="section-title">Past boss weeks</div>
+      ${past
+        .map((w) => {
+          const top3 = Array.isArray(w.top3) ? w.top3 : [];
+          const lines = top3.length
+            ? top3
+                .map(
+                  (r) => `<div class="season-winner"><span class="season-place">${esc(seasonRewardPlaceLabel(r.place))}</span><span class="season-winner-name">${esc(r.name)}</span><span class="muted">${r.damage} damage</span></div>`,
+                )
+                .join('')
+            : '<p class="muted season-none">No one joined.</p>';
+          const mine = w.myReward
+            ? `<div class="muted boss-my-reward">You: ${esc(seasonRewardPlaceLabel(w.myReward.place))} · +${w.myReward.coins} coins${w.myReward.cardId ? ' · 👑 Boss Crown' : ''}</div>`
+            : '';
+          return `<div class="season-past-row">
+            <div class="season-past-title">${esc(w.weekKey)} · ${esc(w.bossName)} ${w.state === 'defeated' ? '💥 defeated' : '⌛ ended'}</div>
+            ${lines}
+            ${mine}
+          </div>`;
+        })
+        .join('')}
+    </section>`;
+}
+
+function renderBoss() {
+  if (tab !== 'boss') return;
+  if (!boss.data) {
+    if (boss.loading || !boss.loaded) {
+      view.innerHTML = `
+        <div class="battle-top"><div class="bt-title">👹 Weekly boss</div></div>
+        <section class="panel empty-state"><div class="es-emoji" aria-hidden="true">👹</div><h2>Calling the boss…</h2><p>Checking this week's shared boss.</p></section>`;
+      return;
+    }
+    view.innerHTML = `
+      <div class="battle-top"><div class="bt-title">👹 Weekly boss</div></div>
+      <section class="panel empty-state">
+        <div class="es-emoji" aria-hidden="true">📡</div>
+        <h2>The boss needs internet.</h2>
+        <p>${esc(boss.error || ONLINE_MESSAGES.offline)}</p>
+        <button type="button" class="btn primary big" data-action="boss-refresh">Try again</button>
+      </section>`;
+    return;
+  }
+  if (boss.screen === 'pick') {
+    renderBossPick();
+    return;
+  }
+  if (boss.screen === 'replay' || boss.screen === 'result') {
+    renderBossFight();
+    return;
+  }
+  renderBossView();
+}
+
+function renderBossView() {
+  const d = boss.data;
+  const b = d.boss;
+  const me = d.me;
+  const closed = Boolean(d.week.closed) || d.state !== 'open';
+  const pct = d.bossMaxHp > 0 ? Math.max(0, Math.min(100, Math.round((d.bossHp / d.bossMaxHp) * 100))) : 0;
+  const hpClass = pct <= 25 ? 'low' : pct <= 50 ? 'mid' : '';
+  const fightLabel = closed
+    ? 'Week closed'
+    : me.triesLeft > 0
+      ? `⚔️ Fight the boss (${me.triesLeft} ${me.triesLeft === 1 ? 'try' : 'tries'} left)`
+      : 'No tries left today';
+  const canFight = !closed && me.triesLeft > 0 && !boss.busy;
+  const canBuy = !closed && me.extraTries < me.extraTriesMax && profile.coins >= me.extraTryCost && !boss.busy;
+  const crown = d.rewards.crownCard;
+  const stateLine =
+    d.state === 'defeated'
+      ? '💥 Boss defeated! This week is closed and rewards are paid.'
+      : d.state === 'ended'
+        ? '⌛ This week is closed and rewards are paid.'
+        : `⏳ ${esc(d.week.endsInText)}`;
+  const places = Array.isArray(d.rewards.places) ? d.rewards.places : [];
+  view.innerHTML = `
+    <div class="battle-top">
+      <div class="bt-title">👹 Weekly boss</div>
+      <div class="spacer"></div>
+      <button type="button" class="btn small ghost" data-action="boss-refresh" ${boss.loading ? 'disabled' : ''}>${boss.loading ? 'Loading…' : 'Refresh'}</button>
+    </div>
+    ${boss.error ? `<p class="online-error">${esc(boss.error)}</p>` : ''}
+    <section class="panel stack boss-hero">
+      <div class="boss-art-wrap">
+        <img class="boss-art r-${esc(b.rarity)}" src="${esc(b.image)}" alt="${esc(b.name)}" decoding="async">
+        <span class="boss-week-chip">Week ${esc(d.week.key)}</span>
+      </div>
+      <div class="boss-name">${esc(b.name)}</div>
+      <div class="boss-sub"><span class="rarity-text r-${esc(b.rarity)}">${esc(rarityLabel(b.rarity))}</span> · ⚔️ ${esc(String(b.attack))} attack · ❤️ ${esc(String(d.bossMaxHp))} max HP</div>
+      <div class="boss-moves">${(b.moves || []).map((m) => `<span class="boss-move">${moveIcon(m)} ${esc(m.name)}</span>`).join(' ')}</div>
+      <div class="hp-bar boss-hp-bar ${hpClass}"><span style="width:${pct}%"></span></div>
+      <div class="boss-hp-line"><b>${esc(String(d.bossHp))}</b> / ${esc(String(d.bossMaxHp))} HP <span class="muted">· ${pct}% left</span></div>
+      <div class="boss-state ${closed ? 'closed' : ''}">${d.state === 'open' ? stateLine : esc(stateLine.replace(/^[^ ]+ /, ''))}</div>
+      ${closed && d.winner ? `<div class="boss-winner">👑 Top damage: <b>${esc(d.winner)}</b></div>` : ''}
+    </section>
+    <section class="panel stack boss-stats">
+      <div class="stats-grid">
+        <div class="stat-box"><div class="sb-label">Your tries left</div><div class="sb-value">${me.triesLeft} / ${me.triesMax}</div></div>
+        <div class="stat-box"><div class="sb-label">Your best damage</div><div class="sb-value">${me.best}</div></div>
+        <div class="stat-box"><div class="sb-label">Your total damage</div><div class="sb-value">${me.damage}${me.rank ? ` <span class="muted" style="font-size:12px">#${me.rank}</span>` : ''}</div></div>
+        <div class="stat-box"><div class="sb-label">Players joined</div><div class="sb-value">${d.joined}</div></div>
+      </div>
+      <button type="button" class="btn primary big boss-fight-btn" data-action="boss-fight-start" ${canFight ? '' : 'disabled'}>${esc(fightLabel)}</button>
+      ${!closed && me.triesLeft === 0 ? `<button type="button" class="btn big" data-action="boss-buy-try" ${canBuy ? '' : 'disabled'}>🎟️ Buy 1 more try · ${me.extraTryCost} 🪙 (${me.extraTries}/${me.extraTriesMax} bought today)</button>` : ''}
+      ${me.reward ? `<div class="boss-reward-box">${me.reward.cardId ? '👑 You won the Boss Crown card' : 'Your boss reward'} · +${me.reward.coins} coins</div>` : ''}
+      <p class="muted boss-note">Free tries: ${me.freeTries} per day. Your team of 3 cards fights the boss with the normal battle rules. Every point of damage comes off the one shared HP pool for all players. A lost fight still counts the damage your team did.</p>
+    </section>
+    <section class="panel stack">
+      <div class="section-title">Top 10 damage</div>
+      ${bossTopHtml(d)}
+    </section>
+    <section class="panel stack boss-rewards">
+      <div class="section-title">Rewards when the week closes</div>
+      <div class="boss-reward-card">
+        ${crown ? `<img class="boss-crown-art" src="${esc(crown.image)}" alt="${esc(crown.name)}" loading="lazy" decoding="async">` : ''}
+        <div>
+          <b>${esc(BOSS_REWARD_CARD_NAME)}</b> <span class="rarity-text r-${esc(crown ? crown.rarity : BOSS_REWARD_RARITY)}">${esc(crown ? rarityLabel(crown.rarity) : 'Boss')}</span>
+          <p class="muted">Top damage dealer each week wins this card. It is untradable, cannot be gifted, cannot be upgraded, stays out of the 3080 card count and is hidden until won.</p>
+        </div>
+      </div>
+      <div class="boss-reward-list">
+        ${places.map((p) => `<div><span class="boss-place">${esc(seasonRewardPlaceLabel(p.place))}</span> <b>${p.coins} 🪙</b>${p.place === 1 ? ' + Boss Crown card' : ''}</div>`).join('')}
+        <div><span class="boss-place">All who joined</span> <b>${d.rewards.joinCoins} 🪙</b> coins</div>
+      </div>
+    </section>
+    ${bossPastHtml(d)}`;
+}
+
+function renderBossPick() {
+  const d = boss.data;
+  const owned = bossTeamCards();
+  const draft = boss.draft.slice(0, BOSS_TEAM_SIZE);
+  const full = draft.length === BOSS_TEAM_SIZE;
+  const slots = [];
+  for (let i = 0; i < BOSS_TEAM_SIZE; i += 1) {
+    if (draft[i]) slots.push(bossSlotHtml(draft[i], i));
+    else slots.push(`<div class="online-team-slot empty"><span class="ots-num">${i + 1}</span><span class="ots-empty">Empty</span></div>`);
+  }
+  const remaining = BOSS_TEAM_SIZE - draft.length;
+  const label = boss.busy ? 'Fighting…' : full ? '⚔️ Fight the boss' : `Pick ${remaining} more card${remaining === 1 ? '' : 's'}`;
+  view.innerHTML = `
+    <div class="battle-top">
+      <div class="bt-title">👹 Fight the boss</div>
+      <div class="spacer"></div>
+      <span class="chip">${esc(d.boss.name)}</span>
+    </div>
+    <section class="panel stack">
+      <div class="section-title">Pick your team of 3 cards</div>
+      <p class="muted" style="font-size:14px">Card 1 fights first. When a card is out, the next card comes in at full health. The boss keeps its damage. Every point of damage comes off the shared boss HP pool. You have ${d.me.triesLeft} ${d.me.triesLeft === 1 ? 'try' : 'tries'} left today.</p>
+      <div class="online-team-list">${slots.join('')}</div>
+      ${boss.teamError ? `<p class="online-error">${esc(boss.teamError)}</p>` : ''}
+      <button type="button" class="btn primary big" data-action="boss-fight-confirm" ${full && !boss.busy ? '' : 'disabled'}>${label}</button>
+      <button type="button" class="btn small ghost" data-action="boss-fight-cancel" ${boss.busy ? 'disabled' : ''}>Back to boss</button>
+    </section>
+    <section class="panel stack">
+      <div class="section-title">Your cards</div>
+      <p class="muted" style="font-size:13px">Tap a card to add it to your team. Tap a chosen card to take it out.</p>
+      <div class="pick-grid">
+        ${owned
+          .map((card) => pickCardHtml(card, `data-action="boss-team-toggle" data-card="${card.id}" ${draft.includes(card.id) ? 'selected' : ''}`, nicknameFor(profile, card.id)))
+          .join('')}
+      </div>
+    </section>`;
+}
+
+function renderBossFight() {
+  const d = boss.data;
+  if (!d) return;
+  const steps = boss.battle && Array.isArray(boss.battle.steps) ? boss.battle.steps : [];
+  const step = boss.current || (steps[0] || null);
+  const players = step && step.players ? step.players : null;
+  if (!players) return;
+  const finished = boss.screen === 'result';
+  const active = !finished && Boolean(boss.current && boss.current.status === 'active');
+  const turn = boss.current ? boss.current.turn : 'player';
+  const lines = boss.logLines.slice(-6);
+  const result = boss.result || {};
+  const bossSide = players.boss;
+  const hpNow = bossSide ? bossSide.hp : d.bossHp;
+  const hpMax = bossSide ? bossSide.max_hp : d.bossMaxHp;
+  const pct = hpMax > 0 ? Math.max(0, Math.min(100, Math.round((hpNow / hpMax) * 100))) : 0;
+  const hpClass = pct <= 25 ? 'low' : pct <= 50 ? 'mid' : '';
+  let resultHtml = '';
+  if (finished) {
+    const reward = result.reward;
+    const title =
+      result.winner === 'player' ? '🎉 Boss defeated!' : result.winner === 'boss' ? '💀 Your team is out' : '⚖️ Fight over';
+    resultHtml = `
+      <section class="panel stack boss-result">
+        <div class="result-title">${title}</div>
+        <p class="muted">You dealt <b style="color:#fff">${result.damage}</b> damage to the boss. Boss HP left: <b style="color:#fff">${result.bossHp} / ${result.bossMaxHp}</b>.</p>
+        ${result.defeated ? '<p class="boss-winner">💥 The shared boss is down! This week is closed and rewards are paid.</p>' : ''}
+        ${reward ? `<p class="boss-reward-box">${reward.cardId ? '👑 You won the Boss Crown card and ' : ''}+${reward.coins} coins!</p>` : ''}
+        ${d.me.triesLeft > 0 && d.state === 'open' ? `<button type="button" class="btn primary big" data-action="boss-fight-start">⚔️ Fight again (${d.me.triesLeft} left)</button>` : ''}
+        <button type="button" class="btn big" data-action="boss-back">Back to boss</button>
+      </section>`;
+  }
+  view.innerHTML = `
+    <div class="battle-top">
+      <div class="bt-title">👹 Weekly boss</div>
+      <div class="spacer"></div>
+      <span class="chip">3 vs 1</span>
+    </div>
+    <section class="panel boss-shared">
+      <div class="boss-shared-line"><span>Shared boss HP</span><b>${esc(String(hpNow))} / ${esc(String(hpMax))}</b></div>
+      <div class="hp-bar boss-hp-bar ${hpClass}"><span style="width:${pct}%"></span></div>
+    </section>
+    <div class="battle">
+      ${fighterHtml(bossSide, { isFoe: true, isTurn: active && turn === 'boss', isWinner: finished && result.winner === 'boss' })}
+      <div class="log" id="battleLog" aria-live="polite">
+        <div class="log-turn">${finished ? 'Fight finished' : active && turn === 'player' ? 'Your team is fighting…' : 'Boss turn'}</div>
+        ${lines.length === 0 ? '<p>The fight starts…</p>' : lines.map((line) => `<p>${esc(line)}</p>`).join('')}
+      </div>
+      ${fighterHtml(players.player, { isFoe: false, isTurn: active && turn === 'player', isWinner: finished && result.winner === 'player' })}
+    </div>
+    ${resultHtml}`;
+  const logEl = document.getElementById('battleLog');
+  if (logEl) logEl.scrollTop = logEl.scrollHeight;
+}
+
 function achievementsHtml() {
   if (!achievements.loaded) {
     return '<p class="muted ach-note">Achievements load from your account when you are online.</p>';
@@ -5824,6 +6427,45 @@ function handleViewClick(event) {
       break;
     case 'leaderboard-refresh':
       loadLeaderboard();
+      break;
+    case 'boss-refresh':
+      loadBoss();
+      break;
+    case 'boss-fight-start':
+      startBossPick();
+      break;
+    case 'boss-fight-confirm':
+      bossConfirmFight();
+      break;
+    case 'boss-fight-cancel':
+      boss.screen = 'view';
+      boss.teamError = '';
+      renderBoss();
+      break;
+    case 'boss-back':
+      if (boss.timer) {
+        clearTimeout(boss.timer);
+        boss.timer = null;
+      }
+      boss.screen = 'view';
+      boss.teamError = '';
+      renderBoss();
+      loadBoss();
+      break;
+    case 'boss-team-toggle':
+      bossTeamToggle(el.dataset.card);
+      break;
+    case 'boss-team-up':
+      bossTeamMove(Number(el.dataset.index), -1);
+      break;
+    case 'boss-team-down':
+      bossTeamMove(Number(el.dataset.index), 1);
+      break;
+    case 'boss-team-remove':
+      bossTeamRemove(Number(el.dataset.index));
+      break;
+    case 'boss-buy-try':
+      bossBuyTry();
       break;
     case 'lobby-create':
       onlineCreateLobby();

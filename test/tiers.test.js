@@ -74,7 +74,7 @@ test('four new tiers sit above Legendary in order with clear flat colours', () =
 
 test('new tier cards: 140 Mythic, 105 Ancient, 90 Celestial and 85 Divine, own art and valid IDs', () => {
   assert.equal(NORMAL_CARDS.length, 3080);
-  assert.equal(CARDS.length, 3086);
+  assert.equal(CARDS.length, 3087);
   const ids = new Set();
   for (const tier of NEW_TIERS) {
     const list = NORMAL_CARDS.filter((card) => card.rarity === tier);
@@ -242,7 +242,7 @@ test('new tiers follow normal trade and gift rules; only Sushi and the Queen car
     assert.ok(!['untouchable', 'joke'].includes(card.rarity));
   }
   const specials = CARDS.filter((card) => !RARITIES.includes(card.rarity));
-  assert.deepEqual(specials.map((card) => card.id).sort(), ['brian-may', 'freddie-mercury', 'john-deacon', 'roger-taylor', 'season-crown', 'sushi-loser'].sort());
+  assert.deepEqual(specials.map((card) => card.id).sort(), ['brian-may', 'boss-crown', 'freddie-mercury', 'john-deacon', 'roger-taylor', 'season-crown', 'sushi-loser'].sort());
   // Trade/gift rules use the same special-card helper; new tier cards are not special.
   for (const card of NORMAL_CARDS.filter((c) => NEW_TIERS.includes(c.rarity))) {
     assert.equal(isSpecialCard(card), false, `${card.id} is tradable and giftable`);

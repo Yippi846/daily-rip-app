@@ -1,7 +1,7 @@
 // Player profile: the local save data for Daily Rip.
 // Pure functions over a plain object. The caller loads and saves it.
 
-import { CARDS, NORMAL_CARDS, RARITIES, SEASON_REWARD_RARITY, SPECIAL_RARITY, getCard } from './cards.js';
+import { BOSS_REWARD_RARITY, CARDS, NORMAL_CARDS, RARITIES, SEASON_REWARD_RARITY, SPECIAL_RARITY, getCard } from './cards.js';
 import { BATTLE_REWARD, DEFAULT_USER, openRip, ripStatus } from './game.js';
 import { mergeUpgrades, normalizeUpgrades, statsAt, upgradeSpend, upgradesFor } from './upgrade.js';
 import { normalizeVariantStyle, variantRank } from './shop.js';
@@ -567,6 +567,7 @@ export function mergeProfiles(a, b) {
 
 /** Rarity rank for sorting: the special cards first, then legendary down to common. */
 export function rarityRank(rarity) {
+  if (rarity === BOSS_REWARD_RARITY) return RARITIES.length + 3;
   if (rarity === SEASON_REWARD_RARITY) return RARITIES.length + 2;
   if (rarity === SPECIAL_RARITY) return RARITIES.length + 1;
   if (rarity === 'joke') return RARITIES.length;

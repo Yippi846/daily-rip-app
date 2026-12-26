@@ -1398,7 +1398,7 @@ h1, h2, h3, p { margin: 0; }
 }
 
 /* ---- 1.33.0: story acts, chapter scenes, binder choice and Lore Codex ---- */
-.nav { grid-template-columns: repeat(10, 1fr); }
+.nav { grid-template-columns: repeat(11, 1fr); }
 .view[data-tab="lore"] { max-width: 760px; }
 .story-next-act { text-align: left; margin: 8px 0 2px; }
 .story-act-block { display: grid; gap: 8px; min-width: 0; }
@@ -1499,4 +1499,79 @@ html, body { overflow-x: hidden; }
   .nav-btn .nav-icon { font-size: 17px; }
   .fusion-slot { padding: 7px 7px; }
   .fusion-slot b { font-size: 12px; }
+}
+
+/* ---- 1.37.0: weekly boss battle (flat black + yellow #FFD84D buttons) ---- */
+.r-boss { --rc: #ffd84d; }
+.rarity-text.r-boss, .ct-rarity.r-boss { color: #ffd84d; }
+.card-face.r-boss, .card-tile.r-boss, .pick-card.r-boss {
+  border-color: #ffd84d !important;
+  box-shadow: 0 0 0 2px #e0a800, 0 0 18px rgba(255, 216, 77, .5) !important;
+}
+.card-face.r-boss .cf-name, .card-tile.r-boss .ct-name, .pick-card.r-boss .pc-name {
+  color: #fff3c4;
+  text-shadow: 0 0 8px rgba(255, 216, 77, .6);
+}
+.card-face .cf-boss, .boss-badge {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  font-size: 9px;
+  z-index: 3;
+  background: linear-gradient(135deg, #fff3c4, #ffd84d 55%, #e23040);
+  color: #2a0608;
+  border: 1px solid #2a0608;
+  white-space: nowrap;
+}
+.boss-pill { background: linear-gradient(135deg, #fff3c4, #ffd84d); color: #2a0608; border-color: #2a0608; }
+.card-tile .ct-stage.is-boss { background: #3c2c06; border-color: #ffd84d; color: #fff3c4; }
+#view[data-tab="boss"] .panel { background: #000; border-color: #262626; }
+#view[data-tab="boss"] .muted, #view[data-tab="boss"] .boss-note { color: #bdbdbd; }
+#view[data-tab="boss"] .btn.primary { background: #FFD84D; border-color: #FFD84D; color: #000; }
+#view[data-tab="boss"] .btn.primary:disabled { background: #1a1a1a; border-color: #2a2a2a; color: #777; opacity: 1; }
+#view[data-tab="boss"] .stat-box { background: #0b0b0b; border-color: #262626; }
+.boss-hero { text-align: center; min-width: 0; }
+.boss-art-wrap { position: relative; display: inline-flex; justify-content: center; max-width: 100%; margin: 0 auto; }
+.boss-art { width: 132px; height: 132px; max-width: 100%; border-radius: 18px; object-fit: cover; border: 3px solid #FFD84D; background: #111; display: block; }
+.boss-week-chip { position: absolute; left: 50%; bottom: -10px; transform: translateX(-50%); white-space: nowrap; font-size: 10px; font-weight: 900; letter-spacing: .4px; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; background: #FFD84D; color: #000; }
+.boss-name { font-weight: 900; font-size: 19px; color: #fff; line-height: 1.2; margin-top: 14px; overflow-wrap: anywhere; }
+.boss-sub { font-size: 13px; color: #e6e6e6; overflow-wrap: anywhere; }
+.boss-moves { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-width: 0; }
+.boss-move { font-size: 12px; font-weight: 800; color: #FFD84D; background: #0b0b0b; border: 1px solid #333; border-radius: 999px; padding: 4px 9px; max-width: 100%; overflow-wrap: anywhere; }
+.boss-hp-bar { height: 16px; margin-top: 4px; }
+.boss-hp-line { font-size: 14px; color: #fff; text-align: center; }
+.boss-state { font-size: 13.5px; font-weight: 800; color: #FFD84D; overflow-wrap: anywhere; }
+.boss-state.closed { color: #bdbdbd; }
+.boss-winner { font-size: 13.5px; font-weight: 800; color: #fff3c4; overflow-wrap: anywhere; }
+.boss-stats { min-width: 0; }
+.boss-stats .stats-grid .sb-value { font-size: 17px; overflow-wrap: anywhere; }
+.boss-fight-btn { width: 100%; }
+.boss-note { font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.boss-reward-box { text-align: center; font-size: 13.5px; font-weight: 800; color: #FFD84D; background: #0b0b0b; border: 1px solid #FFD84D; border-radius: 12px; padding: 9px 10px; overflow-wrap: anywhere; }
+.boss-rewards { min-width: 0; }
+.boss-reward-card { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.boss-crown-art { width: 82px; height: 82px; flex: 0 0 82px; border-radius: 14px; object-fit: cover; border: 2px solid #FFD84D; background: #111; display: block; }
+.boss-reward-card > div { min-width: 0; }
+.boss-reward-card b { display: block; font-size: 15px; color: #fff; overflow-wrap: anywhere; }
+.boss-reward-card p { margin-top: 4px; font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.boss-reward-list { display: grid; gap: 6px; font-size: 13.5px; color: #e6e6e6; overflow-wrap: anywhere; }
+.boss-place { display: inline-block; min-width: 84px; font-weight: 900; color: #FFD84D; }
+.boss-me { border-color: #FFD84D; }
+.boss-shared { min-width: 0; }
+.boss-shared-line { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-size: 13px; color: #e6e6e6; flex-wrap: wrap; }
+.boss-shared-line b { color: #FFD84D; }
+.boss-result { min-width: 0; text-align: center; }
+.boss-result .result-title { font-size: 21px; }
+.boss-past { min-width: 0; }
+.boss-my-reward { font-size: 12.5px; margin-top: 4px; overflow-wrap: anywhere; }
+@media (max-width: 380px) {
+  .boss-art { width: 112px; height: 112px; }
+  .boss-name { font-size: 17px; }
+  .boss-reward-card { gap: 9px; }
+  .boss-crown-art { width: 68px; height: 68px; flex-basis: 68px; }
+  .boss-place { min-width: 74px; }
+  .nav-btn { font-size: 8.5px; }
+  .nav-btn .nav-icon { font-size: 16px; }
 }

@@ -225,7 +225,7 @@ test('collection rows list owned cards best rarity first; catalog lists all 3080
       'john-deacon': 1,
     },
   });
-  assert.equal(owner.length, CARDS.length - 2);
+  assert.equal(owner.length, CARDS.length - 3);
   assert.equal(owner.length, 3080 + 4);
   for (const id of specialIds) assert.equal(owner.find((row) => row.card.id === id).quantity, 1);
 });

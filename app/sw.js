@@ -2,7 +2,7 @@
 // Network first: a reload or reopen gets the newest files when online.
 // The cache is only a fallback so the game still opens with no internet.
 
-const CACHE = 'daily-rip-web-v48';
+const CACHE = 'daily-rip-web-v49';
 const CORE = [
   'index.html',
   'styles.css',
@@ -15,6 +15,7 @@ const CORE = [
   'js/vfx.js',
   'js/leaderboard.js',
   'js/seasons.js',
+  'js/boss.js',
   'js/binder.js',
   'js/achievements.js',
   'js/online.js',
@@ -32,6 +33,7 @@ const CORE = [
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
   'images/cards/season-crown.jpg',
+  'images/cards/boss-crown.jpg',
   'images/cards/nibbles-sock-goblin.jpg',
   'images/cards/mochi-moth.jpg',
   'images/cards/pebble-penguin.jpg',

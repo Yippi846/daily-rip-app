@@ -80,6 +80,11 @@ export const ONLINE_MESSAGES = {
   battle_too_fast: 'Battle rewards are coming in too fast. Wait a few seconds.',
   battle_reward_limit: 'Computer battle reward limit reached. Try again later.',
   bad_win: 'That battle win is not valid.',
+  bad_fight: 'That boss fight is not valid.',
+  boss_closed: 'The boss for this week is closed.',
+  boss_no_tries: 'No boss tries left today. Wait for tomorrow or buy more tries with coins.',
+  boss_too_fast: 'Boss fights are coming in too fast. Wait a few seconds.',
+  boss_tries_max: 'You already bought the most extra tries for today.',
   server_error: 'The online service had a problem. Try again.',
   no_service: 'Online play needs internet.',
 };
@@ -280,5 +285,8 @@ export function createOnlineClient({
     fuseCards: (token, cardA, cardB, purchaseId) =>
       call('POST', '/api/fusion', { token, cardA, cardB, purchaseId }),
     getLeaderboard: (token) => call('GET', `/api/leaderboard?token=${encodeURIComponent(token)}`),
+    getBoss: (token) => call('GET', `/api/boss?token=${encodeURIComponent(token)}`),
+    fightBoss: (token, cardIds, fightId) => call('POST', '/api/boss/fight', { token, cardIds, fightId }),
+    buyBossTry: (token, purchaseId) => call('POST', '/api/boss/try', { token, purchaseId }),
   };
 }

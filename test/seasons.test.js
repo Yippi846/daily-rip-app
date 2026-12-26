@@ -190,7 +190,7 @@ test('the Season Crown card is a special season reward that stays out of the 308
   assert.equal(card.image, 'images/cards/season-crown.jpg');
   assert.ok(existsSync(path.join(root, 'app', card.image)));
   assert.deepEqual(SEASON_REWARD_CARD_IDS, [CROWN]);
-  assert.equal(CARDS.length, 3086);
+  assert.equal(CARDS.length, 3087);
   assert.equal(NORMAL_CARDS.length, 3080);
   assert.equal(RARITIES.includes('season'), false);
   assert.equal(isSpecialCard(card), true);
@@ -469,7 +469,7 @@ test('D1 schema, adapter methods and UI hooks for seasons are present', async ()
   for (const snippet of ['.season-banner', '.season-badge', '.season-card', '.r-season', '.season-winner']) {
     assert.ok(css.includes(snippet), `styles.css includes ${snippet}`);
   }
-  assert.ok(sw.includes('daily-rip-web-v48'));
+  assert.ok(sw.includes('daily-rip-web-v49'));
   assert.ok(sw.includes("'js/seasons.js'"));
   assert.ok(sw.includes("'images/cards/season-crown.jpg'"));
 });
