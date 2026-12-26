@@ -58,12 +58,16 @@ import {
 import { STORAGE_KEY, detectStorage } from './storage.js';
 import {
   ONLINE_MESSAGES,
+  ONLINE_TEAM_SIZE,
   clearOnlineIdentity,
+  clearOnlineRoom,
   createOnlineClient,
   isSpecialUsername,
   loadOnlineIdentity,
+  loadOnlineRoom,
   normalizeRoomCode,
   saveOnlineIdentity,
+  saveOnlineRoom,
 } from './online.js';
 import {
   AUTH_OFFLINE_MESSAGE,
@@ -169,6 +173,11 @@ const online = {
   role: null,
   state: null,
   pickKey: '',
+  teamDraft: [],
+  draftRoom: '',
+  teamError: '',
+  teamBusy: false,
+  reconnecting: false,
   failCount: 0,
   replayStarted: false,
   battleStep: -1,
@@ -2260,11 +2269,17 @@ function resetOnlineRoom() {
   stopSocialPoll();
   clearTimeout(onlineReplayTimer);
   onlineReplayTimer = null;
+  clearOnlineRoom(storage);
   online.code = null;
   online.token = null;
   online.role = null;
   online.state = null;
   online.pickKey = '';
+  online.teamDraft = [];
+  online.draftRoom = '';
+  online.teamError = '';
+  online.teamBusy = false;
+  online.reconnecting = false;
   online.failCount = 0;
   online.replayStarted = false;
   online.battleStep = -1;
@@ -2676,6 +2691,7 @@ async function onlineRemoveFriend(name) {
 }
 
 async function onlineInviteFriend(name) {
+  if (!onlineTeamReady('invite')) return;
   const result = await onlineClient.inviteFriend(auth.token, name);
   if (tab !== 'online') return;
   if (!result.ok) {
@@ -2693,6 +2709,7 @@ async function onlineInviteFriend(name) {
 }
 
 async function onlineCreateLobby() {
+  if (!onlineTeamReady()) return;
   online.error = '';
   const result = await onlineClient.createRoom(online.username, true);
   if (tab !== 'online') return;
@@ -2718,6 +2735,7 @@ async function onlineJoinCode(rawCode, fromInvite = false) {
     toast(ONLINE_MESSAGES.bad_code);
     return;
   }
+  if (!onlineTeamReady(fromInvite ? 'invite' : 'menu')) return;
   const result = await onlineClient.joinRoom(code, online.username);
   if (tab !== 'online') return;
   if (!result.ok) {
@@ -2732,10 +2750,76 @@ async function onlineJoinCode(rawCode, fromInvite = false) {
   online.isPublic = false;
   online.invitedName = null;
   onlineSetRoom(result, 'picking');
-  online.state = { ok: true, status: 'picking', role: result.role, you: { name: result.name, picked: false }, opponent: null, picks: null };
+  online.state = { ok: true, status: 'picking', role: result.role, you: { name: result.name, picked: false, confirmed: false, team: null }, opponent: null, picks: null };
   renderOnline();
   startOnlinePoll();
   if (fromInvite) toast('Joined the battle.');
+}
+
+/** Rejoin the room saved on this device after a reload or a dropped connection. */
+async function resumeOnlineRoom(savedRoom) {
+  const result = await onlineClient.getState(savedRoom.code, savedRoom.token);
+  if (tab !== 'online' || !auth) return false;
+  if (!result || !result.ok) {
+    if (result && result.error === 'offline') {
+      // Keep the saved room for the next try.
+      online.screen = 'offline';
+      online.error = ONLINE_MESSAGES.offline;
+      renderOnline();
+      return true;
+    }
+    clearOnlineRoom(storage);
+    online.screen = 'menu';
+    online.error = '';
+    renderOnline();
+    toast((result && result.message) || ONLINE_MESSAGES.room_closed);
+    return true;
+  }
+  online.code = savedRoom.code;
+  online.token = savedRoom.token;
+  online.role = result.role || savedRoom.role;
+  online.state = result;
+  online.error = '';
+  online.joinError = '';
+  online.failCount = 0;
+  online.reconnecting = false;
+  online.replayStarted = false;
+  online.battleStep = -1;
+  online.current = null;
+  online.logLines = [];
+  online.rewardHandled = false;
+  online.resultReward = false;
+  online.resultOffline = false;
+  online.teamDraft = [];
+  online.draftRoom = '';
+  online.teamError = '';
+  online.teamBusy = false;
+  if (result.status === 'waiting') {
+    online.screen = 'waiting';
+    renderOnline();
+    startOnlinePoll();
+    return true;
+  }
+  if (result.status === 'picking') {
+    online.screen = 'picking';
+    renderOnline();
+    startOnlinePoll();
+    return true;
+  }
+  if (result.status === 'finished' && result.battle) {
+    beginOnlineReplay(result.battle);
+    return true;
+  }
+  if (result.status === 'closed') {
+    clearOnlineRoom(storage);
+    stopOnlinePoll();
+    online.screen = 'closed';
+    online.closeTitle = 'Room closed';
+    online.closeMessage = ONLINE_MESSAGES.room_closed;
+    renderOnline();
+    return true;
+  }
+  return false;
 }
 
 async function enterOnline() {
@@ -2754,6 +2838,12 @@ async function enterOnline() {
   if (name) {
     online.username = name;
     online.draftName = name;
+    const savedRoom = loadOnlineRoom(storage, name);
+    if (savedRoom) {
+      const resumed = await resumeOnlineRoom(savedRoom);
+      if (tab !== 'online') return;
+      if (resumed) return;
+    }
     online.screen = 'menu';
     renderOnline();
     // A Freddie_Mercury account gets the special cards (asked again once).
@@ -2831,6 +2921,12 @@ function onlineSetRoom(result, screen) {
   online.role = result.role;
   online.state = null;
   online.pickKey = '';
+  online.teamDraft = [];
+  online.draftRoom = '';
+  online.teamError = '';
+  online.teamBusy = false;
+  online.reconnecting = false;
+  saveOnlineRoom(storage, { code: result.code, token: result.token, role: result.role, name: online.username });
   online.failCount = 0;
   online.replayStarted = false;
   online.battleStep = -1;
@@ -2843,6 +2939,7 @@ function onlineSetRoom(result, screen) {
 }
 
 async function onlineCreateRoom() {
+  if (!onlineTeamReady()) return;
   online.error = '';
   const result = await onlineClient.createRoom(online.username);
   if (tab !== 'online') return;
@@ -2869,6 +2966,7 @@ async function onlineJoinRoom() {
     renderOnline();
     return;
   }
+  if (!onlineTeamReady('join')) return;
   online.joinError = '';
   const result = await onlineClient.joinRoom(code, online.username);
   if (tab !== 'online') return;
@@ -2889,28 +2987,131 @@ async function onlineJoinRoom() {
   startOnlinePoll();
 }
 
-async function onlinePickCard(cardId) {
-  if (!online.code || !online.token) return;
-  const result = await onlineClient.pickCard(online.code, online.token, cardId);
+/** Cards this player can put on an online team (best first, with real level and stage). */
+function onlineTeamCards() {
+  return ownedCardsByPower(profile).map((card) => effectiveCard(profile, card.id) || card);
+}
+
+/** The last team saved on the account, keeping only cards this player still owns. */
+function onlineSavedTeam() {
+  const owned = new Set(onlineTeamCards().map((card) => card.id));
+  const saved = Array.isArray(profile.onlineTeam) ? profile.onlineTeam : [];
+  const ids = [];
+  for (const id of saved) {
+    if (owned.has(id) && !ids.includes(id)) ids.push(id);
+    if (ids.length === ONLINE_TEAM_SIZE) break;
+  }
+  return ids;
+}
+
+/** True when the player has at least 3 cards. Shows a clear message when not. */
+function onlineTeamReady(where = 'menu') {
+  const count = onlineTeamCards().length;
+  if (count >= ONLINE_TEAM_SIZE) return true;
+  const msg = `${ONLINE_MESSAGES.need_three_cards} You have ${count} of ${ONLINE_TEAM_SIZE} cards.`;
+  if (where === 'join') {
+    online.joinError = msg;
+    if (tab === 'online') renderOnline();
+  } else if (where === 'invite') {
+    toast(msg);
+  } else {
+    online.error = msg;
+    if (tab === 'online' && online.screen === 'menu') renderOnline();
+  }
+  return false;
+}
+
+/** Start the pick screen with the saved team ready (or the locked team after a reconnect). */
+function ensureOnlineDraft() {
+  const code = online.code || '';
+  if (online.draftRoom === code) return;
+  const you = online.state && online.state.you;
+  if (you && you.confirmed && Array.isArray(you.team)) {
+    online.teamDraft = [...you.team];
+  } else {
+    online.teamDraft = onlineSavedTeam();
+  }
+  online.draftRoom = code;
+  online.teamError = '';
+}
+
+function onlineTeamToggle(cardId) {
+  ensureOnlineDraft();
+  if (online.state && online.state.you && online.state.you.confirmed) return;
+  const draft = online.teamDraft;
+  const at = draft.indexOf(cardId);
+  if (at >= 0) {
+    draft.splice(at, 1);
+  } else if (draft.length >= ONLINE_TEAM_SIZE) {
+    toast(`Your team is full. Remove a card first.`);
+    return;
+  } else {
+    draft.push(cardId);
+  }
+  online.teamError = '';
+  renderOnline();
+}
+
+function onlineTeamMove(index, delta) {
+  ensureOnlineDraft();
+  const draft = online.teamDraft;
+  const to = index + delta;
+  if (index < 0 || index >= draft.length || to < 0 || to >= draft.length) return;
+  const [cardId] = draft.splice(index, 1);
+  draft.splice(to, 0, cardId);
+  online.teamError = '';
+  renderOnline();
+}
+
+function onlineTeamRemove(index) {
+  ensureOnlineDraft();
+  if (index < 0 || index >= online.teamDraft.length) return;
+  online.teamDraft.splice(index, 1);
+  online.teamError = '';
+  renderOnline();
+}
+
+async function onlineConfirmTeam() {
+  if (!online.code || !online.token || online.teamBusy) return;
+  ensureOnlineDraft();
+  if (online.teamDraft.length !== ONLINE_TEAM_SIZE) {
+    online.teamError = ONLINE_MESSAGES.bad_team;
+    renderOnline();
+    return;
+  }
+  const team = [...online.teamDraft];
+  online.teamBusy = true;
+  online.teamError = '';
+  renderOnline();
+  const result = await onlineClient.pickCard(online.code, online.token, team);
+  online.teamBusy = false;
   if (tab !== 'online') return;
   if (!result.ok) {
     if (result.error === 'offline') {
-      onlineGoOffline(result.message);
+      online.teamError = result.message || ONLINE_MESSAGES.offline;
+      renderOnline();
       return;
     }
     if (['expired', 'not_in_room', 'room_closed'].includes(result.error)) {
       stopOnlinePoll();
+      clearOnlineRoom(storage);
       online.screen = 'closed';
       online.closeTitle = result.error === 'expired' ? 'Code expired' : 'Room closed';
-      online.closeMessage = result.message;
+      online.closeMessage = result.message || ONLINE_MESSAGES.room_closed;
       renderOnline();
       return;
     }
-    toast(result.message || ONLINE_MESSAGES.server_error);
+    online.teamError = result.message || ONLINE_MESSAGES.server_error;
+    renderOnline();
     return;
   }
   online.state = result;
-  online.screen = 'picking';
+  online.teamDraft = [...team];
+  online.draftRoom = online.code;
+  online.teamError = '';
+  // Save the last team choice on this device too; the account save is already done on the server.
+  profile.onlineTeam = team;
+  saveProfile();
   renderOnline();
   if (result.status === 'finished' && result.battle) beginOnlineReplay(result.battle);
   else if (!onlinePollTimer) startOnlinePoll();
@@ -2943,23 +3144,28 @@ async function pollOnline() {
     const error = result || { error: 'offline', message: ONLINE_MESSAGES.offline };
     if (error.error === 'offline') {
       online.failCount += 1;
-      if (online.failCount >= 3) {
-        onlineGoOffline(error.message);
+      // Keep the room and the saved token. Keep polling and reconnect when the internet is back.
+      if (online.failCount >= 3 && !online.reconnecting) {
+        online.reconnecting = true;
+        if (tab === 'online' && ['waiting', 'picking'].includes(online.screen)) renderOnline();
       }
       return;
     }
     stopOnlinePoll();
+    clearOnlineRoom(storage);
     online.screen = 'closed';
     online.closeTitle = error.error === 'expired' ? 'Code expired' : 'Room closed';
     online.closeMessage = error.message || ONLINE_MESSAGES.room_closed;
     renderOnline();
     return;
   }
+  const wasReconnecting = online.reconnecting;
   online.failCount = 0;
+  online.reconnecting = false;
   online.state = result;
 
   if (result.status === 'waiting') {
-    if (online.screen !== 'waiting') {
+    if (online.screen !== 'waiting' || wasReconnecting) {
       online.screen = 'waiting';
       renderOnline();
     }
@@ -2967,6 +3173,7 @@ async function pollOnline() {
   }
   if (result.status === 'closed') {
     stopOnlinePoll();
+    clearOnlineRoom(storage);
     online.screen = 'closed';
     if (result.closedBy === online.role) {
       online.closeTitle = 'You left the room';
@@ -2979,7 +3186,9 @@ async function pollOnline() {
     return;
   }
   if (result.status === 'picking') {
-    const key = `${result.you.picked ? '1' : '0'}:${result.opponent ? (result.opponent.picked ? '1' : '0') + (result.opponent.away ? 'a' : '') : 'none'}`;
+    const you = result.you || {};
+    const opp = result.opponent || null;
+    const key = `${you.confirmed ? '1' : '0'}:${opp ? (opp.confirmed ? '1' : '0') + (opp.away ? 'a' : '') : 'none'}:${wasReconnecting ? 'r' : ''}`;
     if (online.screen !== 'picking' || key !== online.pickKey) {
       online.screen = 'picking';
       online.pickKey = key;
@@ -3018,13 +3227,13 @@ function playOnlineBattleStep() {
   online.logLines.push(...step.events);
   if (online.logLines.length > 8) online.logLines = online.logLines.slice(-8);
   if (tab === 'online' && online.screen === 'battle') renderOnlineBattleScreen();
-  onlineReplayTimer = setTimeout(playOnlineBattleStep, 1150);
+  onlineReplayTimer = setTimeout(playOnlineBattleStep, 850);
 }
 
 async function finishOnlineReplay() {
   const battle = online.battle;
   if (!battle) return;
-  online.current = battle.steps[battle.steps.length - 1];
+  online.current = battle.steps[battle.steps.length - 1] || null;
   const draw = battle.winnerRole === null;
   const won = !draw && battle.winnerRole === online.role;
   if (!online.rewardHandled) {
@@ -3064,70 +3273,146 @@ function onlineOpponentName() {
   return 'Friend';
 }
 
+function onlineTeamSlotHtml(cardId, index, locked) {
+  const base = getCard(cardId);
+  if (!base) return '';
+  const card = (profile.collection[cardId] ?? 0) > 0 ? effectiveCard(profile, cardId) || base : base;
+  const loser = isLoserCard(card);
+  return `
+    <div class="online-team-slot">
+      <span class="ots-num">${index + 1}</span>
+      <img class="ots-art" src="${esc(card.image)}" alt="" decoding="async">
+      <div class="ots-info">
+        <span class="ots-name">${esc(loser ? shownName(card) : card.name)}</span>
+        <span class="ots-stats ${bigNum(shownAttack(card), shownHealth(card)) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">⚔️ ${shownAttack(card)} · ❤️ ${shownHealth(card)}</span>
+      </div>
+      ${locked
+        ? ''
+        : `<span class="ots-actions">
+            <button type="button" class="ots-btn" data-action="online-team-up" data-index="${index}" aria-label="Move card ${index + 1} up" ${index === 0 ? 'disabled' : ''}>↑</button>
+            <button type="button" class="ots-btn" data-action="online-team-down" data-index="${index}" aria-label="Move card ${index + 1} down" ${index === online.teamDraft.length - 1 ? 'disabled' : ''}>↓</button>
+            <button type="button" class="ots-btn remove" data-action="online-team-remove" data-index="${index}" aria-label="Remove card ${index + 1}">✕</button>
+          </span>`}
+    </div>`;
+}
+
 function onlinePickingHtml() {
   const state = online.state || {};
   const opponent = state.opponent;
   const myName = (state.you && state.you.name) || online.username;
-  const picked = state.picks && online.role ? state.picks[online.role] : null;
-  const otherPicked = state.picks && online.role ? state.picks[online.role === 'host' ? 'guest' : 'host'] : null;
-  const owned = ownedCardsByPower(profile).map((card) => effectiveCard(profile, card.id) || card);
+  const confirmed = Boolean(state.you && state.you.confirmed);
+  const owned = onlineTeamCards();
+  ensureOnlineDraft();
+  const draft = online.teamDraft.slice(0, ONLINE_TEAM_SIZE);
+  const reconnecting = online.reconnecting
+    ? '<p class="online-note">Connection lost. Reconnecting…</p>'
+    : '';
+  const away = opponent && opponent.away
+    ? `<p class="online-error">${esc(opponent.name)} looks disconnected. You can leave the room.</p>`
+    : '';
+  const top = `
+    <div class="battle-top"><div class="bt-title">🌐 Online team battle</div><div class="spacer"></div><span class="chip">vs ${esc(opponent ? opponent.name : 'Friend')}</span></div>`;
 
-  if (owned.length === 0) {
-    return `
+  if (owned.length < ONLINE_TEAM_SIZE) {
+    return `${top}
       <section class="panel empty-state">
         <div class="es-emoji" aria-hidden="true">🎴</div>
-        <h2>No cards to battle with</h2>
-        <p>Open a free rip first. Every card can battle.</p>
+        <h2>You need 3 cards to fight online</h2>
+        <p>You have ${owned.length} of ${ONLINE_TEAM_SIZE} cards. Open rips to get more cards, then come back to battle.</p>
+        ${online.teamError ? `<p class="online-error">${esc(online.teamError)}</p>` : ''}
         <button type="button" class="btn big" data-action="online-leave">Back to Online</button>
       </section>`;
   }
 
-  if (picked) {
-    const card = displayCard(picked) || getCard(picked);
-    const loser = isLoserCard(card);
-    return `
-      <div class="battle-top"><div class="bt-title">🌐 Online battle</div><div class="spacer"></div><span class="chip">You: ${esc(myName)}</span></div>
+  if (confirmed) {
+    const team = Array.isArray(state.you.team) && state.you.team.length ? state.you.team : draft;
+    const oppName = opponent ? opponent.name : 'your friend';
+    const oppReady = Boolean(opponent && opponent.confirmed);
+    return `${top}
       <section class="panel stack">
-        <div class="section-title">Your card is locked in</div>
-        <div class="pick-grid">
-          <div class="pick-card selected r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${loser ? 'loser-card' : ''}">
-            <img class="pc-art" src="${esc(card.image)}" alt="" decoding="async">
-            <span class="pc-name">${esc(loser ? shownName(card) : card.name)}</span>
-            ${hasForm(card) ? `<span class="pc-level">${formLabel(card.level, card.stage)}</span>` : ''}
-            <span class="pc-stats ${bigNum(shownAttack(card), shownHealth(card)) ? 'big-num' : ''} ${loser ? 'fake-stats' : ''}">⚔️ ${shownAttack(card)} · ❤️ ${shownHealth(card)}</span>
-          </div>
+        <div class="section-title">Your team is locked in</div>
+        <div class="online-team-list">
+          ${team.map((id, index) => onlineTeamSlotHtml(id, index, true)).join('')}
         </div>
-        <div class="online-wait" style="margin-top:14px"><span class="online-dot"></span>${
-          opponent && opponent.picked
-            ? `${esc(opponent.name)} picked a card. Battle starts…`
-            : `Waiting for ${esc(opponent ? opponent.name : 'your friend')} to pick a card…`
+        <p class="muted" style="font-size:13px">Card 1 fights first. A card that wins keeps its remaining health for the next fight.</p>
+        ${reconnecting}
+        ${away}
+        <div class="online-wait"><span class="online-dot"></span>${
+          oppReady
+            ? `${esc(oppName)} confirmed their team. The fight starts…`
+            : `Waiting for ${esc(oppName)} to confirm their team…`
         }</div>
-        ${opponent && opponent.away ? `<p class="online-error">${esc(opponent.name)} looks disconnected. You can leave the room.</p>` : ''}
         <div class="rip-actions" style="margin-top:12px">
           <button type="button" class="btn big" data-action="online-leave">Leave room</button>
         </div>
       </section>`;
   }
 
-  return `
-    <div class="battle-top"><div class="bt-title">🌐 Online battle</div><div class="spacer"></div><span class="chip">vs ${esc(opponent ? opponent.name : 'Friend')}</span></div>
+  const full = draft.length === ONLINE_TEAM_SIZE;
+  const slots = [];
+  for (let i = 0; i < ONLINE_TEAM_SIZE; i += 1) {
+    if (draft[i]) slots.push(onlineTeamSlotHtml(draft[i], i, false));
+    else slots.push(`
+      <div class="online-team-slot empty">
+        <span class="ots-num">${i + 1}</span>
+        <span class="ots-empty">Empty</span>
+      </div>`);
+  }
+  const remaining = ONLINE_TEAM_SIZE - draft.length;
+  const oppText = opponent && opponent.confirmed ? ` ${esc(opponent.name)} already confirmed their team.` : '';
+  const confirmLabel = online.teamBusy
+    ? 'Confirming…'
+    : full
+      ? 'Confirm team'
+      : `Pick ${remaining} more card${remaining === 1 ? '' : 's'}`;
+  return `${top}
     <section class="panel stack">
       <div>
-        <div class="section-title">Pick one card for the battle</div>
-        <p class="muted" style="font-size:14px">You are ${esc(myName)}, battling ${esc(opponent ? opponent.name : 'your friend')}. ${
-          opponent && opponent.picked ? 'They already picked their card. ' : ''
-        }Both cards fight with the same rules and computer logic as a normal battle.</p>
+        <div class="section-title">Pick your team of 3 cards</div>
+        <p class="muted" style="font-size:14px">You are ${esc(myName)}, battling ${esc(opponent ? opponent.name : 'your friend')}. Pick 3 cards in order. Card 1 fights first. Reorder them with ↑ and ↓, then confirm.${oppText}</p>
       </div>
-      ${opponent && opponent.away ? `<p class="online-error">${esc(opponent.name)} looks disconnected. You can leave the room.</p>` : ''}
-      <div class="pick-grid">
-        ${owned
-          .map((card) => pickCardHtml(card, `data-action="online-pick" data-card="${card.id}"`))
-          .join('')}
-      </div>
+      ${reconnecting}
+      ${away}
+      <div class="online-team-list">${slots.join('')}</div>
+      ${online.teamError ? `<p class="online-error">${esc(online.teamError)}</p>` : ''}
+      <button type="button" class="btn primary big" data-action="online-team-confirm" ${full && !online.teamBusy ? '' : 'disabled'}>${confirmLabel}</button>
+      ${draft.length > 0 ? '<button type="button" class="btn small ghost" data-action="online-team-clear">Clear team</button>' : ''}
       <div class="rip-actions">
         <button type="button" class="btn big" data-action="online-leave">Leave room</button>
       </div>
+    </section>
+    <section class="panel stack">
+      <div class="section-title">Your cards</div>
+      <p class="muted" style="font-size:13px">Tap a card to add it to your team. Tap a chosen card to take it out.</p>
+      <div class="pick-grid">
+        ${owned
+          .map((card) => pickCardHtml(card, `data-action="online-team-toggle" data-card="${card.id}" ${draft.includes(card.id) ? 'selected' : ''}`))
+          .join('')}
+      </div>
     </section>`;
+}
+
+function onlineRosterHtml(battle, players, winnerRole) {
+  if (!battle || !battle.teams || !players) return '';
+  const myRole = online.role;
+  const foeRole = myRole === 'host' ? 'guest' : 'host';
+  const row = (role, label) => {
+    const ids = Array.isArray(battle.teams[role]) ? battle.teams[role] : [];
+    const activeId = players[role] ? players[role].card_id : null;
+    const activeIndex = ids.indexOf(activeId);
+    const loserSide = winnerRole && role !== winnerRole;
+    const chips = ids
+      .map((id, index) => {
+        const card = getCard(id);
+        const name = card ? card.name : id;
+        const state = loserSide ? 'out' : index < activeIndex ? 'out' : index === activeIndex ? 'active' : 'waiting';
+        return `<span class="online-team-chip ${state}">${esc(name)}</span>`;
+      })
+      .join('');
+    return `<div class="online-roster"><span class="online-roster-label">${esc(label)}</span><span class="online-roster-cards">${chips}</span></div>`;
+  };
+  const foeName = (players[foeRole] && players[foeRole].name) || 'Friend';
+  return `<div class="online-rosters">${row(myRole, 'You')}${row(foeRole, foeName)}</div>`;
 }
 
 function renderOnlineBattleScreen() {
@@ -3136,35 +3421,53 @@ function renderOnlineBattleScreen() {
   const myRole = online.role;
   const foeRole = myRole === 'host' ? 'guest' : 'host';
   const step = online.current && online.current.players ? online.current : null;
-  const players = step ? step.players : battle.steps[0].players;
+  const firstStep = battle.steps && battle.steps[0];
+  const players = step ? step.players : firstStep ? firstStep.players : null;
+  if (!players) return;
   const finished = Boolean(step && step.status === 'finished');
   const active = Boolean(step && step.status === 'active');
-  const turnRole = step ? step.turn : 'host';
-  const winnerRole = finished ? step.winner : null;
+  const turnRole = step && step.turn ? step.turn : 'host';
+  const winnerRole = finished && step ? step.winner : null;
   let turnText;
   if (!step) turnText = 'Get ready…';
-  else if (finished) turnText = 'Battle finished';
+  else if (finished) turnText = 'Team battle finished';
   else if (turnRole === myRole) turnText = 'Your turn';
   else turnText = `${players[turnRole].name}'s turn`;
-  const lines = online.logLines.slice(-6);
+  const lines = online.logLines.slice(-8);
 
   view.innerHTML = `
     <div class="battle-top">
-      <div class="bt-title">🌐 Online battle</div>
+      <div class="bt-title">🌐 Online team battle</div>
       <div class="spacer"></div>
-      <span class="chip">vs ${esc(players[foeRole].name)}</span>
+      <span class="chip">3 vs 3</span>
     </div>
+    ${onlineRosterHtml(battle, players, winnerRole)}
     <div class="battle">
       ${fighterHtml(players[foeRole], { isFoe: true, isTurn: active && turnRole === foeRole, isWinner: winnerRole === foeRole })}
       <div class="log" id="battleLog" aria-live="polite">
         <div class="log-turn">${esc(turnText)}</div>
-        ${lines.length === 0 ? '<p>The cards are ready…</p>' : lines.map((line) => `<p>${esc(line)}</p>`).join('')}
+        ${lines.length === 0 ? '<p>The teams are ready…</p>' : lines.map((line) => `<p>${esc(line)}</p>`).join('')}
       </div>
       ${fighterHtml(players[myRole], { isFoe: false, isTurn: active && turnRole === myRole, isWinner: winnerRole === myRole })}
     </div>
-    <p class="muted" style="text-align:center;font-size:13px;margin-top:12px">Online battle. Both cards use the same rules and computer logic as a normal battle.</p>`;
+    <p class="muted" style="text-align:center;font-size:13px;margin-top:12px">3 vs 3 team battle. Card 1 of each side starts. A card that wins keeps its remaining HP for the next fight.</p>`;
   const logEl = document.getElementById('battleLog');
   if (logEl) logEl.scrollTop = logEl.scrollHeight;
+}
+
+function onlineDuelLogHtml(battle) {
+  const duels = Array.isArray(battle && battle.duels) ? battle.duels : [];
+  if (duels.length === 0) return '';
+  const rows = duels
+    .map((duel) => {
+      const winner = esc(duel.winnerCardName || 'Card');
+      const loser = esc(duel.loserCardName || 'Card');
+      const winnerWho = duel.winnerName ? ` <small class="muted">(${esc(duel.winnerName)})</small>` : '';
+      const loserWho = duel.loserName ? ` <small class="muted">(${esc(duel.loserName)})</small>` : '';
+      return `<li><span class="duel-win">${winner}</span>${winnerWho} beat <span class="duel-lose">${loser}</span>${loserWho}</li>`;
+    })
+    .join('');
+  return `<div class="online-duel-log"><div class="section-title">Team fight log</div><ol>${rows}</ol></div>`;
 }
 
 function showOnlineResultOverlay() {
@@ -3173,24 +3476,29 @@ function showOnlineResultOverlay() {
   const draw = battle.winnerRole === null;
   const won = !draw && battle.winnerRole === online.role;
   const oppName = onlineOpponentName();
-  const lastStep = battle.steps[battle.steps.length - 1];
-  const winnerSide = draw || !lastStep ? null : lastStep.players[battle.winnerRole];
-  const winnerCard = draw ? null : (winnerSide && sideCard(winnerSide)) || getCard(battle.cards[battle.winnerRole]);
+  const duels = Array.isArray(battle.duels) ? battle.duels : [];
+  const myRole = online.role;
+  const foeRole = myRole === 'host' ? 'guest' : 'host';
+  const score = { host: 0, guest: 0 };
+  for (const duel of duels) {
+    if (duel.winnerRole === 'host' || duel.winnerRole === 'guest') score[duel.winnerRole] += 1;
+  }
   const title = draw ? 'Draw!' : won ? 'You win!' : `${esc(battle.winnerName)} wins!`;
   const sub = draw
-    ? 'Both cards are Untouchable, so nobody takes damage. The battle reached the move limit.'
-    : `${esc(winnerCard ? winnerCard.name : '')} wins the online battle.`;
+    ? 'Both active cards are Untouchable, so nobody takes damage. The team battle reached the move limit.'
+    : `${esc(battle.winnerName)}'s team wins the team battle, <span class="online-score">${score[myRole]}–${score[foeRole]}</span>.`;
+  const duelLog = onlineDuelLogHtml(battle);
   let rewardHtml;
   if (draw) {
-    rewardHtml = `<div class="result-reward">No reward this time<div class="rr-line">🌐 Online battle vs ${esc(oppName)}. Two Untouchable cards cannot hurt each other.</div></div>`;
+    rewardHtml = `<div class="result-reward">No reward this time<div class="rr-line">🌐 Online team battle vs ${esc(oppName)}. Two Untouchable cards cannot hurt each other.</div></div>`;
   } else if (won && online.resultReward) {
-    rewardHtml = `<div class="result-reward">🎁 You got +${BATTLE_REWARD.coins} 🪙 coins and +${BATTLE_REWARD.extraRips} 🎟️ extra rip!<div class="rr-line">🌐 Online battle vs ${esc(oppName)}</div></div>`;
+    rewardHtml = `<div class="result-reward">🎁 You got +${BATTLE_REWARD.coins} 🪙 coins and +${BATTLE_REWARD.extraRips} 🎟️ extra rip!<div class="rr-line">🌐 Online team battle vs ${esc(oppName)}</div></div>`;
   } else if (won && online.resultOffline) {
-    rewardHtml = `<div class="result-reward">No reward this time<div class="rr-line">🌐 Online battle vs ${esc(oppName)}. The online service was not reachable, so the reward could not be claimed.</div></div>`;
+    rewardHtml = `<div class="result-reward">No reward this time<div class="rr-line">🌐 Online team battle vs ${esc(oppName)}. The online service was not reachable, so the reward could not be claimed.</div></div>`;
   } else if (won) {
-    rewardHtml = `<div class="result-reward">Reward already claimed<div class="rr-line">🌐 Online battle vs ${esc(oppName)}. Each win gives the reward once.</div></div>`;
+    rewardHtml = `<div class="result-reward">Reward already claimed<div class="rr-line">🌐 Online team battle vs ${esc(oppName)}. Each win gives the reward once.</div></div>`;
   } else {
-    rewardHtml = `<div class="result-reward">No reward this time<div class="rr-line">🌐 Online battle vs ${esc(oppName)}. Win a battle to get ${BATTLE_REWARD.coins} coins and ${BATTLE_REWARD.extraRips} extra rip.</div></div>`;
+    rewardHtml = `<div class="result-reward">No reward this time<div class="rr-line">🌐 Online team battle vs ${esc(oppName)}. Win a battle to get ${BATTLE_REWARD.coins} coins and ${BATTLE_REWARD.extraRips} extra rip.</div></div>`;
   }
   overlay.className = 'overlay';
   overlay.innerHTML = `
@@ -3198,6 +3506,7 @@ function showOnlineResultOverlay() {
       <div class="result-emoji" aria-hidden="true">${draw ? '🤝' : won ? '🏆' : '💀'}</div>
       <div class="result-title">${title}</div>
       <p class="result-sub">${sub}</p>
+      ${duelLog}
       ${rewardHtml}
       <div class="rip-actions">
         <button type="button" class="btn primary big" data-action="online-play-again">Play again</button>
@@ -3235,14 +3544,15 @@ function renderOnline() {
       <section class="panel stack">
         <div class="online-you">
           <span class="chip">👤 You: <b>${esc(you)}</b></span>
-          <span class="chip">🌐 Online battle</span>
+          <span class="chip">🌐 3 vs 3 team battle</span>
         </div>
         ${String(you).trim().toLowerCase() === SUSHI_USERNAME.toLowerCase()
           ? `<p class="special-note">🤡 The <b class="rarity-text r-joke">Loser</b> card is in your collection: Sushi the Loser. It looks strong, but it really has attack -99 and health 0.1. Its move <b>registered no d</b> heals the opponent by 99.</p>`
           : String(you).trim().toLowerCase() === 'freddie_mercury'
             ? `<p class="special-note">👑 <b class="rarity-text r-untouchable">Queen</b> is in your collection: Freddie Mercury, Brian May, Roger Taylor and John Deacon. They are Untouchable.</p>`
             : ''}
-        <p class="muted" style="font-size:14px">Battle a friend. Each of you picks one card from your own collection. The winner gets ${BATTLE_REWARD.coins} coins and ${BATTLE_REWARD.extraRips} extra rip, the same as a computer win.</p>
+        <p class="muted" style="font-size:14px">Battle a friend in a 3 vs 3 team fight. Each of you picks 3 cards from your own collection, in order. The team with cards left wins. The winner gets ${BATTLE_REWARD.coins} coins and ${BATTLE_REWARD.extraRips} extra rip, the same as a computer win.</p>
+        ${onlineTeamCards().length < ONLINE_TEAM_SIZE ? `<p class="online-error">${esc(ONLINE_MESSAGES.need_three_cards)} You have ${onlineTeamCards().length} of ${ONLINE_TEAM_SIZE} cards.</p>` : ''}
         ${online.error ? `<p class="online-error">${esc(online.error)}</p>` : ''}
         <button type="button" class="btn primary big" data-action="online-create">Create a code</button>
         <button type="button" class="btn big" data-action="online-join-open">Join with a code</button>
@@ -3255,7 +3565,7 @@ function renderOnline() {
       </section>
       <section class="panel">
         <div class="section-title">How it works</div>
-        <p class="muted" style="font-size:14px">1. One player taps <b>Create a code</b> and sends the 6-character code to a friend.<br>2. The friend taps <b>Join with a code</b> and types the code.<br>3. Both pick one card. Then the battle starts.<br><br><b>Friends:</b> add a player by username. See who is online, invite an online friend to a battle, trade cards, gift cards, or remove them. The list is saved to your account.<br><b>Trading:</b> tap <b>Trade</b> on a friend to offer one of your cards for one of their cards. They can accept or decline. Only one card goes each way, and special cards cannot be traded.<br><b>Gifts:</b> tap <b>Gift</b> on a friend to send one of your cards right away. Only one gift per player each day, and a friend can only get the same card once per day. Special cards cannot be gifted.<br><b>Open lobbies:</b> create a public lobby or join one from the list. The list refreshes by itself. A lobby that has already closed will tell you when you try to join.</p>
+        <p class="muted" style="font-size:14px">1. One player taps <b>Create a code</b> and sends the 6-character code to a friend.<br>2. The friend taps <b>Join with a code</b> and types the code.<br>3. Both pick 3 cards in order and confirm. Then the 3 vs 3 fight starts.<br><b>Team fight:</b> card 1 of each side starts. When a card is knocked out, the next card on that side comes in. A card that survives keeps its remaining health. The side with cards left wins.<br><br><b>Friends:</b> add a player by username. See who is online, invite an online friend to a battle, trade cards, gift cards, or remove them. The list is saved to your account.<br><b>Trading:</b> tap <b>Trade</b> on a friend to offer one of your cards for one of their cards. They can accept or decline. Only one card goes each way, and special cards cannot be traded.<br><b>Gifts:</b> tap <b>Gift</b> on a friend to send one of your cards right away. Only one gift per player each day, and a friend can only get the same card once per day. Special cards cannot be gifted.<br><b>Open lobbies:</b> create a public lobby or join one from the list. The list refreshes by itself. A lobby that has already closed will tell you when you try to join.</p>
       </section>`;
     if (!socialPollTimer) startSocialPoll();
     return;
@@ -3415,7 +3725,7 @@ function renderOnline() {
           <div class="online-code">${esc(online.code || '')}</div>
         </div>
         <button type="button" class="btn big" data-action="online-copy-code">Copy code</button>
-        <p class="muted" style="font-size:14px;text-align:center">Your friend opens <b>Online</b> and taps <b>Join with a code</b>.</p>
+        <p class="muted" style="font-size:14px;text-align:center">Your friend opens <b>Online</b> and taps <b>Join with a code</b>. Then both of you pick 3 cards and confirm.</p>
         ${online.isPublic ? '<p class="muted" style="font-size:14px;text-align:center">🏟️ Open lobby: anyone on the Online screen can see it in the list and join.</p>' : ''}
         ${online.invitedName ? `<p class="muted" style="font-size:14px;text-align:center">⚔️ Invite sent to <b>${esc(online.invitedName)}</b>. It shows in their Friends list.</p>` : ''}
         <div class="online-wait"><span class="online-dot"></span>${
@@ -4642,8 +4952,25 @@ function handleViewClick(event) {
     case 'online-leave':
       onlineLeave();
       break;
-    case 'online-pick':
-      onlinePickCard(el.dataset.card);
+    case 'online-team-toggle':
+      onlineTeamToggle(el.dataset.card);
+      break;
+    case 'online-team-up':
+      onlineTeamMove(Number(el.dataset.index), -1);
+      break;
+    case 'online-team-down':
+      onlineTeamMove(Number(el.dataset.index), 1);
+      break;
+    case 'online-team-remove':
+      onlineTeamRemove(Number(el.dataset.index));
+      break;
+    case 'online-team-clear':
+      online.teamDraft = [];
+      online.teamError = '';
+      renderOnline();
+      break;
+    case 'online-team-confirm':
+      onlineConfirmTeam();
       break;
     case 'online-back':
     case 'online-play-again':
@@ -4892,6 +5219,9 @@ window.addEventListener('online', () => {
   if (!auth) return;
   syncProgress();
   syncDaily({ visit: true, announce: true });
+  if (tab === 'online' && online.code && online.token && ['waiting', 'picking'].includes(online.screen)) {
+    startOnlinePoll();
+  }
 });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !auth) return;

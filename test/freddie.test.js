@@ -16,7 +16,7 @@ import {
 } from '../app/js/cards.js';
 import { MAX_BATTLE_TURNS, applyAction, createBattle, getCardMove } from '../app/js/game.js';
 import { AI_ID, PLAYER_ID, pickAiCard, chooseAiAction } from '../app/js/ai.js';
-import { defaultProfile, openAllRipsForProfile, openRipForProfile } from '../app/js/profile.js';
+import { defaultProfile, normalizeProfile, openAllRipsForProfile, openRipForProfile } from '../app/js/profile.js';
 import {
   claimUsername,
   createRoom,
@@ -26,6 +26,7 @@ import {
   pickCard,
   simulateOnlineBattle,
   specialGrant,
+  usernameKey,
 } from '../app/js/online-core.js';
 import { clearOnlineIdentity, createOnlineClient, isSpecialUsername } from '../app/js/online.js';
 import { memoryStorage } from '../app/js/storage.js';
@@ -121,7 +122,7 @@ test('the four band cards exist with 3939 attack, 3939 health, a real 256x256 ph
   assert.equal(RARITY_INFO.untouchable.label, 'Untouchable');
 
   const sw = readFileSync(path.join(root, 'app', 'sw.js'), 'utf8');
-  assert.ok(sw.includes('daily-rip-web-v39'), 'new offline cache version');
+  assert.ok(sw.includes('daily-rip-web-v40'), 'new offline cache version');
   assert.ok(sw.includes('images/cards/freddie-mercury.jpg'), 'Freddie photo is cached');
 
   for (const member of BAND) {
@@ -356,16 +357,35 @@ test('online rooms: other players cannot pick any band card; Freddie_Mercury can
   await claimUsername(store, 'Ani', { now: T0 });
   await claimUsername(store, 'Bob', { now: T0 });
   await claimUsername(store, 'Freddie_Mercury', { now: T0 });
+  // Each test player owns at least 3 normal cards for a 3v3 team.
+  const teamCards = ['nibbles-sock-goblin', 'mochi-moth', 'pebble-penguin', 'abyss-dragon', 'dust-bunny', 'candy-crab'];
+  for (const name of ['Ani', 'Bob', 'Freddie_Mercury']) {
+    await store.putProgress(
+      usernameKey(name),
+      normalizeProfile({ collection: Object.fromEntries(teamCards.map((id) => [id, 1])) }),
+      T0,
+    );
+  }
 
   // Other players are refused for every special card, as host or as guest.
   for (const id of SPECIAL_CARD_IDS) {
     const room = await createRoom(store, { name: 'Ani', now: T0 + 100, rng: seededRng(1) });
     const joined = await joinRoom(store, { code: room.code, name: 'Bob', now: T0 + 1000, rng: seededRng(2) });
     assert.equal(joined.ok, true);
-    const refusedHost = await pickCard(store, { code: room.code, token: room.token, cardId: id, now: T0 + 2000 });
+    const refusedHost = await pickCard(store, {
+      code: room.code,
+      token: room.token,
+      cardIds: [id, 'nibbles-sock-goblin', 'mochi-moth'],
+      now: T0 + 2000,
+    });
     assert.equal(refusedHost.ok, false);
     assert.equal(refusedHost.error, 'bad_card', `Ani cannot pick ${id}`);
-    const refusedGuest = await pickCard(store, { code: room.code, token: joined.token, cardId: id, now: T0 + 2500 });
+    const refusedGuest = await pickCard(store, {
+      code: room.code,
+      token: joined.token,
+      cardIds: [id, 'abyss-dragon', 'dust-bunny'],
+      now: T0 + 2500,
+    });
     assert.equal(refusedGuest.ok, false);
     assert.equal(refusedGuest.error, 'bad_card', `Bob cannot pick ${id}`);
   }
@@ -386,16 +406,16 @@ test('online rooms: other players cannot pick any band card; Freddie_Mercury can
     const picked = await pickCard(store, {
       code: freddieRoom.code,
       token: freddieRoom.token,
-      cardId: member.id,
+      cardIds: [member.id, 'nibbles-sock-goblin', 'mochi-moth'],
       now: T0 + 5000 + seed,
       rng: seededRng(seed++),
     });
     assert.equal(picked.ok, true, `Freddie_Mercury can pick ${member.id}`);
-    assert.equal(picked.picks.host, member.id);
+    assert.equal(picked.picks.host[0], member.id);
     const friendPick = await pickCard(store, {
       code: freddieRoom.code,
       token: friend.token,
-      cardId: 'abyss-dragon',
+      cardIds: ['abyss-dragon', 'dust-bunny', 'candy-crab'],
       now: T0 + 6000 + seed,
       rng: seededRng(seed++),
     });

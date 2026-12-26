@@ -16,7 +16,7 @@
 //   POST /api/rooms                     { name }                 -> { code, token, role }
 //   POST /api/rooms/join                { code, name }           -> { code, token, role }
 //   GET  /api/rooms?code=..&token=..    room state for that player
-//   POST /api/rooms/pick                { code, token, cardId }
+//   POST /api/rooms/pick                { code, token, cardIds: [a, b, c] }  (3v3 team, in fight order)
 //   POST /api/rooms/leave               { code, token }
 //   POST /api/rooms/reward              { code, token }          -> reward, once, winner only
 //   GET  /api/friends?token=..          -> { ok, friends, invites }
@@ -54,7 +54,7 @@ import {
   getCard,
   isSpecialCard,
 } from './cards.js';
-import { BATTLE_REWARD, applyAction, createBattle, dayKey } from './game.js';
+import { BATTLE_REWARD, MAX_BATTLE_TURNS, applyAction, createBattle, dayKey } from './game.js';
 import { chooseAiAction } from './ai.js';
 import { collectionRows, mergeProfiles, normalizeProfile } from './profile.js';
 import { MAX_LEVEL, MAX_STAGE, battleCard, canUpgrade, evolvedName } from './upgrade.js';
@@ -129,8 +129,10 @@ export const ERROR_MESSAGES = {
   not_in_room: 'You are not in this room any more.',
   waiting: 'Wait for your friend to join first.',
   already_started: 'The battle has already started.',
-  already_picked: 'You already picked a card.',
-  bad_card: 'Pick one of your own cards.',
+  already_picked: 'You already confirmed your team.',
+  bad_card: 'Pick 3 of your own cards.',
+  bad_team: 'Pick 3 different cards for your team.',
+  need_three_cards: 'You need 3 cards to fight online. Open rips to get more cards.',
   not_finished: 'The battle is not over yet.',
   room_closed: 'Your friend left the room.',
   friend_self: 'You cannot add yourself as a friend.',
@@ -1713,70 +1715,256 @@ export async function saveAccountProgress(
 // Battle simulation (same rules and computer logic as the normal battle)
 // ---------------------------------------------------------------------------
 
+export const ONLINE_TEAM_SIZE = 3;
+
+/** Normalise one side of an online fight: a 3-card team, or one card for old callers. */
+function teamEntries(side) {
+  if (side && Array.isArray(side.team) && side.team.length > 0) {
+    return side.team.map((entry) => {
+      const cardId = typeof entry === 'string' ? entry : (entry && (entry.cardId || entry.id));
+      const card = entry && entry.card && entry.card.id === cardId ? entry.card : getCard(cardId);
+      if (!card) throw new Error('Unknown card in online battle');
+      return { cardId, card };
+    });
+  }
+  const cardId = side && side.cardId;
+  const card = side && side.card && side.card.id === cardId ? side.card : getCard(cardId);
+  if (!card) throw new Error('Unknown card in online battle');
+  return [{ cardId, card }];
+}
+
+/** A fresh fighter side for a card that just came in (used for the switch replay step). */
+function switchSide(role, name, entry) {
+  return {
+    user_id: role,
+    name,
+    card_id: entry.cardId,
+    card: { ...entry.card },
+    hp: entry.card.health,
+    max_hp: entry.card.health,
+    boost: 0,
+    shield: 0,
+    skip: false,
+    ability_used: false,
+  };
+}
+
+/**
+ * Simulate a 3v3 online team fight.
+ * Card 1 of each side starts. When a card is knocked out, the next card on that
+ * side comes in at full health, and the surviving card keeps its remaining HP.
+ * The side with cards left when the other side runs out wins.
+ * The normal battle rules and the normal computer moves are used for every action.
+ */
 export function simulateOnlineBattle({ host, guest, now = Date.now(), rng = Math.random }) {
-  // Use the real card from each player's collection (level and evolved form)
-  // when it is given, else the catalog card.
-  const hostCard = host.card && host.card.id === host.cardId ? host.card : getCard(host.cardId);
-  const guestCard = guest.card && guest.card.id === guest.cardId ? guest.card : getCard(guest.cardId);
-  if (!hostCard || !guestCard) throw new Error('Unknown card in online battle');
-  const battle = createBattle({
-    id: `online-${now}`,
-    channelId: null,
-    challenger: { userId: 'host', name: host.name, card: hostCard },
-    opponent: { userId: 'guest', name: guest.name, card: guestCard },
-    now: new Date(now),
-  });
-
+  const hostTeam = teamEntries(host);
+  const guestTeam = teamEntries(guest);
+  const names = { host: host.name, guest: guest.name };
+  const teams = { host: hostTeam.map((entry) => entry.cardId), guest: guestTeam.map((entry) => entry.cardId) };
   const steps = [];
+  const log = [];
+  const duels = [];
+  let hostIndex = 0;
+  let guestIndex = 0;
+  // The survivor carries its remaining HP and ability use into the next fight.
+  const carry = { host: null, guest: null };
+  let turn = 'host';
+  let winnerRole = null;
+  let draw = false;
+  const maxTurns = MAX_BATTLE_TURNS * Math.max(hostTeam.length, guestTeam.length) + 30;
   let guard = 0;
-  while (battle.status === 'active' && guard < MAX_BATTLE_STEPS) {
-    const actor = battle.turn;
-    const action = chooseAiAction(battle, actor, ONLINE_DIFFICULTY, rng);
-    let result = applyAction(battle, actor, action);
-    if (!result.ok) result = applyAction(battle, actor, 'attack');
-    steps.push({
-      actor,
-      action: result.ok ? action : 'attack',
-      events: result.events,
-      turn: battle.turn,
-      status: battle.status,
-      winner: battle.winner_id,
-      players: clone(battle.players),
+
+  while (!winnerRole && !draw && guard < maxTurns) {
+    const hostEntry = hostTeam[hostIndex];
+    const guestEntry = guestTeam[guestIndex];
+    if (!hostEntry || !guestEntry) break;
+    const bout = createBattle({
+      id: `online-${now}-${duels.length}`,
+      channelId: null,
+      challenger: { userId: 'host', name: host.name, card: hostEntry.card },
+      opponent: { userId: 'guest', name: guest.name, card: guestEntry.card },
+      now: new Date(now),
     });
-    guard += 1;
+    if (carry.host) {
+      bout.players.host.hp = Math.min(bout.players.host.max_hp, Math.max(1, carry.host.hp));
+      bout.players.host.ability_used = Boolean(carry.host.abilityUsed);
+    }
+    if (carry.guest) {
+      bout.players.guest.hp = Math.min(bout.players.guest.max_hp, Math.max(1, carry.guest.hp));
+      bout.players.guest.ability_used = Boolean(carry.guest.abilityUsed);
+    }
+    bout.turn = turn;
+    let boutDone = false;
+
+    while (!boutDone && !winnerRole && !draw && guard < maxTurns) {
+      const actor = bout.turn;
+      const foeRole = actor === 'host' ? 'guest' : 'host';
+      let action = chooseAiAction(bout, actor, ONLINE_DIFFICULTY, rng);
+      let result = applyAction(bout, actor, action);
+      if (!result.ok) {
+        action = 'attack';
+        result = applyAction(bout, actor, action);
+      }
+      guard += 1;
+      // The normal battle win/draw lines are replaced by team lines below.
+      const events = result.events.filter(
+        (line) => !String(line).startsWith('🏆 ') && !String(line).startsWith('⚖️ '),
+      );
+      const players = clone(bout.players);
+      const mySide = bout.players[actor];
+      const foeSide = bout.players[foeRole];
+      const myEntry = actor === 'host' ? hostEntry : guestEntry;
+      const foeEntry = foeRole === 'host' ? hostEntry : guestEntry;
+
+      if (foeSide.hp <= 0) {
+        duels.push({
+          winnerRole: actor,
+          winnerName: names[actor],
+          winnerCardId: myEntry.cardId,
+          winnerCardName: myEntry.card.name,
+          loserRole: foeRole,
+          loserName: names[foeRole],
+          loserCardId: foeEntry.cardId,
+          loserCardName: foeEntry.card.name,
+        });
+        events.push(
+          `💥 ${foeEntry.card.emoji} ${foeEntry.card.name} is knocked out! ${myEntry.card.emoji} ${myEntry.card.name} stays in with ${mySide.hp} HP left.`,
+        );
+        if (actor === 'host') carry.host = { hp: mySide.hp, abilityUsed: mySide.ability_used };
+        else carry.guest = { hp: mySide.hp, abilityUsed: mySide.ability_used };
+        if (foeRole === 'host') hostIndex += 1;
+        else guestIndex += 1;
+        const foeRemaining =
+          foeRole === 'host' ? hostTeam.length - hostIndex : guestTeam.length - guestIndex;
+        if (foeRemaining > 0) {
+          const nextEntry = foeRole === 'host' ? hostTeam[hostIndex] : guestTeam[guestIndex];
+          if (foeRole === 'host') carry.host = null;
+          else carry.guest = null;
+          events.push(`➡️ ${names[foeRole]} sends in ${nextEntry.card.emoji} ${nextEntry.card.name}!`);
+          steps.push({
+            actor,
+            action,
+            events,
+            turn: foeRole,
+            status: 'active',
+            winner: null,
+            players,
+          });
+          log.push(...events);
+          const nextPlayers = clone(players);
+          nextPlayers[foeRole] = switchSide(foeRole, names[foeRole], nextEntry);
+          steps.push({
+            actor: null,
+            action: 'switch',
+            events: [],
+            turn: foeRole,
+            status: 'active',
+            winner: null,
+            players: nextPlayers,
+          });
+          turn = foeRole;
+          boutDone = true;
+        } else {
+          winnerRole = actor;
+          events.push(`🏆 ${names[actor]}'s team wins the team battle!`);
+          steps.push({
+            actor,
+            action,
+            events,
+            turn: bout.turn,
+            status: 'finished',
+            winner: actor,
+            players,
+          });
+          log.push(...events);
+          boutDone = true;
+        }
+      } else if (bout.turns >= MAX_BATTLE_TURNS) {
+        draw = true;
+        events.push(
+          `⚖️ Both active cards reached the move limit of ${MAX_BATTLE_TURNS} moves. The team battle is a draw!`,
+        );
+        steps.push({
+          actor,
+          action,
+          events,
+          turn: bout.turn,
+          status: 'finished',
+          winner: null,
+          players,
+        });
+        log.push(...events);
+        boutDone = true;
+      } else {
+        steps.push({
+          actor,
+          action,
+          events,
+          turn: bout.turn,
+          status: 'active',
+          winner: null,
+          players,
+        });
+        log.push(...events);
+      }
+    }
   }
 
-  // Safety net: a battle must always end. The side with more health left wins.
-  if (battle.status === 'active') {
-    const hostSide = battle.players.host;
-    const guestSide = battle.players.guest;
-    const hostRatio = hostSide.hp / Math.max(1, hostSide.max_hp);
-    const guestRatio = guestSide.hp / Math.max(1, guestSide.max_hp);
-    const winner = hostRatio >= guestRatio ? 'host' : 'guest';
-    battle.status = 'finished';
-    battle.winner_id = winner;
-    battle.log.push('⏱️ The battle reached its time limit.');
-    battle.log.push(`🏆 ${battle.players[winner].name} wins the battle!`);
-    steps.push({
-      actor: battle.turn,
-      action: 'pass',
-      events: ['⏱️ The battle reached its time limit.', `🏆 ${battle.players[winner].name} wins the battle!`],
-      turn: battle.turn,
-      status: battle.status,
-      winner,
-      players: clone(battle.players),
-    });
+  // Safety net: a team fight must always end. More cards left wins; then higher HP share.
+  if (!winnerRole && !draw) {
+    const hostLeft = hostTeam.length - hostIndex;
+    const guestLeft = guestTeam.length - guestIndex;
+    let winner = null;
+    if (hostLeft !== guestLeft) winner = hostLeft > guestLeft ? 'host' : 'guest';
+    else if (hostLeft > 0) {
+      const last = steps.length > 0 ? steps[steps.length - 1] : null;
+      const hostSide = last && last.players && last.players.host;
+      const guestSide = last && last.players && last.players.guest;
+      const hostShare = hostSide ? hostSide.hp / Math.max(1, hostSide.max_hp) : 0;
+      const guestShare = guestSide ? guestSide.hp / Math.max(1, guestSide.max_hp) : 0;
+      winner = hostShare >= guestShare ? 'host' : 'guest';
+    }
+    if (winner) {
+      winnerRole = winner;
+      const line = `⏱️ The battle reached its time limit. ${names[winner]}'s team wins!`;
+      const prev = steps.length > 0 ? steps[steps.length - 1] : null;
+      const finalStep = {
+        actor: null,
+        action: 'pass',
+        events: [line],
+        turn: prev ? prev.turn : 'host',
+        status: 'finished',
+        winner,
+        players: prev ? clone(prev.players) : null,
+      };
+      steps.push(finalStep);
+      log.push(line);
+    } else {
+      draw = true;
+      const line = '⚖️ The team battle reached its time limit. It is a draw!';
+      const prev = steps.length > 0 ? steps[steps.length - 1] : null;
+      steps.push({
+        actor: null,
+        action: 'pass',
+        events: [line],
+        turn: prev ? prev.turn : 'host',
+        status: 'finished',
+        winner: null,
+        players: prev ? clone(prev.players) : null,
+      });
+      log.push(line);
+    }
   }
 
-  // A draw (both cards Untouchable, move limit reached) has winnerRole null.
-  const winnerRole = battle.winner_id;
   return {
     steps,
-    log: battle.log,
+    log,
+    duels,
     winnerRole,
-    winnerName: winnerRole ? battle.players[winnerRole].name : null,
+    winnerName: winnerRole ? names[winnerRole] : null,
     draw: winnerRole === null,
-    cards: { host: host.cardId, guest: guest.cardId },
+    cards: { host: teams.host[0], guest: teams.guest[0] },
+    teams,
     finishedAt: now,
   };
 }
@@ -1797,6 +1985,9 @@ function playerView(room, role, now) {
   const me = room.players[role];
   const other = room.players[otherRole] || null;
   const reveal = room.battle != null;
+  const myTeam = Array.isArray(me.team) ? me.team : null;
+  const otherTeam = other && Array.isArray(other.team) ? other.team : null;
+  const myConfirmed = Boolean(me.confirmed && myTeam);
   return {
     ok: true,
     code: room.code,
@@ -1805,18 +1996,26 @@ function playerView(room, role, now) {
     closedReason: room.closedReason || null,
     closedBy: room.closedBy || null,
     expiresAt: room.expiresAt,
-    you: { name: me.name, picked: Boolean(me.cardId), cardId: reveal ? me.cardId : me.cardId || null },
+    teamSize: ONLINE_TEAM_SIZE,
+    you: {
+      name: me.name,
+      picked: myConfirmed,
+      confirmed: myConfirmed,
+      team: myConfirmed ? myTeam : null,
+      cardId: reveal && myTeam ? myTeam[0] : null,
+    },
     opponent: other
       ? {
           name: other.name,
-          picked: Boolean(other.cardId),
+          picked: Boolean(other.confirmed && otherTeam),
+          confirmed: Boolean(other.confirmed && otherTeam),
           away: Boolean(other.lastSeen) && now - other.lastSeen > AWAY_MS,
         }
       : null,
     picks: reveal
-      ? { [role]: me.cardId, [otherRole]: other.cardId }
-      : me.cardId
-        ? { [role]: me.cardId }
+      ? { [role]: myTeam, [otherRole]: otherTeam }
+      : myConfirmed
+        ? { [role]: myTeam }
         : null,
     battle: room.battle || null,
   };
@@ -1863,7 +2062,9 @@ export async function createRoom(store, { name, now = Date.now(), rng = Math.ran
         role: 'host',
         name: checked.name,
         token: randomToken(rng),
-        cardId: null,
+        team: null,
+        cards: null,
+        confirmed: false,
         lastSeen: now,
         rewarded: false,
       },
@@ -1900,11 +2101,15 @@ export async function joinRoom(store, { code: rawCode, name, now = Date.now(), r
     role: 'guest',
     name: checked.name,
     token: randomToken(rng),
-    cardId: null,
+    team: null,
+    cards: null,
+    confirmed: false,
     lastSeen: now,
     rewarded: false,
   };
   room.status = 'picking';
+  // The pick phase gets a full 10 minutes from the moment the friend joins.
+  room.expiresAt = now + ROOM_TTL_MS;
   await store.putRoom(room);
   return {
     ok: true,
@@ -1923,13 +2128,30 @@ export async function getRoomState(store, { code: rawCode, token, now = Date.now
   const role = findRole(room, token);
   if (!role) return fail('not_in_room');
   room.players[role].lastSeen = now;
+  // While the two players pick or confirm their teams, keep the room open for a reconnect.
+  if (room.status === 'picking') room.expiresAt = Math.max(room.expiresAt, now + ROOM_TTL_MS);
   await store.putRoom(room);
   return playerView(room, role, now);
 }
 
+/** The account's saved collection, with the special cards the service grants to this name. */
+function ownedProfileFor(name, savedProfile) {
+  const profile = normalizeProfile(savedProfile);
+  const collection = { ...profile.collection };
+  for (const id of grantedCardsFor(name)) {
+    if (getCard(id) && !((collection[id] ?? 0) > 0)) collection[id] = 1;
+  }
+  return { ...profile, collection };
+}
+
+/**
+ * Confirm this player's team of 3 cards, in fight order.
+ * The team is locked when sent. When both players confirm, the 3v3 fight runs.
+ * The last confirmed team is also saved on the account (profile.onlineTeam).
+ */
 export async function pickCard(
   store,
-  { code: rawCode, token, cardId, now = Date.now(), rng = Math.random } = {},
+  { code: rawCode, token, cardIds, cardId, now = Date.now(), rng = Math.random } = {},
 ) {
   const loaded = await loadRoom(store, rawCode, now);
   if (loaded.error) return fail(loaded.error);
@@ -1941,33 +2163,55 @@ export async function pickCard(
   if (room.status !== 'picking') return fail('already_started');
 
   const me = room.players[role];
-  if (me.cardId) return fail('already_picked');
-  const card = getCard(cardId);
-  if (!card) return fail('bad_card');
-  // Only Freddie_Mercury can fight with the Untouchable band cards, and only
-  // Sushi can fight with the loser card.
-  if (card.rarity === 'untouchable' && !isFreddieUsername(me.name)) return fail('bad_card');
-  if (card.id === SUSHI_CARD_ID && !isSushiUsername(me.name)) return fail('bad_card');
+  if (me.confirmed) return fail('already_picked');
 
-  me.cardId = card.id;
+  const savedRow = await store.getProgress(usernameKey(me.name));
+  const savedProfile = normalizeProfile(savedRow ? savedRow.profile : null);
+  const ownedProfile = ownedProfileFor(me.name, savedProfile);
+  const ownedCount = CARDS.filter((card) => (ownedProfile.collection[card.id] ?? 0) > 0).length;
+  if (ownedCount < ONLINE_TEAM_SIZE) return fail('need_three_cards');
+
+  // Accept a 3-card array only. The old single-card request is refused with a plain message.
+  const rawTeam = Array.isArray(cardIds) ? cardIds : Array.isArray(cardId) ? cardId : null;
+  if (!rawTeam || rawTeam.length !== ONLINE_TEAM_SIZE) return fail('bad_team');
+  const team = rawTeam.map((id) => (typeof id === 'string' ? id : ''));
+  if (new Set(team).size !== ONLINE_TEAM_SIZE) return fail('bad_team');
+
+  const cards = [];
+  for (const id of team) {
+    const card = getCard(id);
+    if (!card) return fail('bad_team');
+    // Only Freddie_Mercury can fight with the Untouchable band cards, and only
+    // Sushi can fight with the loser card.
+    if (card.rarity === 'untouchable' && !isFreddieUsername(me.name)) return fail('bad_card');
+    if (card.id === SUSHI_CARD_ID && !isSushiUsername(me.name)) return fail('bad_card');
+    if (!((ownedProfile.collection[card.id] ?? 0) > 0)) return fail('bad_card');
+    cards.push(card);
+  }
+
+  const opponentRole = role === 'host' ? 'guest' : 'host';
+  if (!room.players[opponentRole]) return fail('waiting');
+
+  me.team = team;
+  me.cards = team.map((id) => battleCard(ownedProfile, id));
+  me.confirmed = true;
   me.lastSeen = now;
-  // The real battle card comes from this account's saved progress on the
-  // service: level, evolved form and stats. A player cannot fake a level.
-  const saved = await store.getProgress(usernameKey(me.name));
-  me.card = battleCard(saved ? saved.profile : null, card.id);
+  room.expiresAt = Math.max(room.expiresAt, now + ROOM_TTL_MS);
 
-  if (room.players.host.cardId && room.players.guest.cardId) {
+  // Save the last team choice on the account, so it is ready next time.
+  const nextSaved = { ...savedProfile, onlineTeam: [...team] };
+  if (JSON.stringify(nextSaved.onlineTeam) !== JSON.stringify(savedProfile.onlineTeam)) {
+    await store.putProgress(usernameKey(me.name), nextSaved, now);
+  }
+
+  if (room.players.host.confirmed && room.players.guest.confirmed) {
+    const makeSide = (player) => ({
+      name: player.name,
+      team: player.team.map((id, index) => ({ cardId: id, card: player.cards[index] })),
+    });
     room.battle = simulateOnlineBattle({
-      host: {
-        name: room.players.host.name,
-        cardId: room.players.host.cardId,
-        card: room.players.host.card,
-      },
-      guest: {
-        name: room.players.guest.name,
-        cardId: room.players.guest.cardId,
-        card: room.players.guest.card,
-      },
+      host: makeSide(room.players.host),
+      guest: makeSide(room.players.guest),
       now,
       rng,
     });
@@ -3253,7 +3497,7 @@ export async function handleOnlineRequest(request, store, options = {}) {
       const result = await pickCard(store, {
         code: body.code,
         token: body.token,
-        cardId: body.cardId,
+        cardIds: body.cardIds,
         now,
         rng,
       });

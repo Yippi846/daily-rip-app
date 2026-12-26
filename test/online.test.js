@@ -18,8 +18,10 @@ import {
   normalizeRoomCode,
   pickCard,
   simulateOnlineBattle,
+  usernameKey,
   validateUsername,
 } from '../app/js/online-core.js';
+import { normalizeProfile } from '../app/js/profile.js';
 import {
   ONLINE_MESSAGES,
   ONLINE_STORAGE_KEY,
@@ -35,10 +37,23 @@ import { seededRng } from './helpers.js';
 
 const T0 = Date.UTC(2026, 4, 10, 12, 0, 0);
 
+// Cards owned by the test players: enough for any 3-card team used below.
+const OWNED_CARDS = [
+  'nibbles-sock-goblin', 'mochi-moth', 'pebble-penguin', 'knight-owl',
+  'abyss-dragon', 'dust-bunny', 'candy-crab', 'star-whale',
+  'crumpet-corgi', 'ember-fox', 'moss-golem', 'copper-fish', 'pearl-parrot',
+];
+
+async function giveCards(store, name, ids = OWNED_CARDS) {
+  await store.putProgress(usernameKey(name), normalizeProfile({ collection: Object.fromEntries(ids.map((id) => [id, 1])) }), T0);
+}
+
 async function setupRoom(names = ['Ani', 'Bob']) {
   const store = memoryStore();
   await claimUsername(store, names[0], { now: T0 });
   await claimUsername(store, names[1], { now: T0 });
+  await giveCards(store, names[0]);
+  await giveCards(store, names[1]);
   const created = await createRoom(store, { name: names[0], now: T0, rng: seededRng(1) });
   assert.equal(created.ok, true);
   const joined = await joinRoom(store, { code: created.code, name: names[1], now: T0 + 1000, rng: seededRng(2) });
@@ -165,78 +180,105 @@ test('room expiry: an old code can no longer be joined or polled', async () => {
   assert.equal(poll.error, 'expired');
 });
 
-test('both players join, pick a card, see both cards and the battle runs', async () => {
+test('both players join, confirm a team of 3, see both teams and the 3v3 fight runs', async () => {
   const { store, created, joined } = await setupRoom(['Ani', 'Bob']);
 
   const hostState = await getRoomState(store, { code: created.code, token: created.token, now: T0 + 2000 });
   assert.equal(hostState.ok, true);
   assert.equal(hostState.status, 'picking');
   assert.equal(hostState.you.name, 'Ani');
+  assert.equal(hostState.you.confirmed, false);
+  assert.equal(hostState.you.team, null);
   assert.equal(hostState.opponent.name, 'Bob');
+  assert.equal(hostState.opponent.confirmed, false);
   assert.equal(hostState.picks, null);
+  assert.equal(hostState.teamSize, 3);
 
-  // Host picks: nothing is revealed yet.
-  const hostCard = CARDS[0];
-  const guestCard = CARDS.find((card) => card.id === 'knight-owl');
+  const hostTeam = ['nibbles-sock-goblin', 'pebble-penguin', 'candy-crab'];
+  const guestTeam = ['knight-owl', 'dust-bunny', 'mochi-moth'];
+
+  // Host confirms a team: nothing is revealed to the guest yet, and no fight starts.
   const afterHostPick = await pickCard(store, {
     code: created.code,
     token: created.token,
-    cardId: hostCard.id,
+    cardIds: hostTeam,
     now: T0 + 3000,
   });
   assert.equal(afterHostPick.ok, true);
   assert.equal(afterHostPick.status, 'picking');
-  assert.equal(afterHostPick.picks[hostCard.id ? 'host' : 'host'], hostCard.id);
-  assert.equal(afterHostPick.you.cardId, hostCard.id);
-  assert.equal(afterHostPick.opponent.cardId, undefined);
-  assert.equal(afterHostPick.opponent.picked, false);
+  assert.deepEqual(afterHostPick.picks, { host: hostTeam });
+  assert.deepEqual(afterHostPick.you.team, hostTeam);
+  assert.equal(afterHostPick.you.confirmed, true);
+  assert.equal(afterHostPick.you.cardId, null, 'the team stays hidden until both confirm');
+  assert.equal(afterHostPick.opponent.confirmed, false);
   assert.equal(afterHostPick.battle, null);
 
-  // Host cannot pick twice.
+  // The last team choice is saved on the host account.
+  const savedHost = await store.getProgress(usernameKey('Ani'));
+  assert.deepEqual(savedHost.profile.onlineTeam, hostTeam);
+
+  // Host cannot confirm twice.
   const twice = await pickCard(store, {
     code: created.code,
     token: created.token,
-    cardId: guestCard.id,
+    cardIds: guestTeam,
     now: T0 + 3100,
   });
   assert.equal(twice.ok, false);
   assert.equal(twice.error, 'already_picked');
 
-  // Guest picks: the battle is simulated with the same rules and AI logic.
+  // Guest still sees no host team before confirming.
+  const guestBefore = await getRoomState(store, { code: created.code, token: joined.token, now: T0 + 3200 });
+  assert.equal(guestBefore.opponent.confirmed, true);
+  assert.equal(guestBefore.picks, null);
+  assert.equal(guestBefore.opponent.team, undefined);
+
+  // Guest confirms: the 3v3 fight is simulated with the same rules and AI logic.
   const afterGuestPick = await pickCard(store, {
     code: created.code,
     token: joined.token,
-    cardId: guestCard.id,
+    cardIds: guestTeam,
     now: T0 + 4000,
     rng: seededRng(5),
   });
   assert.equal(afterGuestPick.ok, true);
   assert.equal(afterGuestPick.status, 'finished');
-  assert.deepEqual(afterGuestPick.picks, { guest: guestCard.id, host: hostCard.id });
-  assert.equal(afterGuestPick.battle.cards.host, hostCard.id);
-  assert.equal(afterGuestPick.battle.cards.guest, guestCard.id);
+  assert.deepEqual(afterGuestPick.picks, { guest: guestTeam, host: hostTeam });
+  assert.deepEqual(afterGuestPick.battle.teams, { host: hostTeam, guest: guestTeam });
+  assert.equal(afterGuestPick.battle.cards.host, hostTeam[0]);
+  assert.equal(afterGuestPick.battle.cards.guest, guestTeam[0]);
   assert.ok(afterGuestPick.battle.steps.length > 0);
   assert.ok(['host', 'guest'].includes(afterGuestPick.battle.winnerRole));
   assert.equal(afterGuestPick.battle.winnerName, afterGuestPick.battle.winnerRole === 'host' ? 'Ani' : 'Bob');
+  assert.ok(afterGuestPick.battle.duels.length >= 3, 'three or more cards were knocked out');
+  assert.equal(afterGuestPick.battle.duels[0].winnerCardId === hostTeam[0] || afterGuestPick.battle.duels[0].winnerCardId === guestTeam[0], true);
 
-  // Both players see both picks and the same battle result.
+  // Both players see both teams and the same battle result.
   const hostView = await getRoomState(store, { code: created.code, token: created.token, now: T0 + 4100 });
   const guestView = await getRoomState(store, { code: created.code, token: joined.token, now: T0 + 4200 });
-  assert.deepEqual(hostView.picks, { host: hostCard.id, guest: guestCard.id });
-  assert.deepEqual(guestView.picks, { guest: guestCard.id, host: hostCard.id });
+  assert.deepEqual(hostView.picks, { host: hostTeam, guest: guestTeam });
+  assert.deepEqual(guestView.picks, { guest: guestTeam, host: hostTeam });
   assert.equal(hostView.battle.winnerRole, guestView.battle.winnerRole);
   assert.equal(hostView.opponent.name, 'Bob');
   assert.equal(guestView.opponent.name, 'Ani');
 
-  // The battle used the normal rules: the loser is at 0 HP and the last step shows the win.
-  const finalStep = afterGuestPick.battle.steps[afterGuestPick.battle.steps.length - 1];
-  const loser = finalStep.players[afterGuestPick.battle.winnerRole === 'host' ? 'guest' : 'host'];
+  // The fight used the normal rules: the losing side has no cards left, its last card is at 0 HP.
+  const battle = afterGuestPick.battle;
+  const finalStep = battle.steps[battle.steps.length - 1];
+  const loserRole = battle.winnerRole === 'host' ? 'guest' : 'host';
   assert.equal(finalStep.status, 'finished');
-  assert.equal(loser.hp, 0);
-  assert.ok(finalStep.events.some((line) => line.includes('wins the battle')));
-  // Cards kept their full health from the catalog.
-  assert.equal(afterGuestPick.battle.steps[0].players.host.max_hp, getCard(hostCard.id).health);
-  assert.equal(afterGuestPick.battle.steps[0].players.guest.max_hp, getCard(guestCard.id).health);
+  assert.equal(finalStep.winner, battle.winnerRole);
+  assert.equal(finalStep.players[loserRole].hp, 0);
+  assert.ok(finalStep.events.some((line) => line.includes("'s team wins")));
+  // The fight starts with card 1 on both sides at full health.
+  const firstStep = battle.steps[0];
+  assert.equal(firstStep.players.host.card_id, hostTeam[0]);
+  assert.equal(firstStep.players.guest.card_id, guestTeam[0]);
+  assert.equal(firstStep.players.host.max_hp, getCard(hostTeam[0]).health);
+  assert.equal(firstStep.players.guest.max_hp, getCard(guestTeam[0]).health);
+  // The guest's confirmed team is also saved on the guest account.
+  const savedGuest = await store.getProgress(usernameKey('Bob'));
+  assert.deepEqual(savedGuest.profile.onlineTeam, guestTeam);
 });
 
 test('online battle uses the normal ability types (heal, boost, shield, stun, drain)', () => {
@@ -278,22 +320,24 @@ test('reward is given once, on a win only, and never to the loser', async () => 
   assert.equal(early.ok, false);
   assert.equal(early.error, 'not_finished');
 
-  // Fixed picks and rng so we know who wins: use strong vs weak and read the result.
+  // Fixed teams and rng so we know who wins: read the result.
   const hostPick = await pickCard(store, {
     code: created.code,
     token: created.token,
-    cardId: 'abyss-dragon',
+    cardIds: ['abyss-dragon', 'star-whale', 'crumpet-corgi'],
     now: T0 + 3000,
   });
   assert.equal(hostPick.ok, true);
+  assert.equal(hostPick.status, 'picking');
   const state = await pickCard(store, {
     code: created.code,
     token: joined.token,
-    cardId: 'dust-bunny',
+    cardIds: ['dust-bunny', 'candy-crab', 'mochi-moth'],
     now: T0 + 4000,
     rng: seededRng(21),
   });
   assert.equal(state.ok, true);
+  assert.equal(state.status, 'finished');
   const winnerRole = state.battle.winnerRole;
   const winnerToken = winnerRole === 'host' ? created.token : joined.token;
   const loserToken = winnerRole === 'host' ? joined.token : created.token;
@@ -335,11 +379,16 @@ test('leaving or disconnecting closes the room and shows a plain message to the 
   // Leaving during a finished battle does not change the result.
   const room2 = await createRoom(store, { name: 'Ani', now: T0 + 7000, rng: seededRng(31) });
   const joined2 = await joinRoom(store, { code: room2.code, name: 'Bob', now: T0 + 7100, rng: seededRng(32) });
-  await pickCard(store, { code: room2.code, token: room2.token, cardId: 'abyss-dragon', now: T0 + 7200 });
+  await pickCard(store, {
+    code: room2.code,
+    token: room2.token,
+    cardIds: ['abyss-dragon', 'star-whale', 'crumpet-corgi'],
+    now: T0 + 7200,
+  });
   await pickCard(store, {
     code: room2.code,
     token: joined2.token,
-    cardId: 'dust-bunny',
+    cardIds: ['dust-bunny', 'candy-crab', 'mochi-moth'],
     now: T0 + 7300,
     rng: seededRng(33),
   });
@@ -361,7 +410,7 @@ test('offline: when the service is not reachable, calls return a plain internet 
     () => client.createRoom('Ani'),
     () => client.joinRoom('ABC123', 'Ani'),
     () => client.getState('ABC123', 'token'),
-    () => client.pickCard('ABC123', 'token', 'star-whale'),
+    () => client.pickCard('ABC123', 'token', ['star-whale', 'mochi-moth', 'dust-bunny']),
     () => client.claimReward('ABC123', 'token'),
   ]) {
     const result = await call();

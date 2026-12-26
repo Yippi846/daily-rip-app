@@ -168,14 +168,30 @@ This project is a port of the rules and the original 19 cards from the Discord b
     and the same card (no Battle again for online battles). Small buttons go back to the battle
     screen or home. On the battle screen, Start battle sits in a sticky bar above the cards.
   - **Pass & Play** – two players on one device with a hand-over screen. No rewards.
-- **Online battles (friends)** – new **Online** tab. It uses the signed-in account name; your
-  friend sees this name in a battle. The name `Freddie_Mercury` gives the four Untouchable band
-  cards to that account. One player taps
-  **Create a code** and sends the 6-character code; the other taps **Join with a code**. Each
-  player picks one card from their own collection, then the battle runs with the same rules and
-  Normal computer logic as a normal battle. A win gives 25 coins and 1 extra rip, once; a loss
-  gives nothing. Rooms expire after 10 minutes. If the service cannot be reached, the Online tab
-  shows "Online play needs internet." and the rest of the game still works.
+- **Online battles (friends, 3 vs 3 team fight)** – the **Online** tab uses the signed-in
+  account name; your friend sees this name in a battle. The name `Freddie_Mercury` gives the
+  four Untouchable band cards to that account. One player taps **Create a code** and sends the
+  6-character code; the other taps **Join with a code**. Friend invites and open lobbies use the
+  same flow. 3 vs 3 is the only online battle mode; there is no 1 vs 1 online option.
+  - **Pick a team**: each player picks 3 of their own cards, in order. The chosen team shows in
+    fight order, with ↑ and ↓ to reorder it and ✕ to remove a card. Tap **Confirm team** to lock
+    it in. Both players must confirm before the fight starts. The last team is saved on the
+    account (`profile.onlineTeam`) and is ready for the next online battle.
+  - **How the fight works**: card 1 of each side starts. When a card is knocked out, the next
+    card on that side comes in at full health. A card that survives keeps its remaining health
+    (and whether its ability was used), so a big first win carries into the next fight. The side
+    with cards left when the other side runs out wins. Moves use the same rules and Normal
+    computer logic as a normal battle.
+  - **Result**: the result screen shows the team score, the usual reward (25 coins and 1 extra
+    rip on a win, once; nothing on a loss) and a **Team fight log** of which card beat which.
+  - **Too few cards**: players with fewer than 3 cards see "You need 3 cards to fight online.
+    Open rips to get more cards." and cannot confirm a team.
+  - **Reconnect**: the open room is saved on the device (`daily-rip-app-online-room-v1`). After a
+    reload or a dropped connection the game rejoins the same room with its room token, shows
+    the locked team again, and plays the fight result when it is ready. While both players pick,
+    the room stays open for reconnects.
+  - Rooms expire after 10 minutes. If the service cannot be reached, the Online tab shows
+    "Online play needs internet." and the rest of the game still works.
 - **Profile** – name, coins, extra rips, battle record (wins, losses, win rate, best streak)
   and a reset button.
 - **Local save** – collection, coins, extra rips, last rip day and battle record are saved on
@@ -322,7 +338,10 @@ An older copy stays on Freebuff Sites at <https://daily-rip-ivlhbq.freebuff.site
   every other name), and creating or signing in to the `Freddie_Mercury` account with a password
   returns `granted` with the four cards. A device that saved the name before 1.10.0 still gets
   all four cards.
-  `POST /api/rooms/pick` refuses any of the four cards for any other username (`bad_card`).
+  `POST /api/rooms/pick` with `{ code, token, cardIds: [a, b, c] }` confirms a 3-card team and
+  refuses any of the four band cards for any other username (`bad_card`); it also refuses a
+  team that is not 3 different owned cards (`bad_team` / `bad_card`) and players with fewer
+  than 3 cards (`need_three_cards`).
   Usernames are unique and permanent, so only one account can ever have the cards.
 - **Address in the apps:** `ONLINE_SERVER` in `app/js/online.js`
   (`https://daily-rip.daily-rip-5e3e69.workers.dev`). The web app calls its own origin on any site
@@ -507,7 +526,7 @@ copies them into the Android and iOS projects. The Windows build uses `assets/ic
 - One free rip of 3 cards per day. The day changes at **00:00 UTC**.
 - Extra rips are used after the free rip, also on the same day. A new day uses the free
   rip first and keeps extra rips.
-- Battles: one card each at full health (normal cards have at least 16 health, so a normal
+- Battles: one card each at full health offline; online friend battles are 3 vs 3 team fights (normal cards have at least 16 health, so a normal
   battle lasts at least 3 turns and most last about 5). **Attack** deals damage; **Use ability** works once
   per battle; **Pass** does nothing. Shield blocks damage first and is used up. Boost adds
   to the next attack only. Stun makes the other card skip its next turn and the user moves
@@ -655,9 +674,15 @@ npm test
   win only and once per win, no cards case, and the rematch button is only on computer results.
 - `test/online.test.js` – username rules and the permanent taken list (other case, trailing
   spaces), username saved once on the device (older versions), 6-character room codes, invalid or wrong code,
-  room full, room expiry, both players pick and see both cards, battle runs with the normal rules
-  and ability types, reward given once on a win only, leaving closes the room, offline message
-  when the service is not reachable, HTTP routes with CORS, D1 store adapter.
+  room full, room expiry, both players confirm a team of 3 and see both teams, the 3v3 fight
+  runs with the normal rules and ability types, reward given once on a win only, leaving closes
+  the room, offline message when the service is not reachable, HTTP routes with CORS, D1 store
+  adapter.
+- `test/team.test.js` – 3v3 team fight: fight order, survivor keeps remaining HP and ability use,
+  new card enters at full HP and moves first after a knock-out, side with cards left wins, duel
+  log, too-few-cards message, team validation (3 different owned cards, no 1v1 request), both
+  players must confirm, last team saved on the account and merged across devices, room reconnect
+  and saved-room helpers, duplicate reward refused, UI/CSS/cache/version hooks.
 - `test/openall.test.js` – available rip count, Rip all with 0, 1 and several rips, rips
   used up, free rip used first, daily limit and 00:00 UTC reset, collection and coins
   update, new vs duplicate counts, battle extra rips, single rip flow unchanged.

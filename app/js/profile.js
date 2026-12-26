@@ -18,6 +18,19 @@ function normalizeVariants(raw) {
   return out;
 }
 
+/** The last online team (up to 3 card ids in fight order). Bad ids are dropped. */
+export function normalizeOnlineTeam(raw) {
+  if (!Array.isArray(raw)) return [];
+  const ids = [];
+  for (const value of raw) {
+    const id = typeof value === 'string' ? value : '';
+    if (!id || ids.includes(id) || !getCard(id)) continue;
+    ids.push(id);
+    if (ids.length === 3) break;
+  }
+  return ids;
+}
+
 export const PROFILE_VERSION = 1;
 
 export function defaultProfile() {
@@ -53,6 +66,8 @@ export function defaultProfile() {
     seasons: {},
     // Story mode chapters cleared, e.g. { cleared: [1, 2] }.
     story: { cleared: [] },
+    // Last online 3v3 team, in fight order, e.g. ['star-whale', 'crystal-owl', 'moss-golem'].
+    onlineTeam: [],
     record: { wins: 0, losses: 0, streak: 0, bestStreak: 0 },
   };
 }
@@ -156,6 +171,7 @@ export function normalizeProfile(raw) {
     onlineWins,
     seasons,
     story: normalizeStory(raw.story),
+    onlineTeam: normalizeOnlineTeam(raw.onlineTeam),
     record: { wins, losses, streak, bestStreak },
   };
 }
@@ -491,6 +507,8 @@ export function mergeProfiles(a, b) {
     onlineWins: Math.max(left.onlineWins, right.onlineWins),
     seasons: mergeSeasons(left.seasons, right.seasons),
     story: mergeStory(left.story, right.story),
+    // The newer save (right) wins when it carries a full team choice.
+    onlineTeam: right.onlineTeam.length === 3 ? right.onlineTeam : left.onlineTeam,
     record: {
       wins: Math.max(left.record.wins, right.record.wins),
       losses: Math.max(left.record.losses, right.record.losses),
