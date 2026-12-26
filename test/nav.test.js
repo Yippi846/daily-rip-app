@@ -73,6 +73,8 @@ test('1.41.0 bar CSS: shorter, black, yellow pill, fits 320px, above overlays', 
   const overlayRule = css.slice(css.indexOf('.overlay {'), css.indexOf('.overlay.hidden'));
   assert.ok(overlayRule.includes('z-index: 40;'));
   assert.ok(css.includes('.nav-fight {') && css.includes('background: #FFD84D;') && css.includes('color: #000;') && css.includes('border-radius: 999px;'));
+  assert.ok(css.includes('height: 48px; min-height: 48px;'), 'yellow Fight pill is a full 48px touch target');
+  assert.ok(css.includes('@media (max-width: 480px)') && css.includes('.nav-fight .nav-icon { display: none !important; }'), 'at 320px the Fight word fits without clipping');
   assert.ok(css.includes('.nav-btn:active, .nav-btn.pressed'));
   assert.ok(css.includes('min-height: 48px;'), 'phone-friendly touch target');
   assert.ok(css.includes('.nav-sheet {') && css.includes('z-index: 49;'));
