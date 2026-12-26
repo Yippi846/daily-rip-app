@@ -628,7 +628,7 @@ test('online teams can use a fused card and keep its nickname on the card snapsh
 // UI hooks and version
 // ---------------------------------------------------------------------------
 
-test('1.37.0 adds the Fusion tab, nickname fields and the new offline cache', () => {
+test('1.38.0 adds the Fusion tab, nickname fields and the new offline cache', () => {
   const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
   const html = read('app/index.html');
   const main = read('app/js/main.js');
@@ -649,14 +649,14 @@ test('1.37.0 adds the Fusion tab, nickname fields and the new offline cache', ()
   assert.ok(main.includes('ct-nick') && main.includes('cf-nick') && main.includes('pc-nick') && main.includes('f-nick'));
   assert.ok(main.includes("case 'ability2'") || main.includes("data-action=\"ability2\""));
   assert.ok(online.includes("call('POST', '/api/fusion'"));
-  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v49';"));
+  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v50';"));
   assert.ok(sw.includes("'js/fusion.js'"));
-  assert.ok(read('app/version.json').includes('1.37.0'));
-  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.37.0'"));
-  assert.ok(read('package.json').includes('"version": "1.37.0"'));
-  assert.ok(read('android/app/build.gradle').includes('versionCode 13700'));
-  assert.ok(read('android/app/build.gradle').includes('versionName "1.37.0"'));
-  assert.ok(read('ios/App/App.xcodeproj/project.pbxproj').includes('CURRENT_PROJECT_VERSION = 13700;'));
-  assert.ok(read('ios/App/App.xcodeproj/project.pbxproj').includes('MARKETING_VERSION = 1.37.0;'));
-  assert.ok(existsSync(path.join(root, 'release-notes', '1.37.0.md')));
+  assert.ok(read('app/version.json').includes('1.38.0'));
+  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.38.0'"));
+  assert.ok(read('package.json').includes('"version": "1.38.0"'));
+  assert.ok(read('android/app/build.gradle').includes('versionCode 13800'));
+  assert.ok(read('android/app/build.gradle').includes('versionName "1.38.0"'));
+  assert.ok(read('ios/App/App.xcodeproj/project.pbxproj').includes('CURRENT_PROJECT_VERSION = 13800;'));
+  assert.ok(read('ios/App/App.xcodeproj/project.pbxproj').includes('MARKETING_VERSION = 1.38.0;'));
+  assert.ok(existsSync(path.join(root, 'release-notes', '1.38.0.md')));
 });

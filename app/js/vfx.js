@@ -146,7 +146,7 @@ function clearFx() {
   rafId = 0;
   if (canvas) canvas.style.display = 'none';
   if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
-    document.querySelectorAll('.vfx-screen-flash, .vfx-coin-pop, .vfx-shine').forEach((node) => node.remove());
+    document.querySelectorAll('.vfx-screen-flash, .vfx-coin-pop, .vfx-shine, .vfx-boss-banner').forEach((node) => node.remove());
   }
 }
 
@@ -416,6 +416,227 @@ export function playCoinPop(delta) {
     if (typeof pop.remove === 'function') pop.remove();
     if (typeof chip.classList.remove === 'function') chip.classList.remove('pulse');
   }, 950);
+}
+
+// ---------------------------------------------------------------------------
+// 1.38.0: boss fight effects
+// ---------------------------------------------------------------------------
+
+function addBodyClass(className, ms) {
+  if (!fxActive() || typeof document === 'undefined' || !document.body || !document.body.classList) return false;
+  document.body.classList.remove(className);
+  void document.body.offsetWidth;
+  document.body.classList.add(className);
+  setTimeout(() => {
+    if (document.body && document.body.classList) document.body.classList.remove(className);
+  }, ms);
+  return true;
+}
+
+/** Shake the whole screen. level: 'normal' or 'hard'. */
+export function playScreenShake(level = 'normal') {
+  if (!fxActive()) return false;
+  const cls = level === 'hard' ? 'vfx-screen-shake-hard' : 'vfx-screen-shake';
+  return addBodyClass(cls, level === 'hard' ? 520 : 380);
+}
+
+function setFxTimeout(fn, ms) {
+  if (typeof setTimeout !== 'function') return;
+  setTimeout(fn, ms);
+}
+
+/**
+ * A boss hit on the boss card: the normal hit plus a stronger burst, a tier
+ * colour flash and a screen shake on heavy hits. All particles go through the
+ * capped spawnBurst, so the total never goes over MAX_PARTICLES.
+ */
+export function playBossHitFx(element, { rarity = 'divine', heavy = false, ko = false, crit = false } = {}) {
+  if (!fxActive() || !element || !element.classList || !element.style) return false;
+  playHitFx(element, { rarity, big: heavy, ko });
+  const fx = fxForRarity(rarity);
+  const point = centerOf(element);
+  if (point) {
+    spawnBurst({
+      x: point.x,
+      y: point.y,
+      color: fx.color,
+      count: heavy ? 16 : 8,
+      power: heavy ? fx.power * 1.8 : fx.power * 1.3,
+      size: heavy ? fx.size * 1.45 : fx.size * 1.1,
+      life: heavy ? 680 : 500,
+    });
+    if (crit) {
+      spawnBurst({
+        x: point.x,
+        y: point.y,
+        color: '#FFD84D',
+        count: 10,
+        power: fx.power * 1.5,
+        size: 3.4,
+        life: 640,
+      });
+    }
+  }
+  if (heavy) {
+    flashScreen(fx.color, crit);
+    playScreenShake('hard');
+  } else if (crit) {
+    flashScreen('#FFD84D', false);
+    playScreenShake('normal');
+  }
+  return true;
+}
+
+/**
+ * Boss attack: the boss card charges up (glow + pull back), then hits the
+ * player card with an impact flash, shake and burst. Returns true when played.
+ * Nothing blocks the screen: total is about 0.6 seconds.
+ */
+export function playBossAttackFx(bossEl, targetEl, { heavy = true } = {}) {
+  if (!fxActive()) return false;
+  const bossOk = bossEl && bossEl.classList && typeof bossEl.classList.add === 'function' && bossEl.style;
+  if (bossOk) {
+    bossEl.style.setProperty('--fx', '#ff4d5a');
+    bossEl.classList.remove('vfx-boss-charge', 'vfx-boss-impact');
+    void bossEl.offsetWidth;
+    bossEl.classList.add('vfx-boss-charge');
+  }
+  addBodyClass('vfx-boss-charge-glow', 420);
+  setFxTimeout(() => {
+    if (bossOk) bossEl.classList.remove('vfx-boss-charge');
+    if (targetEl && targetEl.classList && typeof targetEl.classList.add === 'function' && targetEl.style) {
+      targetEl.style.setProperty('--fx', '#ff4d5a');
+      targetEl.classList.remove('vfx-boss-impact');
+      void targetEl.offsetWidth;
+      targetEl.classList.add('vfx-boss-impact');
+      setFxTimeout(() => {
+        if (typeof targetEl.classList.remove === 'function') targetEl.classList.remove('vfx-boss-impact');
+      }, 520);
+      const point = centerOf(targetEl);
+      if (point) {
+        spawnBurst({
+          x: point.x,
+          y: point.y,
+          color: '#ff4d5a',
+          count: heavy ? 22 : 12,
+          power: heavy ? 6.4 : 4.2,
+          size: heavy ? 4.6 : 3.4,
+          life: 560,
+        });
+        spawnBurst({
+          x: point.x,
+          y: point.y,
+          color: '#FFD84D',
+          count: heavy ? 8 : 4,
+          power: 3.6,
+          size: 3.0,
+          life: 480,
+        });
+      }
+    }
+    flashScreen('#ff4d5a', heavy);
+    playScreenShake(heavy ? 'hard' : 'normal');
+  }, 230);
+  return true;
+}
+
+/** Boss roar: a gold/red pulse on the boss card and a short shake, no hit. */
+export function playBossRoarFx(element) {
+  if (!fxActive()) return false;
+  if (element && element.classList && typeof element.classList.add === 'function' && element.style) {
+    element.style.setProperty('--fx', '#FFD84D');
+    element.classList.remove('vfx-boss-roar');
+    void element.offsetWidth;
+    element.classList.add('vfx-boss-roar');
+    setFxTimeout(() => {
+      if (typeof element.classList.remove === 'function') element.classList.remove('vfx-boss-roar');
+    }, 640);
+    const point = centerOf(element);
+    if (point) {
+      spawnBurst({ x: point.x, y: point.y, color: '#FFD84D', count: 14, power: 3.4, size: 3.6, life: 560 });
+      spawnBurst({ x: point.x, y: point.y, color: '#ff4d5a', count: 8, power: 2.8, size: 3.0, life: 520 });
+    }
+  }
+  addBodyClass('vfx-boss-roar-shake', 420);
+  return true;
+}
+
+/**
+ * Flash the shared boss HP bar when its HP drops a lot in one step.
+ * Returns 'big' (15% or more), 'small' (8% or more) or false.
+ */
+export function playBossHpFlash(barEl, drop, maxHp) {
+  if (!fxActive() || !barEl || !barEl.classList || !barEl.style) return false;
+  const lost = Math.max(0, Number(drop) || 0);
+  const max = Math.max(1, Number(maxHp) || 1);
+  const share = lost / max;
+  if (share < 0.08) return false;
+  const big = share >= 0.15;
+  const cls = big ? 'vfx-hp-drop-big' : 'vfx-hp-drop';
+  barEl.classList.remove('vfx-hp-drop', 'vfx-hp-drop-big');
+  void barEl.offsetWidth;
+  barEl.classList.add(cls);
+  setFxTimeout(() => {
+    if (typeof barEl.classList.remove === 'function') barEl.classList.remove('vfx-hp-drop', 'vfx-hp-drop-big');
+  }, big ? 900 : 640);
+  if (big) {
+    flashScreen('#FFD84D', false);
+    playScreenShake('normal');
+  }
+  return big ? 'big' : 'small';
+}
+
+/** A short victory or defeat banner in the middle of the screen. */
+export function playBossBanner(text, kind = 'win') {
+  if (!fxActive() || typeof document === 'undefined' || !document.body || typeof document.createElement !== 'function') return false;
+  const msg = String(text || '').slice(0, 40);
+  if (!msg) return false;
+  if (typeof document.querySelectorAll === 'function') {
+    document.querySelectorAll('.vfx-boss-banner').forEach((node) => {
+      if (typeof node.remove === 'function') node.remove();
+    });
+  }
+  const banner = document.createElement('div');
+  if (typeof banner.setAttribute !== 'function') return false;
+  banner.className = `vfx-boss-banner vfx-boss-banner-${kind === 'lose' ? 'lose' : 'win'}`;
+  banner.setAttribute('aria-hidden', 'true');
+  banner.textContent = msg;
+  if (typeof document.body.appendChild !== 'function') return false;
+  document.body.appendChild(banner);
+  setFxTimeout(() => {
+    if (typeof banner.remove === 'function') banner.remove();
+  }, 1250);
+  return true;
+}
+
+/**
+ * Extra flourish for big moments. kind: 'crown' (Boss Crown win), 'week'
+ * (weekly boss closing) or 'top3' (top 3 finish). Returns particles spawned.
+ */
+export function playFlourishFx(kind = 'top3') {
+  if (!fxActive()) return 0;
+  const cx = typeof window !== 'undefined' ? (window.innerWidth || 320) / 2 : 160;
+  const cy = typeof window !== 'undefined' ? (window.innerHeight || 560) * 0.42 : 240;
+  let total = 0;
+  if (kind === 'crown') {
+    flashScreen('#FFD84D', true);
+    playScreenShake('normal');
+    total += spawnBurst({ x: cx, y: cy, color: '#FFD84D', count: 36, power: 6.2, size: 5.0, life: 820 });
+    total += spawnBurst({ x: cx, y: cy, color: '#ff4d5a', count: 18, power: 4.6, size: 4.0, life: 720 });
+    total += spawnBurst({ x: cx, y: cy, color: '#ffffff', count: 12, power: 5.2, size: 3.2, life: 680 });
+    playBossBanner('👑 BOSS CROWN!', 'win');
+  } else if (kind === 'week') {
+    flashScreen('#FFD84D', true);
+    playScreenShake('hard');
+    total += spawnBurst({ x: cx, y: cy, color: '#FFD84D', count: 40, power: 6.4, size: 4.8, life: 820 });
+    total += spawnBurst({ x: cx - 70, y: cy + 20, color: '#ff4d5a', count: 18, power: 4.8, size: 4.0, life: 700 });
+    total += spawnBurst({ x: cx + 70, y: cy + 20, color: '#2ee6c5', count: 18, power: 4.8, size: 4.0, life: 700 });
+  } else {
+    flashScreen('#f1c40f', false);
+    total += spawnBurst({ x: cx, y: cy, color: '#f1c40f', count: 24, power: 5.0, size: 4.2, life: 720 });
+    total += spawnBurst({ x: cx, y: cy, color: '#ffffff', count: 10, power: 4.2, size: 3.2, life: 620 });
+  }
+  return total;
 }
 
 // Story chapter title markup. CSS fades it in at the start of each chapter.

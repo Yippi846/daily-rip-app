@@ -78,6 +78,8 @@ export function defaultProfile() {
     story: { cleared: [], choice: null },
     // Last online 3v3 team, in fight order, e.g. ['star-whale', 'crystal-owl', 'moss-golem'].
     onlineTeam: [],
+    // Sound switch for the short sound effects. On by default.
+    sound: true,
     record: { wins: 0, losses: 0, streak: 0, bestStreak: 0 },
   };
 }
@@ -199,6 +201,7 @@ export function normalizeProfile(raw) {
     seasons,
     story: normalizeStory(raw.story),
     onlineTeam: normalizeOnlineTeam(raw.onlineTeam, fusions),
+    sound: raw.sound !== false,
     record: { wins, losses, streak, bestStreak },
   };
 }
@@ -556,6 +559,8 @@ export function mergeProfiles(a, b) {
     story: mergeStory(left.story, right.story),
     // The newer save (right) wins when it carries a full team choice.
     onlineTeam: right.onlineTeam.length === 3 ? right.onlineTeam : left.onlineTeam,
+    // The newer save (right) wins for the Sound switch, so turning it off or on syncs.
+    sound: right.sound,
     record: {
       wins: Math.max(left.record.wins, right.record.wins),
       losses: Math.max(left.record.losses, right.record.losses),

@@ -430,17 +430,17 @@ test('new cards work with fusion, nicknames and the unchanged Sushi/special rule
   }
 });
 
-test('1.37.0 version, offline cache and release notes cover batch 3', () => {
-  assert.equal(read('app/version.json').includes('1.37.0'), true);
-  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.37.0'"));
-  assert.ok(read('package.json').includes('"version": "1.37.0"'));
-  assert.ok(read('android/app/build.gradle').includes('versionCode 13700'));
-  assert.ok(read('android/app/build.gradle').includes('versionName "1.37.0"'));
+test('1.38.0 version, offline cache and release notes cover batch 3', () => {
+  assert.equal(read('app/version.json').includes('1.38.0'), true);
+  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.38.0'"));
+  assert.ok(read('package.json').includes('"version": "1.38.0"'));
+  assert.ok(read('android/app/build.gradle').includes('versionCode 13800'));
+  assert.ok(read('android/app/build.gradle').includes('versionName "1.38.0"'));
   const ios = read('ios/App/App.xcodeproj/project.pbxproj');
-  assert.equal((ios.match(/CURRENT_PROJECT_VERSION = 13700;/g) || []).length, 2);
-  assert.equal((ios.match(/MARKETING_VERSION = 1\.37\.0;/g) || []).length, 2);
+  assert.equal((ios.match(/CURRENT_PROJECT_VERSION = 13800;/g) || []).length, 2);
+  assert.equal((ios.match(/MARKETING_VERSION = 1\.38\.0;/g) || []).length, 2);
   const sw = read('app/sw.js');
-  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v49';"));
+  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v50';"));
   const notes = read('release-notes/1.36.0.md');
   for (const text of ['1,500', '#1581', '#3080', '3,080', 'daily-rip-web-v48', '20 new creatures']) {
     assert.ok(notes.includes(text), `release notes mention ${text}`);
@@ -456,7 +456,7 @@ test('1.37.0 version, offline cache and release notes cover batch 3', () => {
   const lb = read('app/js/leaderboard.js');
   assert.ok(lb.includes('out of 3080'));
   const readme = read('README.md');
-  for (const text of ['3080 normal creature cards', '#1581 to #3080', '830 Common', 'daily-rip-web-v49', 'test/batch3.test.js']) {
+  for (const text of ['3080 normal creature cards', '#1581 to #3080', '830 Common', 'daily-rip-web-v50', 'test/batch3.test.js']) {
     assert.ok(readme.includes(text), `README mentions ${text}`);
   }
 });

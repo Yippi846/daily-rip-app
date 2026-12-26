@@ -662,7 +662,7 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-417 tests with Node's built-in test runner:
+424 tests with Node's built-in test runner:
 
 - `test/cards.test.js` – 3080 normal cards plus the 4 special band cards, 1 joke card and 1 season reward card
   (3086 total), all 3080 normal cards valid, unique and inside their rarity attack, health and
@@ -735,8 +735,13 @@ npm test
 - `test/vfx.test.js` – light visual effects: tier colours, high-tier screen flash, bigger bursts
   for rarer pulls, big-hit rule, capped canvas particles, Effects switch default and saving,
   reduced motion, battle hit/KO, rip and bulk best-card hooks, evolve/ascend flash, coin pop,
-  story title fade-in, CSS hooks, no video files, 1.34.0 cache and version hooks. The Mire Jaguar base picture was repainted by hand into tools/fresh_art/jaguar.jpg, and all four forms were rebuilt from it.
-- `test/boss.test.js` – weekly boss battle: UTC week boundaries, boss pick from the high tiers and weekly change, big HP and moves, fight simulation, ranking and rewards (Boss Crown for 1st, coins for top 3 and all who joined), server checks (5 free tries, buy tries, team check, rate limit, one reward per player), shared HP pool, week close at 0 HP and at week end, D1 tables, Boss tab UI hooks, cache v49 and version 1.37.0.
+  story title fade-in, CSS hooks, no video files, 1.34.0 cache and version hooks.
+- `test/sfx.test.js` – 1.38.0 sound effects and boss VFX: 16 WAV clips (16 kHz mono, under 1 s,
+  total under 400 KB), sound list and files, Sound switch default on and saved in the profile,
+  no audio before a tap, sounds on the matching actions, boss shake / tier burst / HP flash /
+  charge + impact / banner / flourishes, effects-off and reduced-motion hooks, cache v50 and
+  version 1.38.0. The Mire Jaguar base picture was repainted by hand into tools/fresh_art/jaguar.jpg, and all four forms were rebuilt from it.
+- `test/boss.test.js` – weekly boss battle: UTC week boundaries, boss pick from the high tiers and weekly change, big HP and moves, fight simulation, ranking and rewards (Boss Crown for 1st, coins for top 3 and all who joined), server checks (5 free tries, buy tries, team check, rate limit, one reward per player), shared HP pool, week close at 0 HP and at week end, D1 tables, Boss tab UI hooks, cache v50 and version 1.38.0.
 - `test/team.test.js` – 3v3 team fight: fight order, survivor keeps remaining HP and ability use,
   new card enters at full HP and moves first after a knock-out, side with cards left wins, duel
   log, too-few-cards message, team validation (3 different owned cards, no 1v1 request), both
@@ -886,3 +891,5 @@ public domain in the United States for Roger Taylor (see the credits above).
 1.36.0 adds 1,500 new normal cards (#1581 to #3080), taking the normal set to 3,080 (Common 830, Rare 800, Epic 660, Legendary 370, Mythic 140, Ancient 105, Celestial 90, Divine 85). Every new card has its own name, ability, Stage 2 and Stage 3 names, an Ascended name and four 256x256 JPEG pictures; the offline cache is `daily-rip-web-v48`; 20 new creatures are painted and the rest reuse the painted art of the same animal. Existing cards, moves, numbers, saves, story opponents and fusion/nickname rules stay the same. Tests are in `test/batch3.test.js`.
 
 1.37.0 adds the weekly boss battle: one shared boss each UTC week (Monday 00:00 UTC to Sunday 23:59 UTC) picked from the high tiers (Divine, Celestial, Ancient, Mythic) with its own name, Ascended look, big HP pool and two named moves. Players fight with a team of 3 owned cards under the normal 3v3 rules; the server simulates the fight, takes the damage from one shared HP pool in D1 and pays the rewards once per player per week. 5 free tries per day plus up to 5 more for 50 coins each. The top damage dealer wins the Boss Crown card (Boss rarity, untradable, outside the 3,080 card count, hidden until won), the top 3 get extra coins (300 / 150 / 75) and everyone who joined gets 25 coins. New Boss tab, offline cache `daily-rip-web-v49`, endpoints `GET /api/boss`, `POST /api/boss/fight`, `POST /api/boss/try`, D1 tables `boss_weeks`, `boss_damage`, `boss_fights`, `boss_tries` and `boss_rewards`. Rules are in `app/js/boss.js`; tests are in `test/boss.test.js`.
+
+1.38.0 adds sound effects and boss fight visual effects. 16 short WAV clips (16 kHz mono, under 1 second each, about 192 KB in total, no music) live in `app/sounds/`: tap, rip, pack, light hit, heavy hit, high-tier hit, KO, coin gain, coin spend, evolve, ascend, fusion, boss hit, boss roar, win and lose. They play on rips, shop packs, battle hits, KO, story chapter titles, fusion, nickname save, coins, upgrades and the boss fight, and high-tier drops and fusion results get the bigger sound. A new Sound switch in Profile sits next to Effects, is on by default, saves in the profile, respects the phone mute and only starts audio after the first tap. The boss fight gets screen shake on heavy hits, a tier-coloured burst per hit, a HP-bar flash when the shared boss HP drops a lot (8% gold, 15% red and gold), a charge and impact when the boss attacks, a boss roar pulse, a short victory / defeat banner, and extra flourishes for a Boss Crown win, a weekly boss closing and a top-3 finish; particles stay under the 140 cap and all effects respect the Effects switch and reduced motion. Rules are in `app/js/sfx.js` and `app/js/vfx.js`; sounds are built with `scripts/make-sfx.py`; the offline cache is `daily-rip-web-v50`; tests are in `test/sfx.test.js`.

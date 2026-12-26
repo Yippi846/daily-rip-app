@@ -2,7 +2,7 @@
 // Network first: a reload or reopen gets the newest files when online.
 // The cache is only a fallback so the game still opens with no internet.
 
-const CACHE = 'daily-rip-web-v49';
+const CACHE = 'daily-rip-web-v50';
 const CORE = [
   'index.html',
   'styles.css',
@@ -13,6 +13,23 @@ const CORE = [
   'js/shop.js',
   'js/fusion.js',
   'js/vfx.js',
+  'js/sfx.js',
+  'sounds/tap.wav',
+  'sounds/rip.wav',
+  'sounds/pack.wav',
+  'sounds/hit.wav',
+  'sounds/hit_big.wav',
+  'sounds/crit.wav',
+  'sounds/ko.wav',
+  'sounds/coin.wav',
+  'sounds/spend.wav',
+  'sounds/evolve.wav',
+  'sounds/ascend.wav',
+  'sounds/fusion.wav',
+  'sounds/boss_hit.wav',
+  'sounds/boss_roar.wav',
+  'sounds/win.wav',
+  'sounds/lose.wav',
   'js/leaderboard.js',
   'js/seasons.js',
   'js/boss.js',

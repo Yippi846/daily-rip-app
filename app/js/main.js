@@ -157,17 +157,26 @@ import { ACHIEVEMENTS, achievementRows, earnedMap, formatEarnedDate } from './ac
 import {
   fxActive,
   isBigHit,
+  isHighTier,
   loadEffectsEnabled,
   motionReduced,
+  playBossAttackFx,
+  playBossBanner,
+  playBossHitFx,
+  playBossHpFlash,
+  playBossRoarFx,
   playCardRevealFx,
   playCoinPop,
+  playFlourishFx,
   playFusionFx,
   playHitFx,
+  playScreenShake,
   playUpgradeFx,
   saveEffectsEnabled,
   setEffectsEnabled,
   storyChapterTitleHtml,
 } from './vfx.js';
+import { playRevealSound, playSound, playTap, setSoundEnabled, unlockSound } from './sfx.js';
 
 const PVP_P2 = 'p2';
 
@@ -189,6 +198,27 @@ function toggleEffects(enabled) {
   if (tab === 'profile') renderProfile();
 }
 let profile = loadProfile();
+let soundOn = profile.sound !== false;
+setSoundEnabled(soundOn);
+function syncSoundFromProfile() {
+  const next = profile.sound !== false;
+  if (next !== soundOn) {
+    soundOn = next;
+    setSoundEnabled(soundOn);
+  }
+}
+function toggleSound(enabled) {
+  soundOn = Boolean(enabled);
+  setSoundEnabled(soundOn);
+  profile = normalizeProfile({ ...profile, sound: soundOn });
+  saveProfile();
+  if (soundOn) {
+    unlockSound();
+    playSound('coin');
+  }
+  toast(soundOn ? 'Sound on.' : 'Sound off.');
+  if (tab === 'profile') renderProfile();
+}
 let tab = 'home';
 
 // Account gate: nobody can play until signed in. Only the username and the
@@ -444,6 +474,7 @@ async function syncProgress({ quiet = false } = {}) {
       : false;
     if (changed) {
       profile = merged;
+      syncSoundFromProfile();
       profileRev += 1;
       storage.setItem(STORAGE_KEY, JSON.stringify(profile));
     }
@@ -500,6 +531,7 @@ async function resetProgressEverywhere() {
     return false;
   }
   profile = normalizeProfile(result.progress);
+  syncSoundFromProfile();
   if (Array.isArray(result.achievements)) applyAchievements(result.achievements);
   profileRev += 1;
   storage.setItem(STORAGE_KEY, JSON.stringify(profile));
@@ -520,6 +552,7 @@ function saveProfile() {
 function updateWallet() {
   if (lastWalletCoins !== null && profile.coins !== lastWalletCoins) {
     playCoinPop(profile.coins - lastWalletCoins);
+    playSound(profile.coins - lastWalletCoins > 0 ? 'coin' : 'spend');
   }
   lastWalletCoins = profile.coins;
   const coins = document.getElementById('coinValue');
@@ -552,6 +585,7 @@ function applyServerProgress(serverProgress) {
   const merged = mergeProfiles(profile, serverProgress);
   if (JSON.stringify(merged) !== JSON.stringify(profile)) {
     profile = merged;
+    syncSoundFromProfile();
     profileRev += 1;
     storage.setItem(STORAGE_KEY, JSON.stringify(profile));
     updateWallet();
@@ -840,6 +874,9 @@ function runUpgradeAction(action, cardId) {
   if (action === 'evolve' || action === 'ascend') {
     const changedCard = typeof overlay.querySelector === 'function' ? overlay.querySelector('.detail-card .card-face') : null;
     playUpgradeFx(changedCard, action);
+    playSound(action === 'ascend' ? 'ascend' : 'evolve');
+  } else {
+    playSound('coin');
   }
 }
 
@@ -1545,6 +1582,7 @@ function revealPack() {
   if (!cardsEl || !actionsEl) return;
 
   cardsEl.classList.remove('armed');
+  playSound('pack');
   if (titleEl) titleEl.textContent = 'Ripping…';
   actionsEl.innerHTML = `<p class="rip-note">Ripping the pack…</p>`;
 
@@ -1557,6 +1595,7 @@ function revealPack() {
       const card = state.cards[i];
       const face = flips[i].querySelector('.face.front .card-face') || flips[i].querySelector('.face.front');
       playCardRevealFx(face, card ? card.rarity : 'common');
+      playRevealSound(card ? card.rarity : 'common');
     }, 180 + i * step);
   });
 
@@ -2032,6 +2071,7 @@ function renderStoryScene() {
         <button type="button" class="btn story-btn ghost" data-action="story-skip" data-kind="intro" data-chapter="${chapter.id}">Skip</button>
       </div>
     </div>`;
+  if (index === 0) playSound('evolve');
 }
 
 function showStoryChoiceOverlay({ nextTarget = '', fromBattle = false, from = null } = {}) {
@@ -2522,17 +2562,25 @@ function snapshotBattleHp(battle) {
 // Show the hit effect on the card that lost HP. Big hits get a stronger burst,
 // and a card at 0 HP fades and drops away.
 function showBattleActionFx(battle, actorId, before) {
-  if (!fxActive() || !battle) return;
+  if (!battle) return;
   const foeId = battle.order.find((id) => id !== String(actorId));
   const foe = foeId ? battle.players[foeId] : null;
   if (!foe) return;
   const dealt = Math.max(0, (Number(before[foeId]) || 0) - (Number(foe.hp) || 0));
   if (dealt <= 0) return;
   const card = sideCard(foe) || getCard(foe.card_id);
+  const rarity = card ? card.rarity : 'common';
+  const big = isBigHit(dealt, foe.max_hp);
+  const ko = Number(foe.hp) <= 0;
+  // Sounds play even when visual effects are switched off.
+  if (ko) playSound('ko');
+  else if (isHighTier(rarity) || big) playSound('crit');
+  else playSound('hit');
+  if (!fxActive()) return;
   const el = view.querySelector(`.fighter[data-fighter="${String(foeId).replace(/"/g, '')}"]`);
   if (!el) return;
-  const big = isBigHit(dealt, foe.max_hp);
-  playHitFx(el, { rarity: card ? card.rarity : 'common', big, ko: Number(foe.hp) <= 0 });
+  playHitFx(el, { rarity, big, ko });
+  if (big) playScreenShake('normal');
 }
 
 function doAction(action) {
@@ -2660,6 +2708,10 @@ function onBattleFinished() {
         updateWallet();
       }
     }
+    if (mode === 'ai' || mode === 'story') {
+      if (state.playerWon) playSound('win');
+      else if (battle.winner_id) playSound('lose');
+    }
     renderBattleScreen();
     setTimeout(() => {
       if (battleState !== state) return;
@@ -2689,6 +2741,7 @@ async function claimAiBattleReward(state) {
   if (result && result.ok) {
     if (result.progress) {
       profile = mergeProfiles(profile, result.progress);
+      syncSoundFromProfile();
       profileRev += 1;
       storage.setItem(STORAGE_KEY, JSON.stringify(profile));
       updateWallet();
@@ -3479,6 +3532,8 @@ function grantBossRewardCards(data) {
   profile.collection = { ...profile.collection, [card.id]: 1 };
   saveProfile();
   toast(`👑 Top damage in the boss week: you earned the ${card.name}!`);
+  playFlourishFx('crown');
+  playSound('win');
   return true;
 }
 
@@ -4847,6 +4902,8 @@ function showShopRevealOverlay() {
     </div>`;
   const revealCard = typeof overlay.querySelector === 'function' ? overlay.querySelector('.shop-pop .card-face') : null;
   playCardRevealFx(revealCard, card.rarity);
+  playSound('pack');
+  playRevealSound(card.rarity);
 }
 
 function showShopBulkRevealOverlay() {
@@ -4905,8 +4962,10 @@ function showShopBulkRevealOverlay() {
         <button type="button" class="btn primary big" data-action="shop-done">OK</button>
       </div>
     </div>`;
+  playSound('pack');
   if (best && typeof overlay.querySelector === 'function') {
     playCardRevealFx(overlay.querySelector('.shop-best-card .card-face') || overlay.querySelector('.shop-best-card'), best.rarity);
+    playRevealSound(best.rarity);
   }
   // Other cards in a bulk open get a small shine only. Only the best pull gets the big effect.
   if (typeof overlay.querySelectorAll === 'function') {
@@ -5230,6 +5289,8 @@ function showFusionRevealOverlay() {
       ? overlay.querySelector('.fusion-pop .card-face') || overlay.querySelector('.fusion-pop')
       : null;
   playFusionFx(el, card.rarity);
+  playSound('fusion');
+  if (isHighTier(card.rarity)) playSound('crit');
 }
 
 function saveNickname(cardId, raw) {
@@ -5241,6 +5302,7 @@ function saveNickname(cardId, raw) {
   profile = normalizeProfile(result.profile);
   saveProfile();
   toast(result.nickname ? `Nickname saved: “${result.nickname}”` : 'Nickname cleared.');
+  playSound('tap');
   if (tab === 'collection') renderCollection();
   if (overlay && !overlay.classList.contains('hidden')) openCardDetail(cardId);
 }
@@ -5631,23 +5693,46 @@ function playBossStep() {
   boss.timer = setTimeout(playBossStep, 700);
 }
 
-/** Play the normal hit effect on the card that lost HP in this step. */
+/**
+ * Boss step effects and sounds. A hit on the boss gets a tier burst, screen
+ * shake on heavy hits, a HP-bar flash when the shared boss HP drops a lot and
+ * the boss hit sound. A boss attack charges up, then hits the player card. A
+ * boss roar shakes the card and plays the roar.
+ */
 function showBossStepFx(step) {
-  if (!fxActive() || !step || !step.players || !boss.prevPlayers) return;
-  for (const role of ['boss', 'player']) {
-    const side = step.players[role];
-    const before = boss.prevPlayers[role];
-    if (!side || !before) continue;
-    const dealt = Math.max(0, (Number(before.hp) || 0) - (Number(side.hp) || 0));
-    if (dealt <= 0) continue;
-    const card = sideCard(side) || getCard(side.card_id);
-    const el = view.querySelector(`.fighter[data-fighter="${role}"]`);
-    if (!el) continue;
-    playHitFx(el, {
-      rarity: card ? card.rarity : 'common',
-      big: isBigHit(dealt, side.max_hp),
-      ko: Number(side.hp) <= 0,
-    });
+  if (!step || !step.players || !boss.prevPlayers) return;
+  const bossEl = view.querySelector('.fighter[data-fighter="boss"]');
+  const playerEl = view.querySelector('.fighter[data-fighter="player"]');
+  const eventsText = Array.isArray(step.events) ? step.events.join(' ') : '';
+  const bossSide = step.players.boss;
+  const bossBefore = boss.prevPlayers.boss;
+  const playerSide = step.players.player;
+  const playerBefore = boss.prevPlayers.player;
+  const bossLost = bossSide && bossBefore ? Math.max(0, (Number(bossBefore.hp) || 0) - (Number(bossSide.hp) || 0)) : 0;
+  const playerLost = playerSide && playerBefore ? Math.max(0, (Number(playerBefore.hp) || 0) - (Number(playerSide.hp) || 0)) : 0;
+
+  if (bossLost > 0 && bossSide) {
+    const bossCard = sideCard(bossSide) || getCard(bossSide.card_id);
+    const rarity = bossCard ? bossCard.rarity : 'divine';
+    const heavy = isBigHit(bossLost, bossSide.max_hp) || bossLost >= 40;
+    const ko = Number(bossSide.hp) <= 0;
+    const crit = isHighTier(rarity);
+    playBossHitFx(bossEl, { rarity, heavy, ko, crit });
+    playSound('boss_hit');
+    if (crit) playSound('crit', { volume: 0.55 });
+    if (ko) playSound('ko');
+    const barEl = view.querySelector('.boss-shared .boss-hp-bar');
+    playBossHpFlash(barEl, bossLost, bossSide.max_hp);
+  }
+
+  if (playerLost > 0 && playerSide) {
+    const heavy = isBigHit(playerLost, playerSide.max_hp) || playerLost >= 40;
+    playBossAttackFx(bossEl, playerEl, { heavy });
+    playSound('hit_big');
+    if (Number(playerSide.hp) <= 0) playSound('ko');
+  } else if (step.actor === 'boss' && /roar|colossal/i.test(eventsText)) {
+    playBossRoarFx(bossEl);
+    playSound('boss_roar');
   }
 }
 
@@ -5658,6 +5743,30 @@ function finishBossReplay() {
   }
   boss.screen = 'result';
   if (boss.data) grantBossRewardCards(boss.data);
+  const r = boss.result || {};
+  const reward = r.reward || null;
+  // Short end banner plus the matching sting. Bigger flourishes for a closed
+  // week, a Boss Crown win and a top-3 finish.
+  if (r.defeated) {
+    playBossBanner('💥 BOSS DEFEATED!', 'win');
+    playSound('win');
+    playFlourishFx('week');
+  } else if (r.winner === 'player') {
+    playBossBanner('VICTORY!', 'win');
+    playSound('win');
+  } else if (r.winner === 'boss') {
+    playBossBanner('DEFEATED', 'lose');
+    playSound('lose');
+  }
+  if (reward) {
+    if (reward.cardId) {
+      playFlourishFx('crown');
+      playSound('crit');
+    } else if (Number(reward.place) >= 1 && Number(reward.place) <= 3) {
+      playFlourishFx('top3');
+      playSound('coin');
+    }
+  }
   if (boss.result && boss.result.reward) syncProgress({ quiet: true });
   if (tab === 'boss') renderBoss();
 }
@@ -5691,6 +5800,7 @@ async function bossBuyTry() {
   if (result.progress) applyServerProgress(result.progress);
   if (result.status) boss.data = result.status;
   toast(`+1 boss try for ${Number(result.cost) || 50} coins.`);
+  playSound('spend');
   renderBoss();
 }
 
@@ -5868,6 +5978,21 @@ function renderBossView() {
       </div>
     </section>
     ${bossPastHtml(d)}`;
+  // Once per closed week: a flourish for the Boss Crown win or a top-3 finish.
+  const weekKey = d.week && d.week.key;
+  if (closed && me && me.reward && weekKey && boss.flourishKey !== weekKey) {
+    boss.flourishKey = weekKey;
+    setTimeout(() => {
+      if (tab !== 'boss' || boss.screen !== 'view' || !boss.data || !boss.data.week || boss.data.week.key !== weekKey) return;
+      if (me.reward.cardId) {
+        playFlourishFx('crown');
+        playSound('win');
+      } else if (Number(me.reward.place) >= 1 && Number(me.reward.place) <= 3) {
+        playFlourishFx('top3');
+        playSound('coin');
+      }
+    }, 180);
+  }
 }
 
 function renderBossPick() {
@@ -6095,6 +6220,11 @@ function renderProfile() {
         <input type="checkbox" id="effectsToggle" class="settings-switch" role="switch" aria-label="Effects" ${effectsOn ? 'checked' : ''}>
       </label>
       <p class="muted settings-note">${motionReduced() ? 'Your phone asks for less motion, so effects stay off.' : 'Turn off to remove all visual effects.'}</p>
+      <label class="settings-row" for="soundToggle">
+        <span class="settings-copy"><b>Sound</b><small class="muted">Short sound effects for taps, rips, packs, hits, coins, upgrades, fusion and the boss.</small></span>
+        <input type="checkbox" id="soundToggle" class="settings-switch" role="switch" aria-label="Sound" ${profile.sound !== false ? 'checked' : ''}>
+      </label>
+      <p class="muted settings-note">Sound starts after your first tap. The phone mute button always wins. No music.</p>
     </section>
 
     <section class="panel" style="margin-top:14px">
@@ -6804,6 +6934,10 @@ view.addEventListener('change', (event) => {
     toggleEffects(event.target.checked);
     return;
   }
+  if (event.target && event.target.id === 'soundToggle') {
+    toggleSound(event.target.checked);
+    return;
+  }
   if (event.target && event.target.id === 'nameInput') {
     const name = event.target.value.trim().slice(0, 24) || 'Player';
     profile = normalizeProfile({ ...profile, name });
@@ -6830,6 +6964,21 @@ document.addEventListener('visibilitychange', () => {
   syncDaily({ visit: true, announce: true });
 });
 
+// Sound starts only after a real player tap or key press (browser autoplay rules).
+const wakeSound = () => {
+  unlockSound();
+};
+document.addEventListener('pointerdown', wakeSound, { capture: true, passive: true });
+document.addEventListener('touchstart', wakeSound, { capture: true, passive: true });
+document.addEventListener('keydown', wakeSound, { capture: true });
+document.addEventListener(
+  'click',
+  (event) => {
+    const target = event.target && typeof event.target.closest === 'function' ? event.target.closest('button, .nav-btn, .settings-switch') : null;
+    if (target) playTap();
+  },
+  true,
+);
 setInterval(tick, 1000);
 applyEffectsState();
 render();
