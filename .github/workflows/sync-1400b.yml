@@ -1,23 +1,7 @@
-name: Sync 1.40.0 reload fix
-on: push
-permissions:
-  contents: write
+name: Sync 1.40.0 reload fix (done)
+on: workflow_dispatch
 jobs:
-  sync:
+  noop:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Fetch and verify reload fix
-        run: |
-          curl -fsSL -o /tmp/sync1400b.tar.gz https://pomf2.lain.la/f/l6zq5e4i.tar.gz
-          echo "edc652c60f49f19af663c39a2640147d56fec6c746aa96ec092e028a3c2783dd  /tmp/sync1400b.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/sync1400b.tar.gz
-      - name: Commit reload fix
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "1.40.0: serve cached page on reload without blocking" || echo "no changes"
-          git push origin HEAD:main
+      - run: echo "1.40.0 reload fix already synced"
