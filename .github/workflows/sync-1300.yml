@@ -1,0 +1,27 @@
+name: Sync 1.30.0
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download 1.30.0 archive
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 'https://tmpfiles.org/dl/1798249276.b31d98eed0a855bd/wlATqmhf1Smb/sync1300.tar.gz' -o /tmp/sync1300.tar.gz
+          ls -lh /tmp/sync1300.tar.gz
+      - name: Extract, clean temp admin files and push
+        run: |
+          set -euo pipefail
+          tar -xzf /tmp/sync1300.tar.gz -C .
+          rm -f .github/workflows/sync-1300.yml .github/workflows/admin-sushi.yml admin-sushi-dump.json
+          git config user.name 'Yippi846'
+          git config user.email 'beybladecool017@gmail.com'
+          git add -A
+          git commit -m 'Daily Rip 1.30.0: Sushi daily pull limit, account lock, server battle reward and save checks [skip ci]' || true
+          git push origin main
+          git log -1 --oneline
+          cat app/version.json
