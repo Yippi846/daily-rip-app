@@ -275,7 +275,7 @@ test('schema, cache and profile UI hooks are present', () => {
   const server = readFileSync(path.join(root, 'app', 'js', 'online-core.js'), 'utf8');
   assert.ok(schema.includes('CREATE TABLE IF NOT EXISTS achievements'));
   assert.ok(sw.includes("'js/achievements.js'"));
-  assert.ok(sw.includes('daily-rip-web-v41'));
+  assert.ok(sw.includes('daily-rip-web-v42'));
   assert.ok(main.includes('achievementRows') && main.includes('ach-card'));
   assert.ok(css.includes('.ach-card') && css.includes('.ach-progress-text'));
   assert.ok(profileSrc.includes('ripAllUsed') && profileSrc.includes('onlineWins'));

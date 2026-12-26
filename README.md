@@ -389,6 +389,36 @@ An older copy stays on Freebuff Sites at <https://daily-rip-ivlhbq.freebuff.site
   the old Freebuff database to the new Cloudflare D1 database. Keep any export file out of git
   and delete it after the move.
 
+## Account safety: Sushi daily limit, locks and battle rewards
+
+Since 1.30.0 the server keeps four safety tables in D1 (also in `scripts/schema.sql`):
+`account_locks`, `daily_pulls`, `battle_rewards` and `security_flags`.
+
+- **Sushi daily pull limit:** `POST /api/rip/claim { token, count }` counts every rip pull for
+  the UTC day in `daily_pulls`. Sushi can open 10 rips per day; a request past 10 is refused
+  with `Daily pull limit reached (10). Try again tomorrow.` and locks the account. Saves are
+  compared with the previous saved profile: new pulls today are `ripsSpent` growth plus a new
+  free rip. More than 10 in one day (for example from an older app) refuses the save, locks
+  the account and logs a `sushi_daily_pull_limit` flag. Sushi's old total (20,440 `ripsSpent`)
+  is only a baseline, so old numbers never lock him. His save is not edited by the deploy.
+- **Locked accounts:** a row in `account_locks` blocks sign-in, session check, progress load,
+  save, rip claim, battle reward and password change with `This account is locked.` (HTTP 403).
+  The app shows a Locked screen to a player who is already signed in.
+- **Manual unlock:** delete the row by hand, then the player can sign in again:
+  `npx wrangler@4 d1 execute daily-rip-online --remote --command "DELETE FROM account_locks WHERE name_key = 'sushi'" --yes`.
+  Nothing in the app or an API route unlocks an account by itself.
+- **Computer battle rewards:** `POST /api/battle/reward { token, winId }` pays 25 coins + 1
+  extra rip once per `winId`. Paid wins must be at least 10 seconds apart (`battle_too_fast`),
+  with at most 30 paid wins per rolling hour and 100 per UTC day (`battle_reward_limit`).
+  Normal fast play stays inside these limits. Refused attempts are logged as `security_flags`.
+- **Suspicious saves:** `POST /api/progress` compares the previous saved profile with the new
+  one. If `coinsEarned` or `ripsEarned` grows with no new battle wins, it writes a
+  `wallet_jump_no_wins` row to `security_flags` and logs a warning. The check runs on the
+  server, so older app versions are checked too. Server-paid rewards update the saved profile
+  before the device save arrives.
+- **Review flags:** `SELECT * FROM security_flags WHERE reviewed = 0 ORDER BY id DESC;` and mark
+  reviewed with `UPDATE security_flags SET reviewed = 1 WHERE id = <id>;`.
+
 ## Auto updater
 
 Daily Rip checks for a new version by reading one small file:
@@ -678,10 +708,15 @@ npm test
   runs with the normal rules and ability types, reward given once on a win only, leaving closes
   the room, offline message when the service is not reachable, HTTP routes with CORS, D1 store
   adapter.
-- `test/artfix.test.js` – 1.29.0 art fix: map covers #581-#1580 with names/creatures/traits, original
+- `test/artfix.test.js` – art fix: map covers #581-#1580 with names/creatures/traits, original
   source picture used for same animal, fresh art only for the 29 missing creatures, no source shared
   by different creatures, upright rebuild (no flip/rotate), four 256x256 JPEGs per new card, unique
-  base bytes, cache v41 and version 1.29.0.
+  base bytes, cache/version hooks.
+- `test/security.test.js` – Sushi 10-pull daily server limit, old 20,440 total baseline, exact
+  refusal and lock messages, locked sign-in/save/progress, open-all over limit, old-app save
+  over limit refused and flagged, new UTC day reset, other accounts uncapped, computer battle
+  25+1 reward once per win, 10-second gap, hourly/daily caps, suspicious no-win wallet jumps
+  flagged, normal win save not flagged, HTTP status codes and client/server message match.
 - `test/team.test.js` – 3v3 team fight: fight order, survivor keeps remaining HP and ability use,
   new card enters at full HP and moves first after a knock-out, side with cards left wins, duel
   log, too-few-cards message, team validation (3 different owned cards, no 1v1 request), both

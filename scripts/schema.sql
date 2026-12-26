@@ -28,3 +28,7 @@ CREATE INDEX IF NOT EXISTS gifts_sender ON gifts (sender_key, created_at);
 CREATE TABLE IF NOT EXISTS seasons (season_key TEXT PRIMARY KEY, number INTEGER NOT NULL, name TEXT NOT NULL, starts_at INTEGER NOT NULL, ends_at INTEGER NOT NULL, finalized_at INTEGER);
 CREATE TABLE IF NOT EXISTS season_rewards (season_key TEXT NOT NULL, place INTEGER NOT NULL, name_key TEXT NOT NULL, name TEXT NOT NULL, wins INTEGER NOT NULL, card_id TEXT NOT NULL, awarded_at INTEGER NOT NULL, PRIMARY KEY (season_key, place), UNIQUE (season_key, name_key));
 CREATE INDEX IF NOT EXISTS season_rewards_name ON season_rewards (name_key);
+CREATE TABLE IF NOT EXISTS account_locks (name_key TEXT PRIMARY KEY, locked_at INTEGER NOT NULL, reason TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS daily_pulls (name_key TEXT NOT NULL, day TEXT NOT NULL, pulls INTEGER NOT NULL DEFAULT 0, observed INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, PRIMARY KEY (name_key, day));
+CREATE TABLE IF NOT EXISTS battle_rewards (name_key TEXT NOT NULL, win_id TEXT NOT NULL, day TEXT NOT NULL, awarded_at INTEGER NOT NULL, coins INTEGER NOT NULL, rips INTEGER NOT NULL, PRIMARY KEY (name_key, win_id));
+CREATE TABLE IF NOT EXISTS security_flags (id INTEGER PRIMARY KEY AUTOINCREMENT, name_key TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT NOT NULL, created_at INTEGER NOT NULL, reviewed INTEGER NOT NULL DEFAULT 0);

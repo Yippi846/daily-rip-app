@@ -354,8 +354,9 @@ test('story UI uses the flat black look, yellow #FFD84D buttons, skip, ending an
   ]) {
     assert.ok(main.includes(needle), `main.js has ${needle}`);
   }
-  // Quick battle path still uses the normal reward call.
-  assert.ok(main.includes('recordBattle(profile, { won, reward: true })'), 'quick battle still gives the normal reward');
+  // Quick battle wins are paid by the server (25 coins + 1 rip, once per win).
+  assert.ok(main.includes('claimAiBattleReward(state)'), 'quick battle asks the server for its reward');
+  assert.ok(main.includes("state.rewardStatus = 'pending'"), 'quick battle waits for the server reward');
   // Skip button appears on the intro, win and ending dialogue.
   assert.ok((main.match(/data-action="story-skip"/g) || []).length >= 3, 'skip button on the dialogues');
   // Flat black style with yellow #FFD84D buttons and a small-phone layout.
@@ -365,8 +366,8 @@ test('story UI uses the flat black look, yellow #FFD84D buttons, skip, ending an
   assert.ok(css.includes('@media (max-width: 360px)'), 'small phone layout');
   assert.ok(css.includes('overflow-wrap: anywhere'), 'long words wrap on a 320px phone');
   // Offline cache and version.
-  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v41';"));
+  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v42';"));
   assert.ok(sw.includes("'js/story.js'"), 'story module is cached offline');
-  assert.ok(readFileSync(path.join(root, 'app', 'version.json'), 'utf8').includes('1.29.0'));
+  assert.ok(readFileSync(path.join(root, 'app', 'version.json'), 'utf8').includes('1.30.0'));
   assert.ok(existsSync(path.join(root, 'release-notes', '1.27.0.md')));
 });

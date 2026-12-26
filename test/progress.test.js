@@ -345,6 +345,7 @@ test('d1 store adapter keeps progress in the progress table', async () => {
             tables.achievements.set(rowKey, { earnedAt });
             return { meta: { changes: 1 } };
           }
+          if (sql.startsWith('SELECT locked_at, reason FROM account_locks')) return null;
           if (sql.startsWith('CREATE TABLE IF NOT EXISTS seasons') || sql.startsWith('CREATE TABLE IF NOT EXISTS season_rewards') || sql.startsWith('CREATE INDEX IF NOT EXISTS season_rewards_name') || sql.startsWith('INSERT INTO seasons') || sql.startsWith('INSERT OR IGNORE INTO season_rewards') || sql.startsWith('INSERT INTO season_rewards')) return sql.startsWith('SELECT') ? null : { meta: { changes: 0 } };
           throw new Error(`Unexpected SQL: ${sql}`);
         },
@@ -385,6 +386,7 @@ test('d1 store adapter keeps progress in the progress table', async () => {
               .join(',');
             return { streak: null, daily_claimed: 0, earned: earned || null };
           }
+          if (sql.startsWith('SELECT locked_at, reason FROM account_locks')) return null;
           if (sql.startsWith('CREATE TABLE IF NOT EXISTS seasons') || sql.startsWith('CREATE TABLE IF NOT EXISTS season_rewards') || sql.startsWith('CREATE INDEX IF NOT EXISTS season_rewards_name') || sql.startsWith('INSERT INTO seasons') || sql.startsWith('INSERT OR IGNORE INTO season_rewards') || sql.startsWith('INSERT INTO season_rewards')) return sql.startsWith('SELECT') ? null : { meta: { changes: 0 } };
           throw new Error(`Unexpected SQL: ${sql}`);
         },

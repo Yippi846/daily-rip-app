@@ -131,6 +131,8 @@ let tab = 'home';
 // Account gate: nobody can play until signed in. Only the username and the
 // session token are kept on the device, never the password.
 let auth = loadAuth(storage);
+let accountLocked = null;
+let ripClaimBusy = false;
 let legacyName = null;
 let authForm = { mode: 'signin', name: '', password: '', error: '', busy: false };
 let passwordForm = { open: false, current: '', next: '', error: '', busy: false };
@@ -371,6 +373,10 @@ async function syncProgress({ quiet = false } = {}) {
     handleBadSession(token);
     return false;
   }
+  if (result && result.error === 'account_locked') {
+    enterLockedState(auth.username);
+    return false;
+  }
   // Offline or a server problem. The local save is safe; try again later.
   setSyncState('offline');
   if (!syncOfflineNotified) {
@@ -470,6 +476,7 @@ async function syncDaily({ visit = false, announce = false } = {}) {
   if (!auth || auth.token !== token) return false;
   if (!result || !result.ok) {
     if (result && result.error === 'bad_session') handleBadSession(token);
+    else if (result && result.error === 'account_locked') enterLockedState(auth.username);
     return false;
   }
   applyDailyResult(result);
@@ -502,6 +509,8 @@ async function reportDailyEvent(event, count = 1) {
     updateDailyDom();
   } else if (result && result.error === 'bad_session') {
     handleBadSession(token);
+  } else if (result && result.error === 'account_locked') {
+    enterLockedState(auth.username);
   }
 }
 
@@ -522,6 +531,10 @@ async function claimDailyQuest(questId) {
   if (!result || !result.ok) {
     if (result && result.error === 'bad_session') {
       handleBadSession(token);
+      return;
+    }
+    if (result && result.error === 'account_locked') {
+      enterLockedState(auth.username);
       return;
     }
     daily.error = (result && result.message) || ONLINE_MESSAGES.server_error;
@@ -806,6 +819,11 @@ function switchTab(nextTab) {
 
 function render() {
   const appEl = document.getElementById('app');
+  if (accountLocked) {
+    appEl.classList.add('locked');
+    renderLocked();
+    return;
+  }
   if (!auth) {
     appEl.classList.add('locked');
     renderAuth();
@@ -831,7 +849,58 @@ function render() {
 // Sign in gate
 // ---------------------------------------------------------------------------
 
+function renderLocked() {
+  const locked = accountLocked || {};
+  view.dataset.tab = 'auth';
+  view.innerHTML = `
+    <section class="auth-wrap">
+      <div class="panel stack auth-card">
+        <div class="auth-head">
+          <div class="auth-mark" aria-hidden="true">🔒</div>
+          <h1>This account is locked.</h1>
+          ${locked.detail ? `<p class="online-error">${esc(locked.detail)}</p>` : ''}
+          <p class="muted">${locked.username ? `${esc(locked.username)} is` : 'This account is'} locked by the server. Ask Ani to unlock it.</p>
+        </div>
+        <button type="button" class="btn big" data-action="locked-signin">Sign in with another account</button>
+      </div>
+    </section>`;
+}
+
+/** The server says this account is locked. Stop syncing and show the Locked screen. */
+function enterLockedState(username, detail = '') {
+  const name = username || (auth && auth.username) || '';
+  clearProgressTimers();
+  stopOnlinePoll();
+  clearTimeout(onlineReplayTimer);
+  onlineReplayTimer = null;
+  resetOnlineRoom();
+  clearBattle();
+  hideOverlay();
+  // Do not save local progress after a lock: the server save stays as it is.
+  auth = null;
+  clearAuth(storage);
+  storage.removeItem(STORAGE_KEY);
+  profile = defaultProfile();
+  profileRev += 1;
+  progressDirty = false;
+  syncState = 'idle';
+  online.screen = 'loading';
+  online.checked = false;
+  online.username = null;
+  onlineIdentity = null;
+  tab = 'home';
+  accountLocked = { username: name, detail: detail || '' };
+  const appEl = document.getElementById('app');
+  if (appEl) appEl.classList.add('locked');
+  renderLocked();
+  if (detail) toast(detail);
+}
+
 function renderAuth() {
+  if (accountLocked) {
+    renderLocked();
+    return;
+  }
   const signup = authForm.mode === 'signup';
   view.dataset.tab = 'auth';
   view.innerHTML = `
@@ -913,6 +982,7 @@ async function submitAuth() {
     renderAuth();
     return;
   }
+  accountLocked = null;
   auth = saveAuth(storage, { username: result.name, token: result.token });
   onlineIdentity = saveOnlineIdentity(storage, result.name);
   online.username = result.name;
@@ -958,6 +1028,8 @@ async function checkSavedSession() {
   } else if (result && result.ok === false && result.error === 'bad_session') {
     // The session token is no longer valid. Offline or a server error keeps the session.
     handleBadSession(token);
+  } else if (result && result.ok === false && result.error === 'account_locked') {
+    enterLockedState(auth.username);
   }
 }
 
@@ -1143,32 +1215,94 @@ function tick() {
   if (el) el.textContent = formatDuration(msUntilReset());
 }
 
-function startRip() {
-  const result = openRipForProfile(profile, new Date(), Math.random);
-  if (!result.ok) {
-    toast('No rips left today. The free rip resets at 00:00 UTC.');
-    render();
-    return;
+/** Ask the server to count rip pulls before a rip opens. Sushi must get a yes. */
+async function claimRipPullsFor(count) {
+  if (!auth || !auth.token) return { ok: true };
+  const username = auth.username;
+  let result = null;
+  try {
+    result = await onlineClient.claimRipPulls(auth.token, count);
+  } catch {
+    result = null;
   }
-  profile = result.profile;
-  saveProfile();
-  reportDailyEvent('rip', result.cards.length);
-  renderHome();
-  showRipOverlay(result);
+  if (result && result.ok) return result;
+  if (result && result.error === 'daily_pull_limit') {
+    const message = result.message || ONLINE_MESSAGES.daily_pull_limit;
+    toast(message);
+    enterLockedState(username, message);
+    return result;
+  }
+  if (result && result.error === 'account_locked') {
+    enterLockedState(username);
+    return result;
+  }
+  if (String(username || '').toLowerCase() === SUSHI_USERNAME.toLowerCase()) {
+    toast((result && result.message) || 'Rips need internet. Connect and try again.');
+    return { ok: false, error: result && result.error ? result.error : 'offline' };
+  }
+  // Other accounts can still open a rip while offline; the save syncs later.
+  return { ok: true, offline: true };
 }
 
-function startOpenAll() {
-  const result = openAllRipsForProfile(profile, new Date(), Math.random);
-  if (!result.ok) {
+async function startRip() {
+  if (accountLocked || ripClaimBusy) return;
+  if (availableRips(profile, new Date()) <= 0) {
     toast('No rips left today. The free rip resets at 00:00 UTC.');
     render();
     return;
   }
-  profile = result.profile;
-  saveProfile();
-  reportDailyEvent('rip', result.totalCards);
-  renderHome();
-  showOpenAllOverlay(result);
+  ripClaimBusy = true;
+  try {
+    const claimed = await claimRipPullsFor(1);
+    if (!claimed || !claimed.ok || !auth || accountLocked) {
+      if (auth && !accountLocked) renderHome();
+      return;
+    }
+    const result = openRipForProfile(profile, new Date(), Math.random);
+    if (!result.ok) {
+      toast('No rips left today. The free rip resets at 00:00 UTC.');
+      render();
+      return;
+    }
+    profile = result.profile;
+    saveProfile();
+    reportDailyEvent('rip', result.cards.length);
+    renderHome();
+    showRipOverlay(result);
+  } finally {
+    ripClaimBusy = false;
+  }
+}
+
+async function startOpenAll() {
+  if (accountLocked || ripClaimBusy) return;
+  const count = availableRips(profile, new Date());
+  if (count <= 0) {
+    toast('No rips left today. The free rip resets at 00:00 UTC.');
+    render();
+    return;
+  }
+  ripClaimBusy = true;
+  try {
+    const claimed = await claimRipPullsFor(count);
+    if (!claimed || !claimed.ok || !auth || accountLocked) {
+      if (auth && !accountLocked) renderHome();
+      return;
+    }
+    const result = openAllRipsForProfile(profile, new Date(), Math.random);
+    if (!result.ok) {
+      toast('No rips left today. The free rip resets at 00:00 UTC.');
+      render();
+      return;
+    }
+    profile = result.profile;
+    saveProfile();
+    reportDailyEvent('rip', result.totalCards);
+    renderHome();
+    showOpenAllOverlay(result);
+  } finally {
+    ripClaimBusy = false;
+  }
 }
 
 function showOpenAllOverlay(result) {
@@ -2125,9 +2259,19 @@ function onBattleFinished() {
       } else {
         const won = battle.winner_id === PLAYER_ID;
         state.playerWon = won;
-        profile = recordBattle(profile, { won, reward: true });
+        // Computer battle rewards are paid by the server (25 coins + 1 rip,
+        // once per win, with autoclicker checks). The local record only counts
+        // the win or loss here; the server adds the reward to the wallet.
+        profile = recordBattle(profile, { won, reward: false });
+        if (won) {
+          state.rewardStatus = 'pending';
+          state.winId = `ai-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+          claimAiBattleReward(state);
+          reportDailyEvent('win_battle', 1);
+        } else {
+          state.rewardStatus = 'none';
+        }
         saveProfile();
-        if (won) reportDailyEvent('win_battle', 1);
       }
     } else if (mode === 'story') {
       const won = battle.winner_id === PLAYER_ID;
@@ -2154,6 +2298,50 @@ function onBattleFinished() {
       else showResultOverlay();
     }, 650);
   }
+}
+
+async function claimAiBattleReward(state) {
+  if (!state || !state.winId || !auth || !auth.token) {
+    if (state) {
+      state.rewardStatus = 'refused';
+      state.rewardMessage = 'Connect to the internet to get your battle reward.';
+    }
+    return;
+  }
+  const token = auth.token;
+  const winId = state.winId;
+  let result = null;
+  try {
+    result = await onlineClient.claimBattleReward(token, winId);
+  } catch {
+    result = null;
+  }
+  if (battleState !== state) return;
+  if (result && result.ok) {
+    if (result.progress) {
+      profile = mergeProfiles(profile, result.progress);
+      profileRev += 1;
+      storage.setItem(STORAGE_KEY, JSON.stringify(profile));
+      updateWallet();
+      scheduleProgressSync(300);
+    }
+    state.rewardStatus = 'paid';
+    state.reward = {
+      coins: Number(result.coins) || BATTLE_REWARD.coins,
+      extraRips: Number(result.extraRips) || BATTLE_REWARD.extraRips,
+    };
+    state.rewardMessage = '';
+  } else if (result && result.error === 'account_locked') {
+    if (auth) enterLockedState(auth.username);
+    return;
+  } else {
+    state.rewardStatus = 'refused';
+    state.rewardMessage =
+      (result && result.message) ||
+      'Reward could not be checked online. Connect to the internet and win again.';
+    toast(state.rewardMessage);
+  }
+  if (battleState === state && state.resultOverlayShown) showResultOverlay();
 }
 
 function showHandoffOverlay() {
@@ -2205,7 +2393,16 @@ function showResultOverlay() {
     emoji = '🏆';
     title = 'You win!';
     sub = `${esc(winnerCard ? winnerCard.name : '')} wins the battle.`;
-    rewardHtml = `<div class="result-reward">🎁 You got +${BATTLE_REWARD.coins} 🪙 coins and +${BATTLE_REWARD.extraRips} 🎟️ extra rip!<div class="rr-line">Use your extra rip on the Rip tab today.</div></div>`;
+    if (mode === 'ai' && state.rewardStatus === 'pending') {
+      rewardHtml = `<div class="result-reward">Checking battle reward…<div class="rr-line">The server checks the win before paying.</div></div>`;
+    } else if (mode === 'ai' && state.rewardStatus === 'refused') {
+      rewardHtml = `<div class="result-reward">No reward this time<div class="rr-line">${esc(state.rewardMessage || 'The server did not pay this win.')}</div></div>`;
+    } else if (mode === 'ai' && state.rewardStatus === 'paid') {
+      const reward = state.reward || BATTLE_REWARD;
+      rewardHtml = `<div class="result-reward">🎁 You got +${reward.coins} 🪙 coins and +${reward.extraRips} 🎟️ extra rip!<div class="rr-line">Use your extra rip on the Rip tab today.</div></div>`;
+    } else {
+      rewardHtml = `<div class="result-reward">No reward this time<div class="rr-line">Win a battle to get ${BATTLE_REWARD.coins} coins and ${BATTLE_REWARD.extraRips} extra rip.</div></div>`;
+    }
   } else {
     emoji = '💀';
     title = `${esc(winner.name)} wins!`;
@@ -4816,6 +5013,11 @@ function handleViewClick(event) {
         });
       }
       break;
+    case 'locked-signin':
+      accountLocked = null;
+      authForm = { mode: 'signin', name: '', password: '', error: '', busy: false };
+      renderAuth();
+      break;
     case 'auth-mode':
       authForm.mode = el.dataset.mode === 'signup' ? 'signup' : 'signin';
       authForm.error = '';
@@ -5244,4 +5446,5 @@ window.__dailyRip = {
   getProfile: () => JSON.parse(JSON.stringify(profile)),
   getTab: () => tab,
   getBattle: () => (battleState ? JSON.parse(JSON.stringify(battleState.battle)) : null),
+  getLocked: () => (accountLocked ? { ...accountLocked } : null),
 };

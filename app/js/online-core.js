@@ -109,6 +109,16 @@ export const SIGNIN_MAX_IP_FAILURES = 30;
 // 20 open offers out at a time.
 export const TRADE_TTL_MS = 24 * 60 * 60 * 1000;
 export const MAX_OPEN_TRADES = 20;
+// Account safety: Sushi can open at most 10 rips per day (UTC day). Computer
+// battle rewards are paid by the server with a short gap between wins and
+// hourly/daily caps, so an autoclicker cannot farm coins and rips.
+export const SUSHI_DAILY_PULL_LIMIT = 10;
+export const BATTLE_MIN_INTERVAL_MS = 10 * 1000;
+export const BATTLE_HOURLY_CAP = 30;
+export const BATTLE_DAILY_CAP = 100;
+export const BATTLE_HOUR_MS = 60 * 60 * 1000;
+export const BATTLE_REWARD_COINS = BATTLE_REWARD.coins;
+export const BATTLE_REWARD_RIPS = BATTLE_REWARD.extraRips;
 
 export const ERROR_MESSAGES = {
   offline: 'Online play needs internet.',
@@ -161,12 +171,44 @@ export const ERROR_MESSAGES = {
   bad_purchase: 'That purchase is not valid.',
   variant_owned: 'You already have this variant.',
   card_not_variantable: 'That card cannot get a variant.',
+  account_locked: 'This account is locked.',
+  daily_pull_limit: 'Daily pull limit reached (10). Try again tomorrow.',
+  battle_too_fast: 'Battle rewards are coming in too fast. Wait a few seconds.',
+  battle_reward_limit: 'Computer battle reward limit reached. Try again later.',
+  bad_win: 'That battle win is not valid.',
   server_error: 'The online service had a problem. Try again.',
   no_service: 'Online play needs internet.',
 };
 
 function fail(error) {
   return { ok: false, error, message: ERROR_MESSAGES[error] || ERROR_MESSAGES.server_error };
+}
+
+function lockedResult() {
+  const result = fail('account_locked');
+  result.locked = true;
+  return result;
+}
+
+async function accountIsLocked(store, key) {
+  if (typeof store.getAccountLock !== 'function') return false;
+  return Boolean(await store.getAccountLock(key));
+}
+
+async function flagSecurity(store, flag) {
+  const row = { ...flag, detail: String(flag.detail || '') };
+  try {
+    if (typeof store.addSecurityFlag === 'function') await store.addSecurityFlag(row);
+  } catch {
+    // A logging failure must not break a normal request.
+  }
+  try {
+    if (typeof console !== 'undefined' && console.warn) {
+      console.warn('[security]', row.kind, row.nameKey, row.detail);
+    }
+  } catch {
+    // Ignore a missing console.
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -361,7 +403,12 @@ export function memoryStore() {
   const achievements = new Map();
   const seasons = new Map();
   const seasonRewards = new Map();
+  const accountLocks = new Map();
+  const dailyPulls = new Map();
+  const battleRewards = new Map();
+  const securityFlags = [];
   const store = {
+    securityFlags,
     usernames,
     rooms,
     credentials,
@@ -429,6 +476,72 @@ export function memoryStore() {
     async deleteSigninAttempt(limitKey) {
       signinAttempts.delete(limitKey);
       return true;
+    },
+    async getAccountLock(key) {
+      const row = accountLocks.get(key);
+      return row ? { ...row } : null;
+    },
+    async setAccountLock(key, reason, now) {
+      const existing = accountLocks.get(key);
+      accountLocks.set(key, { lockedAt: existing ? existing.lockedAt : now, reason: reason || 'manual' });
+      return true;
+    },
+    async clearAccountLock(key) {
+      return accountLocks.delete(key);
+    },
+    async getDailyPulls(key, day) {
+      const row = dailyPulls.get(`${key}\u0000${day}`);
+      return row ? { ...row } : { pulls: 0, observed: 0, updatedAt: null };
+    },
+    async addDailyPulls(key, day, count, now) {
+      const rowKey = `${key}\u0000${day}`;
+      const row = dailyPulls.get(rowKey) || { pulls: 0, observed: 0, updatedAt: now };
+      row.pulls += Math.max(0, Math.floor(Number(count) || 0));
+      row.updatedAt = now;
+      dailyPulls.set(rowKey, row);
+      return { ...row };
+    },
+    async addObservedPulls(key, day, count, now) {
+      const rowKey = `${key}\u0000${day}`;
+      const row = dailyPulls.get(rowKey) || { pulls: 0, observed: 0, updatedAt: now };
+      row.observed += Math.max(0, Math.floor(Number(count) || 0));
+      row.updatedAt = now;
+      dailyPulls.set(rowKey, row);
+      return { ...row };
+    },
+    async getBattleReward(key, winId) {
+      const row = battleRewards.get(`${key}\u0000${winId}`);
+      return row ? { ...row } : null;
+    },
+    async putBattleReward(rewardRow) {
+      const rowKey = `${rewardRow.nameKey}\u0000${rewardRow.winId}`;
+      if (battleRewards.has(rowKey)) return false;
+      battleRewards.set(rowKey, { ...rewardRow });
+      return true;
+    },
+    async listBattleRewards(key, sinceMs) {
+      const prefix = `${key}\u0000`;
+      const out = [];
+      for (const [rowKey, row] of battleRewards) {
+        if (rowKey.startsWith(prefix) && row.awardedAt >= sinceMs) out.push({ ...row });
+      }
+      return out.sort((a, b) => a.awardedAt - b.awardedAt);
+    },
+    async addSecurityFlag(flag) {
+      const id = securityFlags.length + 1;
+      const row = {
+        id,
+        nameKey: flag.nameKey,
+        kind: flag.kind,
+        detail: flag.detail || '',
+        createdAt: flag.createdAt,
+        reviewed: false,
+      };
+      securityFlags.push(row);
+      return id;
+    },
+    async listSecurityFlags() {
+      return securityFlags.map(clone);
     },
     async getProgress(key) {
       const row = progress.get(key);
@@ -795,6 +908,26 @@ export function d1Store(db) {
           .run();
         await db
           .prepare('CREATE INDEX IF NOT EXISTS season_rewards_name ON season_rewards (name_key)')
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS account_locks (name_key TEXT PRIMARY KEY, locked_at INTEGER NOT NULL, reason TEXT NOT NULL)',
+          )
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS daily_pulls (name_key TEXT NOT NULL, day TEXT NOT NULL, pulls INTEGER NOT NULL DEFAULT 0, observed INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, PRIMARY KEY (name_key, day))',
+          )
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS battle_rewards (name_key TEXT NOT NULL, win_id TEXT NOT NULL, day TEXT NOT NULL, awarded_at INTEGER NOT NULL, coins INTEGER NOT NULL, rips INTEGER NOT NULL, PRIMARY KEY (name_key, win_id))',
+          )
+          .run();
+        await db
+          .prepare(
+            'CREATE TABLE IF NOT EXISTS security_flags (id INTEGER PRIMARY KEY AUTOINCREMENT, name_key TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT NOT NULL, created_at INTEGER NOT NULL, reviewed INTEGER NOT NULL DEFAULT 0)',
+          )
           .run();
       })().catch((error) => {
         schemaReady = null;
@@ -1344,6 +1477,131 @@ export function d1Store(db) {
         .all();
       return ((rows && rows.results) || []).map((row) => row.card_id).filter(Boolean);
     },
+    async getAccountLock(key) {
+      await ready();
+      const row = await db
+        .prepare('SELECT locked_at, reason FROM account_locks WHERE name_key = ?')
+        .bind(key)
+        .first();
+      return row ? { lockedAt: row.locked_at, reason: row.reason } : null;
+    },
+    async setAccountLock(key, reason, now) {
+      await ready();
+      await db
+        .prepare(
+          'INSERT INTO account_locks (name_key, locked_at, reason) VALUES (?, ?, ?) ON CONFLICT(name_key) DO UPDATE SET reason = excluded.reason',
+        )
+        .bind(key, now, reason || 'manual')
+        .run();
+      return true;
+    },
+    async clearAccountLock(key) {
+      await ready();
+      const result = await db.prepare('DELETE FROM account_locks WHERE name_key = ?').bind(key).run();
+      const changes = result && result.meta ? Number(result.meta.changes) : 0;
+      return changes > 0;
+    },
+    async getDailyPulls(key, day) {
+      await ready();
+      const row = await db
+        .prepare('SELECT pulls, observed, updated_at FROM daily_pulls WHERE name_key = ? AND day = ?')
+        .bind(key, day)
+        .first();
+      return row
+        ? { pulls: Number(row.pulls) || 0, observed: Number(row.observed) || 0, updatedAt: row.updated_at }
+        : { pulls: 0, observed: 0, updatedAt: null };
+    },
+    async addDailyPulls(key, day, count, now) {
+      await ready();
+      const add = Math.max(0, Math.floor(Number(count) || 0));
+      await db
+        .prepare(
+          'INSERT INTO daily_pulls (name_key, day, pulls, observed, updated_at) VALUES (?, ?, ?, 0, ?) ON CONFLICT(name_key, day) DO UPDATE SET pulls = pulls + excluded.pulls, updated_at = excluded.updated_at',
+        )
+        .bind(key, day, add, now)
+        .run();
+      return this.getDailyPulls(key, day);
+    },
+    async addObservedPulls(key, day, count, now) {
+      await ready();
+      const add = Math.max(0, Math.floor(Number(count) || 0));
+      await db
+        .prepare(
+          'INSERT INTO daily_pulls (name_key, day, pulls, observed, updated_at) VALUES (?, ?, 0, ?, ?) ON CONFLICT(name_key, day) DO UPDATE SET observed = observed + excluded.observed, updated_at = excluded.updated_at',
+        )
+        .bind(key, day, add, now)
+        .run();
+      return this.getDailyPulls(key, day);
+    },
+    async getBattleReward(key, winId) {
+      await ready();
+      const row = await db
+        .prepare(
+          'SELECT name_key, win_id, day, awarded_at, coins, rips FROM battle_rewards WHERE name_key = ? AND win_id = ?',
+        )
+        .bind(key, winId)
+        .first();
+      return row
+        ? {
+            nameKey: row.name_key,
+            winId: row.win_id,
+            day: row.day,
+            awardedAt: row.awarded_at,
+            coins: row.coins,
+            rips: row.rips,
+          }
+        : null;
+    },
+    async putBattleReward(rewardRow) {
+      await ready();
+      const result = await db
+        .prepare(
+          'INSERT OR IGNORE INTO battle_rewards (name_key, win_id, day, awarded_at, coins, rips) VALUES (?, ?, ?, ?, ?, ?)',
+        )
+        .bind(rewardRow.nameKey, rewardRow.winId, rewardRow.day, rewardRow.awardedAt, rewardRow.coins, rewardRow.rips)
+        .run();
+      const changes = result && result.meta ? Number(result.meta.changes) : 0;
+      return changes > 0;
+    },
+    async listBattleRewards(key, sinceMs) {
+      await ready();
+      const rows = await db
+        .prepare(
+          'SELECT name_key, win_id, day, awarded_at, coins, rips FROM battle_rewards WHERE name_key = ? AND awarded_at >= ? ORDER BY awarded_at ASC',
+        )
+        .bind(key, sinceMs)
+        .all();
+      return ((rows && rows.results) || []).map((row) => ({
+        nameKey: row.name_key,
+        winId: row.win_id,
+        day: row.day,
+        awardedAt: row.awarded_at,
+        coins: row.coins,
+        rips: row.rips,
+      }));
+    },
+    async addSecurityFlag(flag) {
+      await ready();
+      const result = await db
+        .prepare('INSERT INTO security_flags (name_key, kind, detail, created_at, reviewed) VALUES (?, ?, ?, ?, 0)')
+        .bind(flag.nameKey, flag.kind, flag.detail || '', flag.createdAt)
+        .run();
+      return result && result.meta ? result.meta.last_row_id : null;
+    },
+    async listSecurityFlags() {
+      await ready();
+      const rows = await db
+        .prepare('SELECT id, name_key, kind, detail, created_at, reviewed FROM security_flags ORDER BY id ASC')
+        .all();
+      return ((rows && rows.results) || []).map((row) => ({
+        id: row.id,
+        nameKey: row.name_key,
+        kind: row.kind,
+        detail: row.detail,
+        createdAt: row.created_at,
+        reviewed: Boolean(row.reviewed),
+      }));
+    },
     async listPublicRooms(now) {
       await ready();
       const rows = await db
@@ -1502,6 +1760,7 @@ export async function signInAccount(store, { name, password, now = Date.now(), i
     return fail('bad_credentials');
   }
   await store.deleteSigninAttempt(`acct:${key}`);
+  if (await accountIsLocked(store, key)) return lockedResult();
   const token = await startSession(store, key, now);
   await store.touchPresence(key, now);
   await processSeasons(store, now);
@@ -1526,6 +1785,7 @@ export async function getSessionAccount(store, { token, now = Date.now() } = {})
   }
   const name = await store.getName(session.nameKey);
   if (!name) return fail('bad_session');
+  if (await accountIsLocked(store, session.nameKey)) return lockedResult();
   await store.touchPresence(session.nameKey, now);
   await processSeasons(store, now);
   const result = { ok: true, name };
@@ -1546,6 +1806,7 @@ export async function changePasswordAccount(
 ) {
   const key = await sessionNameKey(store, token, now);
   if (!key) return fail('bad_session');
+  if (await accountIsLocked(store, key)) return lockedResult();
   const next = validatePassword(newPassword);
   if (!next.ok) return next;
   const limits = limitKeys(key, ip);
@@ -1640,6 +1901,7 @@ export async function getAccountProgress(store, { token, now = Date.now() } = {}
   if (!key) return fail('bad_session');
   const name = await store.getName(key);
   if (!name) return fail('bad_session');
+  if (await accountIsLocked(store, key)) return lockedResult();
   await store.touchPresence(key, now);
   await processSeasons(store, now);
   const row = await store.getProgress(key);
@@ -1671,15 +1933,16 @@ export async function saveAccountProgress(
   if (!key) return fail('bad_session');
   const name = await store.getName(key);
   if (!name) return fail('bad_session');
+  if (await accountIsLocked(store, key)) return lockedResult();
   await store.touchPresence(key, now);
+  const prevRow = await store.getProgress(key);
   // Variants are owned by the server: a save from a device can never add or
   // change a variant. Only shop purchases set them.
   const incoming = { ...normalizeProfile(raw), variants: {} };
   let next = incoming;
   if (!reset) {
-    const row = await store.getProgress(key);
-    const savedVariants = normalizeProfile(row ? row.profile : null).variants;
-    next = { ...mergeProfiles(row ? row.profile : null, incoming), variants: savedVariants };
+    const savedVariants = normalizeProfile(prevRow ? prevRow.profile : null).variants;
+    next = { ...mergeProfiles(prevRow ? prevRow.profile : null, incoming), variants: savedVariants };
   }
   // Coins spent in the shop are kept by the server. A save from another device
   // can never give those coins back.
@@ -1691,6 +1954,51 @@ export async function saveAccountProgress(
   }
   const rewardIds = await rewardCardIds(store, key);
   next = applySpecialCards(name, next, rewardIds);
+  const day = dayKey(now);
+  const prevProfile = prevRow ? normalizeProfile(prevRow.profile) : null;
+  // Sushi can open at most 10 rips per day. Every save is compared with the
+  // previous saved profile, so the old total (20,440 rips spent) is a baseline
+  // and never locks him. Only new pulls today count. If the save shows more
+  // than 10 pulls today, lock the account and refuse the save.
+  if (isSushiUsername(name)) {
+    let extraPulls = 0;
+    if (prevProfile) {
+      const spentDelta = Math.max(0, (Number(next.ripsSpent) || 0) - (Number(prevProfile.ripsSpent) || 0));
+      const freePull = next.lastRipDay === day && prevProfile.lastRipDay !== day ? 1 : 0;
+      extraPulls = spentDelta + freePull;
+    }
+    if (extraPulls > 0) await store.addObservedPulls(key, day, extraPulls, now);
+    const pullsRow = await store.getDailyPulls(key, day);
+    const totalPulls = Math.max(Number(pullsRow.pulls) || 0, Number(pullsRow.observed) || 0);
+    if (totalPulls > SUSHI_DAILY_PULL_LIMIT) {
+      await store.setAccountLock(key, 'daily_pulls_exceeded', now);
+      await flagSecurity(store, {
+        nameKey: key,
+        kind: 'sushi_daily_pull_limit',
+        detail: `save day=${day} pulls=${pullsRow.pulls} observed=${pullsRow.observed} extra=${extraPulls}`,
+        createdAt: now,
+      });
+      return lockedResult();
+    }
+  }
+  // Flag wallet jumps that come with no new battle wins. Server-paid rewards
+  // (battles, quests, shop, online rooms) update the stored save itself first,
+  // so a normal save never shows this jump. Old app versions use this same
+  // endpoint, so they cannot get around the check.
+  if (!reset && prevProfile) {
+    const coinJump = (Number(next.coinsEarned) || 0) > (Number(prevProfile.coinsEarned) || 0);
+    const ripJump = (Number(next.ripsEarned) || 0) > (Number(prevProfile.ripsEarned) || 0);
+    const prevWins = Number(prevProfile.record && prevProfile.record.wins) || 0;
+    const nextWins = Number(next.record && next.record.wins) || 0;
+    if ((coinJump || ripJump) && nextWins <= prevWins) {
+      await flagSecurity(store, {
+        nameKey: key,
+        kind: 'wallet_jump_no_wins',
+        detail: `coinsEarned ${prevProfile.coinsEarned}->${next.coinsEarned}, ripsEarned ${prevProfile.ripsEarned}->${next.ripsEarned}, wins ${prevWins}->${nextWins}, coins ${prevProfile.coins}->${next.coins}`,
+        createdAt: now,
+      });
+    }
+  }
   await store.putProgress(key, next, now);
   // Achievements are checked here, on the server save. One small check reads
   // the server streak, today's claimed dailies and the badges already earned.
@@ -1709,6 +2017,174 @@ export async function saveAccountProgress(
     ...newAchievements.map((id) => ({ id, earnedAt: now })),
   ];
   return { ok: true, name, progress: next, updatedAt: now, achievements, newAchievements };
+}
+
+/**
+ * Count rip pulls on the server. Sushi can pull at most 10 times per UTC day;
+ * the 11th request is refused and locks the account automatically. Other
+ * accounts are counted too, without the daily limit.
+ */
+export async function claimRipPulls(store, { token, count = 1, now = Date.now() } = {}) {
+  const key = await sessionNameKey(store, token, now);
+  if (!key) return fail('bad_session');
+  const name = await store.getName(key);
+  if (!name) return fail('bad_session');
+  if (await accountIsLocked(store, key)) return lockedResult();
+  const day = dayKey(now);
+  const requested = Math.max(1, Math.min(100, Math.floor(Number(count) || 1)));
+  if (isSushiUsername(name)) {
+    const row = await store.getDailyPulls(key, day);
+    const used = Math.max(Number(row.pulls) || 0, Number(row.observed) || 0);
+    if (used + requested > SUSHI_DAILY_PULL_LIMIT) {
+      await store.setAccountLock(key, 'daily_pull_limit', now);
+      await flagSecurity(store, {
+        nameKey: key,
+        kind: 'sushi_daily_pull_limit',
+        detail: `request=${requested} day=${day} pulls=${row.pulls} observed=${row.observed}`,
+        createdAt: now,
+      });
+      const result = fail('daily_pull_limit');
+      result.locked = true;
+      result.remaining = Math.max(0, SUSHI_DAILY_PULL_LIMIT - used);
+      return result;
+    }
+    const updated = await store.addDailyPulls(key, day, requested, now);
+    const total = Math.max(Number(updated.pulls) || 0, Number(updated.observed) || 0);
+    return {
+      ok: true,
+      name,
+      day,
+      counted: requested,
+      pulls: total,
+      limit: SUSHI_DAILY_PULL_LIMIT,
+      remaining: Math.max(0, SUSHI_DAILY_PULL_LIMIT - total),
+    };
+  }
+  const updated = await store.addDailyPulls(key, day, requested, now);
+  return { ok: true, name, day, counted: requested, pulls: Number(updated.pulls) || requested, limit: null };
+}
+
+/**
+ * Pay one computer battle win on the server: 25 coins + 1 extra rip, once per
+ * winId. A minimum gap between paid wins and hourly/daily caps stop an
+ * autoclicker. Normal fast play stays well inside these limits.
+ */
+export async function claimBattleReward(store, { token, winId, now = Date.now() } = {}) {
+  const key = await sessionNameKey(store, token, now);
+  if (!key) return fail('bad_session');
+  const name = await store.getName(key);
+  if (!name) return fail('bad_session');
+  if (await accountIsLocked(store, key)) return lockedResult();
+  await store.touchPresence(key, now);
+  const id = typeof winId === 'string' ? winId.trim() : '';
+  if (!id || id.length > 80 || !/^[A-Za-z0-9:_-]+$/.test(id)) return fail('bad_win');
+
+  const rewardIds = await rewardCardIds(store, key);
+  const currentProgress = async () => {
+    const saved = await store.getProgress(key);
+    return applySpecialCards(name, normalizeProfile(saved ? saved.profile : null), rewardIds);
+  };
+
+  const existing = await store.getBattleReward(key, id);
+  if (existing) {
+    return {
+      ok: true,
+      name,
+      winId: id,
+      duplicate: true,
+      coins: existing.coins,
+      extraRips: existing.rips,
+      reward: { coins: existing.coins, extraRips: existing.rips },
+      progress: await currentProgress(),
+    };
+  }
+
+  const day = dayKey(now);
+  const dayStart = Date.parse(`${day}T00:00:00.000Z`);
+  const since = Math.min(now - BATTLE_HOUR_MS, Number.isFinite(dayStart) ? dayStart : now - BATTLE_HOUR_MS);
+  const recent = await store.listBattleRewards(key, since);
+  const lastReward = recent.length > 0 ? recent[recent.length - 1] : null;
+  const lastAt = lastReward ? Number(lastReward.awardedAt) || 0 : 0;
+  if (lastAt > 0 && now - lastAt < BATTLE_MIN_INTERVAL_MS) {
+    const waitMs = BATTLE_MIN_INTERVAL_MS - (now - lastAt);
+    await flagSecurity(store, {
+      nameKey: key,
+      kind: 'battle_too_fast',
+      detail: `winId=${id} gapMs=${now - lastAt} waitMs=${waitMs}`,
+      createdAt: now,
+    });
+    const result = fail('battle_too_fast');
+    result.waitMs = waitMs;
+    return result;
+  }
+  const hourCount = recent.filter((row) => now - Number(row.awardedAt) < BATTLE_HOUR_MS).length;
+  const dayCount = recent.filter((row) => row.day === day).length;
+  if (hourCount >= BATTLE_HOURLY_CAP || dayCount >= BATTLE_DAILY_CAP) {
+    await flagSecurity(store, {
+      nameKey: key,
+      kind: 'battle_reward_limit',
+      detail: `winId=${id} hour=${hourCount}/${BATTLE_HOURLY_CAP} day=${dayCount}/${BATTLE_DAILY_CAP}`,
+      createdAt: now,
+    });
+    const result = fail('battle_reward_limit');
+    result.limits = { hourly: BATTLE_HOURLY_CAP, daily: BATTLE_DAILY_CAP };
+    return result;
+  }
+
+  const claimed = await store.putBattleReward({
+    nameKey: key,
+    winId: id,
+    day,
+    awardedAt: now,
+    coins: BATTLE_REWARD_COINS,
+    rips: BATTLE_REWARD_RIPS,
+  });
+  if (!claimed) {
+    const row = await store.getBattleReward(key, id);
+    return {
+      ok: true,
+      name,
+      winId: id,
+      duplicate: true,
+      coins: row ? row.coins : BATTLE_REWARD_COINS,
+      extraRips: row ? row.rips : BATTLE_REWARD_RIPS,
+      reward: { coins: row ? row.coins : BATTLE_REWARD_COINS, extraRips: row ? row.rips : BATTLE_REWARD_RIPS },
+      progress: await currentProgress(),
+    };
+  }
+
+  const saved = await store.getProgress(key);
+  const current = normalizeProfile(saved ? saved.profile : null);
+  const rewarded = {
+    ...current,
+    coins: current.coins + BATTLE_REWARD_COINS,
+    coinsEarned: current.coinsEarned + BATTLE_REWARD_COINS,
+    extraRips: current.extraRips + BATTLE_REWARD_RIPS,
+    ripsEarned: current.ripsEarned + BATTLE_REWARD_RIPS,
+  };
+  const next = applySpecialCards(name, rewarded, rewardIds);
+  await store.putProgress(key, next, now);
+  return {
+    ok: true,
+    name,
+    winId: id,
+    coins: BATTLE_REWARD_COINS,
+    extraRips: BATTLE_REWARD_RIPS,
+    reward: { coins: BATTLE_REWARD_COINS, extraRips: BATTLE_REWARD_RIPS },
+    progress: next,
+    limits: {
+      hourly: BATTLE_HOURLY_CAP,
+      daily: BATTLE_DAILY_CAP,
+      remainingHour: Math.max(0, BATTLE_HOURLY_CAP - hourCount - 1),
+      remainingDay: Math.max(0, BATTLE_DAILY_CAP - dayCount - 1),
+    },
+  };
+}
+
+/** Manual unlock: clears the account lock row so the player can sign in again. */
+export async function unlockAccount(store, name) {
+  if (typeof store.clearAccountLock !== 'function') return false;
+  return store.clearAccountLock(usernameKey(name));
 }
 
 // ---------------------------------------------------------------------------
@@ -3392,7 +3868,8 @@ function jsonResponse(body, status = 200) {
 function accountErrorStatus(error) {
   if (error === 'account_exists' || error === 'username_taken') return 409;
   if (error === 'bad_credentials' || error === 'bad_session') return 401;
-  if (error === 'too_many_attempts') return 429;
+  if (error === 'account_locked') return 403;
+  if (error === 'too_many_attempts' || error === 'daily_pull_limit' || error === 'battle_too_fast' || error === 'battle_reward_limit') return 429;
   return 400;
 }
 
@@ -3464,6 +3941,16 @@ export async function handleOnlineRequest(request, store, options = {}) {
         reset: body.reset === true,
         now,
       });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/rip/claim') {
+      const body = await readJson(request);
+      const result = await claimRipPulls(store, { token: body.token, count: body.count, now });
+      return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
+    }
+    if (request.method === 'POST' && path === '/api/battle/reward') {
+      const body = await readJson(request);
+      const result = await claimBattleReward(store, { token: body.token, winId: body.winId, now });
       return jsonResponse(result, result.ok ? 200 : accountErrorStatus(result.error));
     }
     if (request.method === 'POST' && path === '/api/username') {
