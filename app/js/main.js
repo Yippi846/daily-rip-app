@@ -112,18 +112,26 @@ import {
 } from './seasons.js';
 import { BINDER_TOTAL, binderSummary } from './binder.js';
 import {
+  CODEX_ENTRIES,
+  STORY_ACTS,
   STORY_CHAPTERS,
-  STORY_ENDING_LINES,
+  STORY_CHARACTERS,
   STORY_ENDING_TITLE,
   STORY_REWARD_NOTE,
+  STORY_TWIST_CHAPTER,
+  chapterCodexIds,
   clearStoryChapter,
+  codexRows,
   createStoryBattle,
+  getStoryAct,
   getStoryChapter,
   isStoryChapterUnlocked,
   isStoryComplete,
   nextStoryChapter,
   normalizeStory,
+  setStoryChoice,
   storyClearedCount,
+  storyEnding,
 } from './story.js';
 import { ACHIEVEMENTS, achievementRows, earnedMap, formatEarnedDate } from './achievements.js';
 import {
@@ -181,6 +189,8 @@ let collectionState = { query: '', rarity: 'all', owned: 'all', stage: 'all', ev
 let battleSetup = { mode: 'ai', difficulty: 'normal', p1CardId: null, p2CardId: null };
 let battleState = null;
 let storyView = null;
+let storyScene = null;
+let codexCategory = 'all';
 let aiTimer = null;
 let revealState = null;
 let pendingConfirm = null;
@@ -884,6 +894,7 @@ function render() {
   else if (tab === 'quests') renderQuests();
   else if (tab === 'shop') renderShop();
   else if (tab === 'leaderboard') renderLeaderboard();
+  else if (tab === 'lore') renderLore();
   else renderProfile();
 }
 
@@ -1711,40 +1722,57 @@ function renderBattleTab() {
 }
 
 // ---------------------------------------------------------------------------
-// Story mode (10 chapters against the computer)
+// Story mode (20 chapters, four acts, Codex and binder choice)
 // ---------------------------------------------------------------------------
+
+function storyChoiceLabel(choice) {
+  if (choice === 'keep') return 'Keep the binder';
+  if (choice === 'release') return 'Let them go';
+  return 'Not chosen yet';
+}
 
 function storyPanelHtml() {
   const story = normalizeStory(profile.story);
   const cleared = storyClearedCount(story);
   const complete = isStoryComplete(story);
   const next = nextStoryChapter(story);
+  const choiceBtn = story.cleared.includes(STORY_TWIST_CHAPTER)
+    ? `<button type="button" class="btn story-btn ghost" data-action="story-choice-open">Binder choice: ${esc(storyChoiceLabel(story.choice))} · Change</button>`
+    : '';
   if (complete) {
+    const ending = storyEnding(story.choice);
     return `
     <section class="panel story-panel" id="storyPanel">
       <div class="story-top">
         <span class="story-kicker">📖 Story complete</span>
         <span class="story-progress">${cleared} / ${STORY_CHAPTERS.length} cleared</span>
       </div>
+      <div class="story-next-name">Ending: ${esc(ending.title)}</div>
       <p class="story-note">Free play is open. Fight random computer foes below for ${BATTLE_REWARD.coins} coins and ${BATTLE_REWARD.extraRips} extra rip every win.</p>
       <div class="story-buttons">
         <button type="button" class="btn story-btn" data-action="story-free">▶ Free play</button>
         <button type="button" class="btn story-btn ghost" data-action="story-list">Chapters</button>
+        <button type="button" class="btn story-btn ghost" data-action="goto" data-tab="lore">📜 Lore</button>
       </div>
+      <div class="story-buttons">${choiceBtn}</div>
     </section>`;
   }
+  const act = getStoryAct(next.act);
   return `
     <section class="panel story-panel" id="storyPanel">
       <div class="story-top">
         <span class="story-kicker">📖 Story</span>
         <span class="story-progress">${cleared} / ${STORY_CHAPTERS.length} cleared</span>
       </div>
+      <div class="story-eyebrow story-next-act">Act ${next.act} · ${esc(act ? act.title : next.actTitle)}</div>
       <div class="story-next-name">Chapter ${next.id}: ${esc(next.name)}</div>
-      <p class="story-note">${esc(RARITY_INFO[next.tier].label)} foe · First clear +${next.reward} 🪙</p>
+      <p class="story-note">Boss: ${esc(next.boss)} · ${esc(RARITY_INFO[next.tier].label)} · First clear +${next.reward} 🪙</p>
       <div class="story-buttons">
         <button type="button" class="btn story-btn" data-action="story-open" data-chapter="${next.id}">${cleared === 0 ? 'Start story' : 'Continue story'}</button>
         <button type="button" class="btn story-btn ghost" data-action="story-list">Chapters</button>
+        <button type="button" class="btn story-btn ghost" data-action="goto" data-tab="lore">📜 Lore</button>
       </div>
+      <div class="story-buttons">${choiceBtn}</div>
     </section>`;
 }
 
@@ -1754,14 +1782,16 @@ function renderStoryChapters() {
   const story = normalizeStory(profile.story);
   const cleared = storyClearedCount(story);
   const complete = isStoryComplete(story);
-  const rows = STORY_CHAPTERS.map((chapter) => {
-    const card = getCard(chapter.cardId);
-    const done = story.cleared.includes(chapter.id);
-    const unlocked = isStoryChapterUnlocked(story, chapter.id);
-    const isNext = !done && unlocked;
-    const status = done ? 'Cleared ✓' : isNext ? 'Next fight' : 'Locked 🔒';
-    const cls = done ? 'cleared' : isNext ? 'next' : 'locked';
-    return `
+  const actBlocks = STORY_ACTS.map((act) => {
+    const rows = STORY_CHAPTERS.filter((chapter) => chapter.act === act.id)
+      .map((chapter) => {
+        const card = getCard(chapter.cardId);
+        const done = story.cleared.includes(chapter.id);
+        const unlocked = isStoryChapterUnlocked(story, chapter.id);
+        const isNext = !done && unlocked;
+        const status = done ? 'Cleared ✓' : isNext ? 'Next fight' : 'Locked 🔒';
+        const cls = done ? 'cleared' : isNext ? 'next' : 'locked';
+        return `
       <div class="story-chapter ${cls}">
         <img class="story-chapter-art r-${chapter.tier}" src="${esc(card.image)}" alt="" loading="lazy" decoding="async">
         <div class="story-chapter-info">
@@ -1769,13 +1799,24 @@ function renderStoryChapters() {
             <span class="story-chapter-num">Chapter ${chapter.id}</span>
             <span class="story-chapter-status">${status}</span>
           </div>
-          <div class="story-chapter-name">${esc(chapter.name)}</div>
-          <div class="story-chapter-meta"><span class="rarity-text r-${chapter.tier}">${esc(RARITY_INFO[chapter.tier].label)}</span> · uses ${esc(card.name)}</div>
+          <div class="story-chapter-name">${esc(chapter.title)}</div>
+          <div class="story-chapter-meta"><span class="rarity-text r-${chapter.tier}">${esc(RARITY_INFO[chapter.tier].label)}</span> · Boss: ${esc(chapter.boss)} · uses ${esc(card.name)}</div>
           <div class="story-chapter-reward">${done ? 'Replay for fun' : `First clear: +${chapter.reward} 🪙`}</div>
           ${unlocked
-            ? `<button type="button" class="btn story-btn ${isNext ? '' : 'ghost'} story-chapter-btn" data-action="story-open" data-chapter="${chapter.id}">${done ? 'Replay' : 'Read intro'}</button>`
+            ? `<button type="button" class="btn story-btn ${isNext ? '' : 'ghost'} story-chapter-btn" data-action="story-open" data-chapter="${chapter.id}">${done ? 'Replay' : 'Read chapter'}</button>`
             : '<button type="button" class="btn story-btn story-chapter-btn" disabled>Locked</button>'}
         </div>
+      </div>`;
+      })
+      .join('');
+    return `
+      <div class="story-act-block">
+        <div class="story-act-head">
+          <div class="story-act-num">Act ${act.id}</div>
+          <div class="story-act-title">${esc(act.title)}</div>
+          <div class="story-act-sub">${esc(act.subtitle)}</div>
+        </div>
+        <div class="story-act-rows">${rows}</div>
       </div>`;
   }).join('');
   view.innerHTML = `
@@ -1794,10 +1835,10 @@ function renderStoryChapters() {
           <span class="story-hero-note">${hero ? 'Your best card fights for you.' : 'Open a free rip first to get a card.'}</span>
         </div>
       </div>
-      ${complete ? '<p class="story-note">All 10 chapters are cleared. Free play is open!</p>' : `<p class="story-note">${esc(STORY_REWARD_NOTE)}</p>`}
+      ${complete ? `<p class="story-note">All ${STORY_CHAPTERS.length} chapters are cleared. Free play is open!</p>` : `<p class="story-note">${esc(STORY_REWARD_NOTE)}</p>`}
     </section>
     <section class="panel story-panel story-list">
-      ${rows}
+      ${actBlocks}
     </section>`;
 }
 
@@ -1820,31 +1861,117 @@ function showStoryIntro(chapterId) {
     toast('Clear the chapter before this one first.');
     return;
   }
-  const card = getCard(chapter.cardId);
+  storyScene = { chapterId: chapter.id, index: 0 };
+  renderStoryScene();
+}
+
+// One scene at a time: act, chapter title, speaker, portrait, Next and Skip.
+function renderStoryScene() {
+  if (!storyScene) return;
+  const chapter = getStoryChapter(storyScene.chapterId);
+  if (!chapter) return;
+  const scenes = Array.isArray(chapter.scenes) ? chapter.scenes : [];
+  if (scenes.length === 0) return;
+  const index = Math.max(0, Math.min(scenes.length - 1, Number(storyScene.index) || 0));
+  const scene = scenes[index];
   const owned = ownedCardsByPower(profile);
   const hero = owned.length ? effectiveCard(profile, owned[0].id) || owned[0] : null;
+  const portraitCard = getCard(scene.portrait) || getCard(chapter.cardId);
+  const portraitImage = scene.speakerKey === 'player' && hero ? hero.image : portraitCard ? portraitCard.image : '';
+  const person = STORY_CHARACTERS[scene.speakerKey];
+  const role = scene.speakerKey === 'boss' ? `Chapter boss · ${RARITY_INFO[chapter.tier].label}` : person ? person.role : 'Story';
+  const last = index >= scenes.length - 1;
+  const act = getStoryAct(chapter.act);
   overlay.className = 'overlay story-overlay';
   overlay.innerHTML = `
-    <div class="overlay-panel narrow story-modal">
-      ${storyChapterTitleHtml(chapter)}
-      <div class="story-eyebrow">Chapter ${chapter.id} of ${STORY_CHAPTERS.length} · ${esc(RARITY_INFO[chapter.tier].label)}</div>
-      <div class="story-foe">
-        <img class="story-foe-art r-${chapter.tier}" src="${esc(card.image)}" alt="${esc(card.name)}" decoding="async">
-        <div class="story-foe-info">
-          <div class="story-foe-name">${esc(chapter.name)}</div>
-          <div class="story-foe-card">Fights with ${esc(card.name)}</div>
-          <div class="story-foe-card">⚔️ ${card.attack} · ❤️ ${card.health}</div>
+    <div class="overlay-panel narrow story-modal story-scene-modal">
+      ${index === 0 ? storyChapterTitleHtml(chapter) : ''}
+      <div class="story-eyebrow">Act ${chapter.act} · ${esc(act ? act.title : chapter.actTitle)}</div>
+      <div class="story-eyebrow story-chapter-eyebrow">Chapter ${chapter.id} of ${STORY_CHAPTERS.length} · ${esc(RARITY_INFO[chapter.tier].label)}</div>
+      <div class="story-scene-title">${esc(chapter.title)}</div>
+      <div class="story-speaker-row">
+        ${portraitImage ? `<img class="story-speaker-portrait r-${chapter.tier}" src="${esc(portraitImage)}" alt="" decoding="async">` : ''}
+        <div class="story-speaker-info">
+          <div class="story-speaker-name">${esc(scene.speaker)}</div>
+          <div class="story-speaker-role">${esc(role)}</div>
         </div>
       </div>
-      <div class="story-lines">
-        ${chapter.intro.map((line) => `<p class="story-line">${esc(line)}</p>`).join('')}
-      </div>
-      <p class="story-hero-line">Your hero: <b>${hero ? esc(hero.name) : '—'}</b></p>
+      <div class="story-scene-text"><p class="story-line">${esc(scene.text)}</p></div>
+      <div class="story-scene-foot">Scene ${index + 1} of ${scenes.length}${hero ? ` · Your hero: <b>${esc(hero.name)}</b>` : ''}</div>
       <div class="story-actions">
-        <button type="button" class="btn story-btn" data-action="story-fight" data-chapter="${chapter.id}">⚔️ Fight!</button>
+        <button type="button" class="btn story-btn" data-action="${last ? 'story-fight' : 'story-next'}" data-chapter="${chapter.id}" data-scene="${index}">${last ? '⚔️ Fight!' : 'Next'}</button>
         <button type="button" class="btn story-btn ghost" data-action="story-skip" data-kind="intro" data-chapter="${chapter.id}">Skip</button>
       </div>
     </div>`;
+}
+
+function showStoryChoiceOverlay({ nextTarget = '', fromBattle = false, from = null } = {}) {
+  const source = from || (fromBattle ? 'battle' : 'panel');
+  overlay.className = 'overlay story-overlay';
+  overlay.innerHTML = `
+    <div class="overlay-panel narrow story-modal">
+      <div class="story-eyebrow">Chapter ${STORY_TWIST_CHAPTER} · The choice</div>
+      <div class="result-title">Keep them, or let them go?</div>
+      <div class="story-lines">
+        <p class="story-line">Seren Vail opened the Rip to bring her sister back.</p>
+        <p class="story-line">Every card you pulled was a life taken from somewhere else.</p>
+        <p class="story-line">You can keep the binder close, or start letting the lives go.</p>
+      </div>
+      <div class="story-choice-cards">
+        <div class="story-choice-card"><b>Keep the binder</b><span>Stay strong. Carry every life with care.</span></div>
+        <div class="story-choice-card"><b>Start letting them go</b><span>Send them home. Echoes stay behind.</span></div>
+      </div>
+      <div class="story-actions">
+        <button type="button" class="btn story-btn" data-action="story-choice" data-choice="keep" data-next="${esc(nextTarget)}" data-from="${source}">Keep the binder</button>
+        <button type="button" class="btn story-btn" data-action="story-choice" data-choice="release" data-next="${esc(nextTarget)}" data-from="${source}">Start letting them go</button>
+        ${source === 'battle' ? '' : '<button type="button" class="btn story-btn ghost" data-action="close">Close</button>'}
+      </div>
+      <p class="story-note">Your choice is saved to your account. It changes the ending and can be changed later.</p>
+    </div>`;
+}
+
+// Lore tab (Codex): entries unlock as chapters are cleared.
+function renderLore() {
+  const story = normalizeStory(profile.story);
+  const rows = codexRows(story);
+  const unlocked = rows.filter((row) => row.unlocked).length;
+  const categories = [...new Set(CODEX_ENTRIES.map((entry) => entry.category))];
+  const active = codexCategory === 'all' || categories.includes(codexCategory) ? codexCategory : 'all';
+  codexCategory = active;
+  const shown = rows.filter((row) => active === 'all' || row.category === active);
+  const tabs = ['all', ...categories]
+    .map((category) => `<button type="button" class="codex-tab ${active === category ? 'active' : ''}" data-action="codex-filter" data-category="${esc(category === 'all' ? 'all' : category)}">${esc(category === 'all' ? 'All' : category)}</button>`)
+    .join('');
+  const entries = shown
+    .map((entry) =>
+      entry.unlocked
+        ? `<article class="codex-entry unlocked" data-codex="${esc(entry.id)}">
+            <div class="codex-category">${esc(entry.category)}</div>
+            <div class="codex-title">${esc(entry.title)}</div>
+            <p class="codex-text">${esc(entry.text)}</p>
+          </article>`
+        : `<article class="codex-entry locked" data-codex="${esc(entry.id)}">
+            <div class="codex-category">${esc(entry.category)}</div>
+            <div class="codex-title">Locked entry</div>
+            <p class="codex-text">Clear Chapter ${entry.unlockChapter} to unlock this Codex entry.</p>
+          </article>`,
+    )
+    .join('');
+  view.innerHTML = `
+    <div class="battle-top">
+      <div class="bt-title">📜 Lore</div>
+      <div class="spacer"></div>
+      <span class="story-progress">${unlocked} / ${rows.length} entries</span>
+    </div>
+    <section class="panel story-panel codex-panel">
+      <div class="story-top">
+        <span class="story-kicker">📜 Codex</span>
+        <span class="story-progress">${unlocked} unlocked</span>
+      </div>
+      <p class="story-note">Read about the Rip, the Conclave, the eight ranks and the people in the story. Clear chapters to unlock entries.</p>
+      <div class="codex-tabs">${tabs}</div>
+      <div class="codex-list">${entries || '<p class="story-note">No entries in this category yet.</p>'}</div>
+    </section>`;
 }
 
 function startStoryBattle(chapterId) {
@@ -1927,6 +2054,12 @@ function showStoryOutcomeOverlay() {
   if (state.playerWon) {
     const reward = state.storyResult && state.storyResult.firstClear ? state.storyResult.reward : 0;
     const nextTarget = complete ? 'ending' : String(next.id);
+    // The twist chapter shows the binder choice before moving on.
+    if (chapter.id === STORY_TWIST_CHAPTER && !story.choice) {
+      showStoryChoiceOverlay({ nextTarget, fromBattle: true });
+      return;
+    }
+    const codexUnlocked = chapterCodexIds(chapter);
     overlay.className = 'overlay story-overlay';
     overlay.innerHTML = `
       <div class="overlay-panel narrow story-modal">
@@ -1936,16 +2069,20 @@ function showStoryOutcomeOverlay() {
         <div class="story-foe story-foe-small">
           <img class="story-foe-art r-${chapter.tier}" src="${esc(card.image)}" alt="${esc(card.name)}" decoding="async">
           <div class="story-foe-info">
-            <div class="story-foe-name">${esc(chapter.name)}</div>
-            <div class="story-foe-card">Chapter ${chapter.id} · ${esc(RARITY_INFO[chapter.tier].label)}</div>
+            <div class="story-foe-name">${esc(chapter.boss)}</div>
+            <div class="story-foe-card">${esc(chapter.title)} · Chapter ${chapter.id} · ${esc(RARITY_INFO[chapter.tier].label)}</div>
           </div>
         </div>
         <div class="story-lines"><p class="story-line">${esc(chapter.win)}</p></div>
+        <p class="story-lore">📜 ${esc(chapter.lore)}</p>
+        <p class="story-codex-note">📜 Codex: ${codexUnlocked.length} ${codexUnlocked.length === 1 ? 'entry' : 'entries'} unlocked.</p>
         ${reward > 0
           ? `<div class="result-reward">🎁 First clear: +${reward} 🪙 coins!</div>`
           : '<div class="result-reward">Chapter cleared again<div class="rr-line">Replay battles give no extra coins.</div></div>'}
+        ${chapter.id === STORY_TWIST_CHAPTER ? `<div class="story-choice-line">Binder choice: <b>${esc(storyChoiceLabel(story.choice))}</b></div>` : ''}
         <div class="story-actions">
           <button type="button" class="btn story-btn" data-action="story-continue" data-next="${nextTarget}">${complete ? '🌟 See ending' : `Next: Chapter ${next.id}`}</button>
+          ${chapter.id === STORY_TWIST_CHAPTER ? `<button type="button" class="btn story-btn ghost" data-action="story-choice-open" data-from="battle">Change binder choice</button>` : ''}
           <button type="button" class="btn story-btn ghost" data-action="story-skip" data-kind="win" data-next="${nextTarget}">Skip</button>
         </div>
       </div>`;
@@ -1957,7 +2094,7 @@ function showStoryOutcomeOverlay() {
     <div class="overlay-panel narrow story-modal">
       <div class="story-eyebrow">Chapter ${chapter.id} of ${STORY_CHAPTERS.length}</div>
       <div class="result-emoji" aria-hidden="true">${draw ? '🤝' : '💀'}</div>
-      <div class="result-title">${draw ? 'Draw!' : `${esc(chapter.name)} wins!`}</div>
+      <div class="result-title">${draw ? 'Draw!' : `${esc(chapter.boss)} wins!`}</div>
       <p class="result-sub">${draw ? 'The battle reached the move limit. Try again!' : `Your card reached 0 HP. ${cleared ? 'You cleared this chapter before. Try again for fun!' : 'Try again. You can beat this foe!'}`}</p>
       <div class="story-actions">
         <button type="button" class="btn story-btn" data-action="story-retry" data-chapter="${chapter.id}">⚔️ Try again</button>
@@ -1967,17 +2104,22 @@ function showStoryOutcomeOverlay() {
 }
 
 function showStoryEndingOverlay() {
+  const story = normalizeStory(profile.story);
+  const ending = storyEnding(story.choice);
+  const choiceText = storyChoiceLabel(story.choice || 'keep');
   overlay.className = 'overlay story-overlay';
   overlay.innerHTML = `
     <div class="overlay-panel narrow story-modal story-ending">
       <div class="story-ending-art" aria-hidden="true">🌅</div>
       <div class="story-eyebrow">Chapter ${STORY_CHAPTERS.length} of ${STORY_CHAPTERS.length} · Cleared ✓</div>
-      <div class="result-title">${esc(STORY_ENDING_TITLE)}</div>
+      <div class="result-title">${esc(ending.title || STORY_ENDING_TITLE)}</div>
+      <div class="story-choice-line">Binder choice: <b>${esc(choiceText)}</b></div>
       <div class="story-lines">
-        ${STORY_ENDING_LINES.map((line) => `<p class="story-line">${esc(line)}</p>`).join('')}
+        ${ending.lines.map((line) => `<p class="story-line">${esc(line)}</p>`).join('')}
       </div>
       <div class="story-actions">
         <button type="button" class="btn story-btn" data-action="story-free">▶ Enter free play</button>
+        <button type="button" class="btn story-btn ghost" data-action="story-choice-open" data-from="ending">Change binder choice</button>
         <button type="button" class="btn story-btn ghost" data-action="story-skip" data-kind="ending">Skip</button>
       </div>
     </div>`;
@@ -5166,6 +5308,13 @@ function handleViewClick(event) {
     case 'story-open':
       openStoryChapter(el.dataset.chapter);
       break;
+    case 'story-choice-open':
+      showStoryChoiceOverlay({ fromBattle: false });
+      break;
+    case 'codex-filter':
+      codexCategory = el.dataset.category || 'all';
+      if (tab === 'lore') renderLore();
+      break;
     case 'story-list':
       storyView = 'chapters';
       render();
@@ -5470,10 +5619,48 @@ async function handleOverlayClick(event) {
       clearBattle();
       startBattle();
       break;
+    case 'story-choice-open':
+      showStoryChoiceOverlay({ from: el.dataset.from || 'panel' });
+      break;
     case 'story-fight':
       hideOverlay();
       startStoryBattle(el.dataset.chapter);
       break;
+    case 'story-next': {
+      if (storyScene) {
+        storyScene.index = Number(el.dataset.scene || 0) + 1;
+        renderStoryScene();
+      }
+      break;
+    }
+    case 'story-choice': {
+      const result = setStoryChoice(profile, el.dataset.choice);
+      if (!result.ok) {
+        toast('Choose keep or release.');
+        break;
+      }
+      profile = result.profile;
+      saveProfile();
+      const from = el.dataset.from || 'panel';
+      const next = el.dataset.next || '';
+      hideOverlay();
+      if (from === 'battle' && battleState && battleState.mode === 'story' && battleState.battle.status === 'finished') {
+        showStoryOutcomeOverlay();
+      } else if (from === 'ending') {
+        tab = 'battle';
+        render();
+        showStoryEndingOverlay();
+      } else {
+        render();
+        toast(`Choice saved: ${storyChoiceLabel(result.choice)}.`);
+      }
+      if (next === 'ending' && from !== 'battle') {
+        tab = 'battle';
+        render();
+        showStoryEndingOverlay();
+      }
+      break;
+    }
     case 'story-skip': {
       const kind = el.dataset.kind;
       if (kind === 'intro') {

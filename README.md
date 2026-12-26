@@ -57,7 +57,7 @@ This project is a port of the rules and the original 19 cards from the Discord b
     sign-in screen; create an account with a new name to keep the local progress.
   - The `Freddie_Mercury` account still gets the four Untouchable band cards when Ani creates
     it with a password (or signs in to it).
-- **Story mode** – the **Battle** tab has a 10-chapter story campaign against the computer. Each chapter is one opponent with its own name, a 1 to 2 line intro before the fight, and a win line after it, with a **Skip** button on the dialogue. The chapters follow the card tiers: Common, Common, Rare, Rare, Epic, Legendary, Mythic, Ancient, Celestial and a Divine boss last. The player's own best card is the hero; each opponent uses one fixed normal card of its tier, and the four Queen band cards are never opponents (10, 15, 20, 25, 30, 35, 40, 45, 50 and 100 coins for a first clear). Chapters unlock in order and cleared chapters can be replayed for fun. After the last chapter a short ending opens free play: the normal random computer battles with the usual 25 coins + 1 extra rip reward. Story progress is saved in the account `progress` row and merges across devices like the rest of the save. Story screens use a flat black background and yellow `#FFD84D` buttons and fit a 320px phone with no sideways scroll. Checks are in `test/story.test.js`.
+- **Story mode** – the **Battle** tab has a 20-chapter story campaign in four acts, climbing all eight Conclave tiers from Common to Divine. The world: the Rip is a tear in the world; Rips come through it and bind to a Ripper as cards; duplicate cards are echoes of the same life; the eight tiers are the eight broken ranks of the Conclave. Each chapter has 3 to 6 short dialogue scenes with a speaker name and small portrait card image, Next and Skip buttons, a boss fight and a line of lore at the finish. The player's best card is the hero; each boss uses one fixed normal card of its tier, and the four Queen band cards are never opponents. Rival Kestrel Dune fights three times and becomes an ally. Brann betrays the player. At Chapter 10 the mentor Seren Vail reveals she opened the Rip to bring her sister back and every pulled card was a life taken from somewhere else. The player chooses to keep the binder or let the lives go; the choice is saved on the account and changes the ending. A **Lore** tab holds the Codex: 24 entries about the Rip, the Conclave, the ranks, Kestrel, Seren, Brann and the bosses, unlocked as chapters are cleared. First-clear coins stay fair (10 to 100 coins). Chapters unlock in order and cleared chapters can be replayed for fun. After the last chapter a short ending opens free play: random computer battles with the usual 25 coins + 1 extra rip reward. Story progress and the binder choice are saved in the account `progress` row and merge across devices. Story and Codex screens use a flat black background and yellow `#FFD84D` buttons and fit a 320px phone with no sideways scroll. Checks are in `test/story.test.js`.
 - **Daily rip** – one free pack of 3 cards per day. The first two cards use normal odds
   (Common 62%, Rare 25%, Epic 10%, Legendary 3%). The third card is never Common
   (Rare 55%, Epic 35%, Legendary 10%). Free daily rips never give the four new tiers.
@@ -705,7 +705,7 @@ npm test
 - `test/profile.test.js` – daily rip on a saved profile, 00:00 UTC reset, extra rips,
   duplicates, new-card flags, saving and loading, repairing broken saves, 25 coins + 1
   extra rip reward, loss resets streak, pass-and-play gives no reward.
-- `test/story.test.js` – 10 story chapters, tier order, unlock order, first-clear coins, fixed opponents (no Queen cards), account save and merge, beatable with same-tier base cards, ending/free play and 320px UI hooks.
+- `test/story.test.js` – 20 story chapters in four acts, tier order, 3 to 6 dialogue scenes with speakers and portraits, lore, Codex entries and unlocks, rival/mentor/friend and boss motives, cliffhangers, twist, binder choice and two endings, unlock order, first-clear coins, fixed bosses (no Queen cards), account save and merge including the choice, beatable with same-tier base cards, ending/free play and 320px UI hooks.
 - `test/ai.test.js` – difficulty card pools (Easy gets Commons, Hard gets Epics and Legendaries), smart moves for Hard, legal moves only,
   Normal is not perfect, Easy can pass.
 - `test/rematch.test.js` – Battle again keeps the same difficulty and card, starts a new
@@ -734,7 +734,7 @@ npm test
 - `test/vfx.test.js` – light visual effects: tier colours, high-tier screen flash, bigger bursts
   for rarer pulls, big-hit rule, capped canvas particles, Effects switch default and saving,
   reduced motion, battle hit/KO, rip and bulk best-card hooks, evolve/ascend flash, coin pop,
-  story title fade-in, CSS hooks, no video files, 1.32.0 cache and version hooks.
+  story title fade-in, CSS hooks, no video files, 1.33.0 cache and version hooks.
 - `test/team.test.js` – 3v3 team fight: fight order, survivor keeps remaining HP and ability use,
   new card enters at full HP and moves first after a knock-out, side with cards left wins, duel
   log, too-few-cards message, team validation (3 different owned cards, no 1v1 request), both

@@ -65,7 +65,7 @@ export function defaultProfile() {
     // Monthly season wins and losses by month key, e.g. { '2026-12': { wins: 3, losses: 1 } }.
     seasons: {},
     // Story mode chapters cleared, e.g. { cleared: [1, 2] }.
-    story: { cleared: [] },
+    story: { cleared: [], choice: null },
     // Last online 3v3 team, in fight order, e.g. ['star-whale', 'crystal-owl', 'moss-golem'].
     onlineTeam: [],
     record: { wins: 0, losses: 0, streak: 0, bestStreak: 0 },
@@ -390,6 +390,7 @@ export function hasProgress(profile) {
     current.extraRips > 0 ||
     current.lastRipDay !== null ||
     current.story.cleared.length > 0 ||
+    current.story.choice !== null ||
     current.record.wins > 0 ||
     current.record.losses > 0
   );
