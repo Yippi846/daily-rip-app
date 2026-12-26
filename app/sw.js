@@ -7,12 +7,15 @@
 // files in the background.
 
 const CACHE = 'daily-rip-web-v52';
+// The page is stored under the site root. '/index.html' redirects to '/' on the
+// server, and a redirected response cannot be served back for a reload.
+const PAGE_KEY = new URL('./', self.location.href).href;
 // Card pictures never change, so they are cached the first time a card is on
 // screen. Keep a cap so the cache stays lean on a phone.
 const IMAGE_CACHE_LIMIT = 400;
 
 const CORE = [
-  'index.html',
+  './',
   'styles.css',
   'manifest.webmanifest',
   'js/main.js',
@@ -168,7 +171,7 @@ function staleWhileRevalidate(request) {
 // newest page in the background. No network stall on a reload, and updates
 // still land for the next open.
 function cacheFirstPage(request) {
-  return caches.match('index.html').then((cached) => {
+  return caches.match(PAGE_KEY).then((cached) => {
     if (cached) {
       // Refresh in the background with a plain GET. A reload request can throw
       // when fetched again, so it must never block the cached page.
@@ -177,7 +180,7 @@ function cacheFirstPage(request) {
           .then((response) => {
             if (!response || !response.ok || response.type !== 'basic') return null;
             const copy = response.clone();
-            return caches.open(CACHE).then((cache) => cache.put('index.html', copy));
+            return caches.open(CACHE).then((cache) => cache.put(PAGE_KEY, copy));
           })
           .catch(() => {});
       } catch {

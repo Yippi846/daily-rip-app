@@ -23,10 +23,10 @@ test('1.40.0 offline cache stores the app shell and sounds, not all 12,000 pictu
   assert.ok(items.length >= 40 && items.length <= 60, `only the shell is pre-cached (${items.length} files)`);
   assert.equal(items.filter((item) => item.startsWith('images/')).length, 0, 'no pictures are pre-cached at install');
   assert.equal(items.filter((item) => item.startsWith('sounds/')).length, 16, 'all 16 sound clips stay offline');
-  for (const file of ['index.html', 'styles.css', 'js/main.js', 'js/binder.js', 'js/cards.js', 'js/sfx.js', 'js/vfx.js', 'js/upgrade.js', 'js/evolved-names.js']) {
-    if (file === 'js/evolved-names.js') continue;
+  for (const file of ['./', 'styles.css', 'js/main.js', 'js/binder.js', 'js/cards.js', 'js/sfx.js', 'js/vfx.js', 'js/upgrade.js']) {
     assert.ok(items.includes(file), `${file} is in the offline shell`);
   }
+  assert.ok(!items.includes('index.html'), 'the page is cached at the root path (no redirect)');
   for (const file of SOUND_FILES) assert.ok(items.includes(file), `${file} is cached`);
   // Pictures are cached the first time they are shown, with a cap.
   assert.ok(sw.includes("url.pathname.startsWith('/images/')"), 'pictures load through the cache-first handler');
@@ -38,7 +38,10 @@ test('1.40.0 offline cache stores the app shell and sounds, not all 12,000 pictu
   assert.ok(sw.includes('function cacheFirstImage'));
   assert.ok(sw.includes('function cacheFirstPage'), 'the page answers from the cache at once');
   assert.ok(sw.includes("type === 'warm'"), 'the worker saves the lazy data files for offline play');
-  assert.ok(sw.includes("caches.match('index.html')"), 'a reload opens from the cached page');
+  assert.ok(sw.includes('caches.match(PAGE_KEY)'), 'a reload opens from the cached page');
+  assert.ok(sw.includes("const PAGE_KEY = new URL('./', self.location.href).href;"), 'the cached page is stored under the site root, not a redirected index.html');
+  assert.ok(sw.includes("const CORE = [\n  './',"), 'install caches the root page without a redirect');
+  assert.ok(!sw.includes("cache.put('index.html'"), 'the background refresh never stores a redirected page');
   assert.ok(sw.includes('self.skipWaiting()'));
   assert.ok(/caches\s*\.keys\(\)/.test(sw) && sw.includes('caches.delete(key)'), 'old caches are removed on activate');
 });
@@ -268,7 +271,7 @@ test('1.40.0 offline update path warms the lazy data files', () => {
   assert.ok(!pageFn.includes('const fresh = fetch(request)'), 'a reload request is not fetched again');
   assert.ok(sw.includes('function staleWhileRevalidate(request)'));
   assert.ok(sw.includes("event.respondWith(cacheFirstPage(request))"));
-  assert.ok(sw.includes("caches.match('index.html')"), 'the cached page is served at once');
+  assert.ok(sw.includes('caches.match(PAGE_KEY)'), 'the cached page is served at once');
   assert.ok(sw.includes('function staleWhileRevalidate(request)'));
   assert.ok(sw.includes('caches.open(CACHE).then(async (cache) => {'), 'warm handler saves files');
   assert.ok(main.includes('function warmOfflineCache()') && main.includes("type: 'warm'"));
