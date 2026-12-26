@@ -678,6 +678,10 @@ npm test
   runs with the normal rules and ability types, reward given once on a win only, leaving closes
   the room, offline message when the service is not reachable, HTTP routes with CORS, D1 store
   adapter.
+- `test/artfix.test.js` – 1.29.0 art fix: map covers #581-#1580 with names/creatures/traits, original
+  source picture used for same animal, fresh art only for the 29 missing creatures, no source shared
+  by different creatures, upright rebuild (no flip/rotate), four 256x256 JPEGs per new card, unique
+  base bytes, cache v41 and version 1.29.0.
 - `test/team.test.js` – 3v3 team fight: fight order, survivor keeps remaining HP and ability use,
   new card enters at full HP and moves first after a knock-out, side with cards left wins, duel
   log, too-few-cards message, team validation (3 different owned cards, no 1v1 request), both
@@ -752,7 +756,7 @@ Each picture is 256x256 JPEG (under 50 KB). A 100-card contact sheet is kept at
 The 80 cards from 1.22.0 (Mythic, Ancient, Celestial, Divine) use the same painted style and
 were also generated in 4x4 grids and cut into 256x256 JPEG tiles.
 
-Since 1.26.0 the catalog has 1580 normal cards. Cards #581 to #1080 (250 Common and 250 Rare, added in 1.25.0) and cards #1081 to #1580 (250 Epic, 150 Legendary, 40 Mythic, 25 Ancient, 20 Celestial and 15 Divine, added in 1.26.0) use derived art made locally from the existing 580 original pictures (hue shift, mirror, zoom and tint) so they match the hand-drawn look; the art can be swapped for fresh paintings later. Since 1.22.0 the catalog had 580 normal cards (480 newer cards added since 1.13.3). The older new cards keep the same look: each
+Since 1.26.0 the catalog has 1580 normal cards. Cards #581 to #1080 (250 Common and 250 Rare, added in 1.25.0) and cards #1081 to #1580 (250 Epic, 150 Legendary, 40 Mythic, 25 Ancient, 20 Celestial and 15 Divine, added in 1.26.0) had derived art in 1.25.0-1.28.0 (random hue shift, mirror, flip and tint), which made some pictures upside down and showed the wrong creature. Since 1.29.0 their art is rebuilt upright and matched to the card name: `tools/match_new_card_art.py` reads every new card id and name, works out the creature and its traits, and writes `tools/new_card_art_map.json` (656 cards use the same animal from the original 580, 19 lambs use the sheep pictures, and 325 cards over 29 missing creatures use fresh pictures). `tools/paint_fresh_art.py` paints those fresh creatures from scratch in the same inked, soft-colour style (`tools/fresh_art/<creature>.jpg`); `tools/rebuild_new_card_art.py` makes each 256x256 base picture from its matched source without any flip or rotation, then builds Stage 2, Stage 3 and Ascended art from that new base with the same file names and sizes. A source picture is never shared by two different creatures, and every card keeps its own JPEG bytes. `test/artfix.test.js` checks the map, matching rules, upright rebuild script and all four pictures for #581-#1580. Since 1.22.0 the catalog had 580 normal cards (480 newer cards added since 1.13.3). The older new cards keep the same look: each
 picture is painted card-style art (ink lines, soft watercolour shading, a small natural
 scene behind the creature). They were generated in 4x4 grids (16 cards per picture) with
 that style prompt and cut into 256x256 JPEG tiles. Each new card's evolved picture keeps

@@ -469,7 +469,7 @@ test('D1 schema, adapter methods and UI hooks for seasons are present', async ()
   for (const snippet of ['.season-banner', '.season-badge', '.season-card', '.r-season', '.season-winner']) {
     assert.ok(css.includes(snippet), `styles.css includes ${snippet}`);
   }
-  assert.ok(sw.includes('daily-rip-web-v40'));
+  assert.ok(sw.includes('daily-rip-web-v41'));
   assert.ok(sw.includes("'js/seasons.js'"));
   assert.ok(sw.includes("'images/cards/season-crown.jpg'"));
 });
