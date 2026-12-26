@@ -23,3 +23,4 @@ jobs:
           git add -A
           git diff --cached --quiet || git commit -m "1.38.0: sound effects with Profile Sound switch and stronger boss fight VFX"
           git push origin HEAD:main
+# trigger run 1
