@@ -56,6 +56,7 @@ import {
   evolveCard,
   evolvedImage,
   evolvedName,
+  loadEvolvedNames,
   upgradeCard,
 } from './upgrade.js';
 import {
@@ -130,7 +131,7 @@ import {
   BOSS_REWARD_CARD_NAME,
   BOSS_TEAM_SIZE,
 } from './boss.js';
-import { BINDER_TOTAL, binderSummary } from './binder.js';
+import { BINDER_TOTAL, binderLayout, binderSummary, binderWindowRange } from './binder.js';
 import {
   CODEX_ENTRIES,
   STORY_ACTS,
@@ -237,6 +238,21 @@ if (!auth) {
   }
 }
 let collectionState = { query: '', rarity: 'all', owned: 'all', stage: 'all', evolved: 'all' };
+// Windowed binder: only the grid rows near the screen are in the DOM (1.39.0).
+// binderView caches the current filtered rows, the measured row height and the
+// rows already on screen. tallRows holds rows taller than the common height
+// (a nickname or a long name adds a line), keyed by row number.
+let binderView = {
+  summary: null,
+  cols: 2,
+  gap: 8,
+  baseH: 210,
+  width: -1,
+  startRow: -1,
+  endRow: -1,
+  tallRows: new Map(),
+  raf: 0,
+};
 let battleSetup = { mode: 'ai', difficulty: 'normal', p1CardId: null, p2CardId: null };
 let battleState = null;
 let storyView = null;
@@ -1017,6 +1033,7 @@ function render() {
     return;
   }
   appEl.classList.remove('locked');
+  if (tab !== 'collection') binderView.summary = null;
   view.dataset.tab = tab;
   for (const btn of nav.querySelectorAll('.nav-btn')) {
     btn.classList.toggle('active', btn.dataset.tab === tab);
@@ -1624,6 +1641,149 @@ function revealPack() {
 // Collection + card detail
 // ---------------------------------------------------------------------------
 
+function binderTileHtml({ card, quantity, owned, number, stage, evolved, ascended, fused, refined, nickname }) {
+  const disp = fused ? card : owned ? displayCard(card.id) || card : card;
+  const loser = isLoserCard(disp);
+  const seasonCard = card.id === SEASON_CROWN_CARD_ID;
+  const bossCard = card.id === BOSS_CROWN_CARD_ID;
+  const variant = owned && !fused ? normalizeVariantStyle(profile.variants[card.id]) : null;
+  const rarityName = card.rarity === SPECIAL_RARITY ? 'Special' : card.rarity === SUSHI_RARITY ? 'Loser' : rarityLabel(card.rarity);
+  return `
+          <button type="button" class="card-tile binder-tile r-${card.rarity} ${owned ? '' : 'unowned'} ${evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${bossCard ? 'boss-card' : ''} ${fused ? 'fused-card' : ''} ${variant ? `v-${variant}` : ''}"
+            data-action="detail" data-card="${card.id}">
+            <span class="ct-num">${esc(number)}</span>
+            <span class="ct-qty">${fused ? (refined ? '✦ Refined' : '🧬 Fused') : `×${quantity}`}</span>
+            <span class="ct-art"><img src="${esc(disp.image)}" alt="" loading="lazy" decoding="async"></span>
+            <span class="ct-name">${esc(loser ? shownName(disp) : disp.name)}</span>
+            ${nickname ? `<span class="ct-nick">“${esc(nickname)}”</span>` : ''}
+            <span class="ct-rarity rarity-text r-${card.rarity}">${esc(rarityName)}</span>
+            <span class="ct-stage ${ascended ? 'is-ascended' : bossCard ? 'is-boss' : seasonCard ? 'is-season' : evolved ? 'is-evolved' : fused ? 'is-evolved' : ''}">${fused ? (refined ? '✦ Refined' : '🧬 Fused') : bossCard ? '👑 Top 1' : seasonCard ? '🏆 Top 3' : ascended ? '✦ Ascended' : `${evolved ? '★ ' : ''}Stage ${stage}`}</span>
+          </button>`;
+}
+
+// Pixel text for a binder spacer height (two decimals, never a rounded stat).
+function binderPx(value) {
+  return `${Math.round(Math.max(0, Number(value) || 0) * 100) / 100}px`;
+}
+
+function binderRowTop(row) {
+  let extra = 0;
+  for (const [tallRow, height] of binderView.tallRows) {
+    if (tallRow < row) extra += height - binderView.baseH;
+  }
+  return row * binderView.baseH + extra;
+}
+
+// Render only the binder rows near the screen. Called on open, on scroll (one
+// requestAnimationFrame at most) and after a search or filter change.
+function binderWindow(force = false) {
+  const grid = document.getElementById('binderGrid');
+  const summary = binderView.summary;
+  if (!grid || !summary || tab !== 'collection') return;
+  const rows = summary.rows;
+  const total = rows.length;
+  if (total === 0) {
+    grid.classList.remove('binder-virtual');
+    grid.innerHTML = '<div class="empty-state binder-empty"><div class="es-emoji">🔎</div><h2>No cards</h2><p>Try another name or filter.</p></div>';
+    binderView.startRow = -1;
+    binderView.endRow = -1;
+    return;
+  }
+  grid.classList.add('binder-virtual');
+  const gridWidth = grid.clientWidth || (window.innerWidth - 32);
+  const layout = binderLayout(gridWidth, window.innerWidth || gridWidth);
+  if (gridWidth !== binderView.width) {
+    binderView.width = gridWidth;
+    binderView.tallRows.clear();
+  }
+  binderView.cols = layout.cols;
+  binderView.gap = layout.gap;
+  const cols = layout.cols;
+  const totalRows = Math.ceil(total / cols);
+  const gridTop = grid.getBoundingClientRect().top + window.scrollY;
+  const viewTop = Math.max(0, window.scrollY - gridTop);
+  const range = binderWindowRange({
+    scrollTop: viewTop,
+    viewportHeight: window.innerHeight || 640,
+    rowHeight: binderView.baseH,
+    totalRows,
+    overscan: 2,
+  });
+  const startRow = range.startRow;
+  const endRow = range.endRow;
+  // Rows already on screen with the same columns and width stay untouched.
+  if (!force && startRow === binderView.startRow && endRow === binderView.endRow && grid.dataset.binderCols === String(cols)) return;
+  binderView.startRow = startRow;
+  binderView.endRow = endRow;
+  const rowHtml = [];
+  for (let r = startRow; r < endRow; r += 1) {
+    const slice = rows.slice(r * cols, r * cols + cols);
+    rowHtml.push(
+      `<div class="binder-row" style="grid-template-columns:repeat(${cols},minmax(0,1fr));gap:${layout.gap}px;margin-bottom:${layout.gap}px">${slice
+        .map((row) => binderTileHtml(row))
+        .join('')}</div>`,
+    );
+  }
+  grid.dataset.binderCols = String(cols);
+  grid.innerHTML = `<div class="binder-pad" style="height:${binderPx(binderRowTop(startRow))}"></div>${rowHtml.join('')}<div class="binder-pad" id="binderPadBottom" style="height:${binderPx(binderRowTop(totalRows) - binderRowTop(endRow))}"></div>`;
+  // Measure the rows just added: the most common height becomes the row height
+  // and a taller row (a nickname or a long name adds a line) is remembered so
+  // the scroll position stays steady as more rows come in.
+  const rowEls = grid.querySelectorAll('.binder-row');
+  const heights = [];
+  // Row pitch = the row height plus the gap under it (the grid row height).
+  for (const el of rowEls) heights.push(Math.round((el.getBoundingClientRect().height + layout.gap) * 2) / 2);
+  if (heights.length > 0) {
+    const counts = new Map();
+    for (const h of heights) counts.set(h, (counts.get(h) || 0) + 1);
+    let mode = heights[0];
+    let best = 0;
+    for (const [h, count] of counts) {
+      if (count > best || (count === best && h < mode)) {
+        mode = h;
+        best = count;
+      }
+    }
+    const nextBase = mode > 0 ? mode : binderView.baseH;
+    for (let i = 0; i < heights.length; i += 1) {
+      if (heights[i] > nextBase + 1) binderView.tallRows.set(startRow + i, heights[i]);
+    }
+    if (Math.abs(nextBase - binderView.baseH) > 0.4) {
+      binderView.baseH = nextBase;
+      const bottom = document.getElementById('binderPadBottom');
+      if (bottom) bottom.style.height = binderPx(binderRowTop(totalRows) - binderRowTop(endRow));
+    }
+  }
+}
+
+function updateBinderList() {
+  const grid = document.getElementById('binderGrid');
+  if (!grid) {
+    renderCollection(true);
+    return;
+  }
+  const summary = binderSummary(profile, collectionState);
+  binderView.summary = summary;
+  const shownEl = document.querySelector('.binder-shown');
+  if (shownEl) shownEl.textContent = `${summary.shown} shown`;
+  const ownedEl = document.querySelector('.binder-count');
+  const count = document.querySelector('.binder-count-text');
+  if (ownedEl && count) {
+    count.innerHTML = `<b>${summary.ownedCount}</b> of ${BINDER_TOTAL} owned${summary.bonusCount ? ` <span class="binder-bonus">+${summary.bonusCount} bonus fused</span>` : ''}`;
+  }
+  binderWindow(true);
+}
+
+function onBinderScroll() {
+  if (tab !== 'collection' || !binderView.summary || binderView.raf) return;
+  binderView.raf = requestAnimationFrame(() => {
+    binderView.raf = 0;
+    binderWindow();
+  });
+}
+
+const binderEmptyHtml = '<div class="empty-state binder-empty"><div class="es-emoji">🔎</div><h2>No cards</h2><p>Try another name or filter.</p></div>';
+
 function renderCollection(keepSearchFocus = false) {
   const hasSpecial = SPECIAL_CARD_IDS.some((id) => (profile.collection[id] ?? 0) > 0);
   const hasJoke = (profile.collection[SUSHI_CARD_ID] ?? 0) > 0;
@@ -1639,11 +1799,14 @@ function renderCollection(keepSearchFocus = false) {
   ];
   if (!rarities.some((item) => item.id === collectionState.rarity)) collectionState.rarity = 'all';
   const summary = binderSummary(profile, collectionState);
+  binderView.summary = summary;
+  binderView.startRow = -1;
+  binderView.endRow = -1;
   const chip = (attr, id, label, current) =>
     `<button type="button" class="filter-chip binder-chip ${current === id ? 'active' : ''}" data-binder-${attr}="${id}" aria-pressed="${current === id ? 'true' : 'false'}">${esc(label)}</button>`;
   view.innerHTML = `
     <div class="binder-head">
-      <div class="binder-count"><b>${summary.ownedCount}</b> of ${BINDER_TOTAL} owned${summary.bonusCount ? ` <span class="binder-bonus">+${summary.bonusCount} bonus fused</span>` : ''}</div>
+      <div class="binder-count"><span class="binder-count-text"><b>${summary.ownedCount}</b> of ${BINDER_TOTAL} owned${summary.bonusCount ? ` <span class="binder-bonus">+${summary.bonusCount} bonus fused</span>` : ''}</span></div>
       <div class="binder-shown">${summary.shown} shown</div>
     </div>
     <div class="binder-controls">
@@ -1679,31 +1842,8 @@ function renderCollection(keepSearchFocus = false) {
         </div>
       </div>
     </div>
-    ${summary.shown === 0
-      ? '<div class="empty-state binder-empty"><div class="es-emoji">🔎</div><h2>No cards</h2><p>Try another name or filter.</p></div>'
-      : `<div class="binder-grid">
-      ${summary.rows
-        .map(({ card, quantity, owned, number, stage, evolved, ascended, fused, refined, nickname }) => {
-          const disp = fused ? card : owned ? displayCard(card.id) || card : card;
-          const loser = isLoserCard(disp);
-          const seasonCard = card.id === SEASON_CROWN_CARD_ID;
-          const bossCard = card.id === BOSS_CROWN_CARD_ID;
-          const variant = owned && !fused ? normalizeVariantStyle(profile.variants[card.id]) : null;
-          const rarityName = card.rarity === SPECIAL_RARITY ? 'Special' : card.rarity === SUSHI_RARITY ? 'Loser' : rarityLabel(card.rarity);
-          return `
-          <button type="button" class="card-tile binder-tile r-${card.rarity} ${owned ? '' : 'unowned'} ${evolved ? 'evolved' : ''} ${ascended ? 'ascended' : ''} ${loser ? 'loser-card' : ''} ${seasonCard ? 'season-card' : ''} ${bossCard ? 'boss-card' : ''} ${fused ? 'fused-card' : ''} ${variant ? `v-${variant}` : ''}"
-            data-action="detail" data-card="${card.id}">
-            <span class="ct-num">${esc(number)}</span>
-            <span class="ct-qty">${fused ? (refined ? '✦ Refined' : '🧬 Fused') : `×${quantity}`}</span>
-            <span class="ct-art"><img src="${esc(disp.image)}" alt="" loading="lazy" decoding="async"></span>
-            <span class="ct-name">${esc(loser ? shownName(disp) : disp.name)}</span>
-            ${nickname ? `<span class="ct-nick">“${esc(nickname)}”</span>` : ''}
-            <span class="ct-rarity rarity-text r-${card.rarity}">${esc(rarityName)}</span>
-            <span class="ct-stage ${ascended ? 'is-ascended' : bossCard ? 'is-boss' : seasonCard ? 'is-season' : evolved ? 'is-evolved' : fused ? 'is-evolved' : ''}">${fused ? (refined ? '✦ Refined' : '🧬 Fused') : bossCard ? '👑 Top 1' : seasonCard ? '🏆 Top 3' : ascended ? '✦ Ascended' : `${evolved ? '★ ' : ''}Stage ${stage}`}</span>
-          </button>`;
-        })
-        .join('')}
-    </div>`}`;
+    <div class="binder-grid binder-virtual" id="binderGrid"></div>`;
+  binderWindow(true);
   if (keepSearchFocus) {
     const search = document.getElementById('binderSearch');
     if (search) {
@@ -2143,7 +2283,8 @@ function renderLore() {
     </section>`;
 }
 
-function startStoryBattle(chapterId) {
+async function startStoryBattle(chapterId) {
+  await loadEvolvedNames();
   clearTimeout(aiTimer);
   const owned = ownedCardsByPower(profile);
   if (owned.length === 0) {
@@ -2367,7 +2508,8 @@ function renderBattleSetup() {
     </section>`;
 }
 
-function startBattle() {
+async function startBattle() {
+  await loadEvolvedNames();
   const owned = ensureSetupCards();
   if (owned.length === 0) return;
   clearTimeout(aiTimer);
@@ -5212,6 +5354,7 @@ function fusionPickCard(cardId) {
 }
 
 async function fusionConfirm() {
+  await loadEvolvedNames();
   if (fusionBusy) return;
   const { first, second } = fusionPick;
   if (!first || !second) {
@@ -6901,7 +7044,9 @@ view.addEventListener('click', handleViewClick);
 view.addEventListener('input', (event) => {
   if (event.target && event.target.id === 'binderSearch') {
     collectionState.query = event.target.value;
-    renderCollection(true);
+    // Only the rows and the count change: the search box keeps focus and the
+    // filter buttons are not rebuilt on every letter.
+    updateBinderList();
   }
   if (event.target && event.target.id === 'authNameInput') {
     authForm.name = event.target.value;
@@ -6979,9 +7124,19 @@ document.addEventListener(
   },
   true,
 );
+window.addEventListener('scroll', onBinderScroll, { passive: true });
+window.addEventListener('resize', () => {
+  if (tab === 'collection' && binderView.summary) binderView.width = -1;
+});
 setInterval(tick, 1000);
 applyEffectsState();
 render();
+// The evolved names table (about 188 KB) is not needed for the first screen.
+// Load it right after the first paint, then refresh a tab that shows names.
+loadEvolvedNames().then(() => {
+  if (tab === 'collection') renderCollection();
+  else if (tab !== 'home' && !battleState) render();
+});
 checkSavedSession();
 
 // Check for a new version shortly after startup. The result is only a note or

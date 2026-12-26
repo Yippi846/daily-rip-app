@@ -41,7 +41,7 @@ test('Sushi loser card has real attack -99, health 0.1 and the exact move regist
   assert.deepEqual(JOKE_CARDS.map((c) => c.id), [SUSHI_CARD_ID]);
   assert.ok(existsSync(path.join(root, 'app', sushi.image)));
   const sw = readFileSync(path.join(root, 'app', 'sw.js'), 'utf8');
-  assert.ok(sw.includes(sushi.image));
+  assert.ok(sw.includes("url.pathname.startsWith('/images/')"), 'Sushi art is cached on first view');
 });
 
 test('Sushi card never comes from rips, Rip all, or computer picks', () => {

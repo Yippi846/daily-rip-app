@@ -123,3 +123,31 @@ export function binderSummary(profile, filters = {}) {
 
   return { rows, ownedCount, bonusCount, total: BINDER_TOTAL, shown: rows.length };
 }
+
+/**
+ * First and last grid row (end is exclusive) to render for a windowed binder.
+ * Only the rows near the screen are rendered, so a 3,080 card binder keeps a
+ * small DOM. Pure helper for tests; main.js passes the measured row height.
+ */
+export function binderWindowRange({ scrollTop = 0, viewportHeight = 0, rowHeight = 1, totalRows = 0, overscan = 2 } = {}) {
+  const height = Math.max(1, Number(rowHeight) || 1);
+  const rows = Math.max(0, Math.floor(Number(totalRows) || 0));
+  if (rows === 0) return { startRow: 0, endRow: 0 };
+  const over = Math.max(0, Math.floor(Number(overscan) || 0));
+  const top = Math.max(0, Number(scrollTop) || 0);
+  const bottom = top + Math.max(0, Number(viewportHeight) || 0);
+  const startRow = Math.max(0, Math.min(rows - 1, Math.floor(top / height) - over));
+  const endRow = Math.max(startRow, Math.min(rows, Math.ceil(bottom / height) + over));
+  return { startRow, endRow };
+}
+
+/**
+ * Columns and gap for the binder grid at a given grid width. Matches the CSS:
+ * two columns with an 8px gap on a narrow phone, auto-fill 136px columns with
+ * a 10px gap on wider screens.
+ */
+export function binderLayout(gridWidth = 0, viewportWidth = gridWidth) {
+  if (Number(viewportWidth) <= 380) return { cols: 2, gap: 8 };
+  const width = Math.max(0, Number(gridWidth) || 0);
+  return { cols: Math.max(2, Math.floor((width + 10) / (136 + 10))), gap: 10 };
+}

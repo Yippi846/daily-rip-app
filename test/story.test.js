@@ -436,7 +436,7 @@ test('every chapter is beatable with a base card of the same tier', () => {
   }
 });
 
-test('story UI has chapter scenes, Next/Skip, binder choice, Lore tab, flat black style and 1.38.0 hooks', () => {
+test('story UI has chapter scenes, Next/Skip, binder choice, Lore tab, flat black style and 1.39.0 hooks', () => {
   const main = readFileSync(path.join(root, 'app', 'js', 'main.js'), 'utf8');
   const css = readFileSync(path.join(root, 'app', 'styles.css'), 'utf8');
   const sw = readFileSync(path.join(root, 'app', 'sw.js'), 'utf8');
@@ -472,8 +472,8 @@ test('story UI has chapter scenes, Next/Skip, binder choice, Lore tab, flat blac
   assert.ok(css.includes('@media (max-width: 360px)'), 'small phone layout');
   assert.ok(css.includes('overflow-wrap: anywhere'), 'long words wrap on a 320px phone');
   // Offline cache and version.
-  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v50';"));
+  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v51';"));
   assert.ok(sw.includes("'js/story.js'"), 'story module is cached offline');
-  assert.ok(readFileSync(path.join(root, 'app', 'version.json'), 'utf8').includes('1.38.0'));
-  assert.ok(existsSync(path.join(root, 'release-notes', '1.38.0.md')));
+  assert.ok(readFileSync(path.join(root, 'app', 'version.json'), 'utf8').includes('1.39.0'));
+  assert.ok(existsSync(path.join(root, 'release-notes', '1.39.0.md')));
 });

@@ -14,12 +14,12 @@ import {
 } from '../app/js/cards.js';
 import {
   ASCEND_STAGE,
-  EVOLVED_NAMES,
   ascendedName,
   canUpgrade,
   evolvedImage,
   evolvedName,
 } from '../app/js/upgrade.js';
+import { EVOLVED_NAMES } from '../app/js/evolved-names.js';
 import { BINDER_TOTAL, binderNumber, binderSummary } from '../app/js/binder.js';
 import { fusionPlan, fuseCards, nicknameFor, setNickname } from '../app/js/fusion.js';
 import { SHOP_PACKS, rollShopPack } from '../app/js/shop.js';
@@ -268,12 +268,15 @@ test('every new card has four 256x256 JPEG pictures under 50 KB with unique byte
   for (const dir of ['evolved', 'evolved3', 'ascended']) {
     assert.equal(readdirSync(path.join(root, 'app', 'images', dir)).length, 3080, `${dir} count`);
   }
-  // Every new card picture is listed in the offline cache.
+  // Every new card picture exists on disk and the service worker caches
+  // pictures the first time they are shown (not all 12,000 at install).
   const sw = read('app/sw.js');
+  assert.ok(sw.includes("url.pathname.startsWith('/images/')"), 'pictures are cached on first view');
+  assert.ok(sw.includes('IMAGE_CACHE_LIMIT'), 'the picture cache has a cap');
   for (const card of newCards) {
     for (const rel of [`images/cards/${card.id}.jpg`, `images/evolved/${card.id}.jpg`,
       `images/evolved3/${card.id}.jpg`, `images/ascended/${card.id}.jpg`]) {
-      assert.ok(sw.includes(`'${rel}'`), `sw.js caches ${rel}`);
+      assert.ok(existsSync(path.join(root, 'app', rel)), `${rel} exists`);
     }
   }
 });
@@ -430,17 +433,17 @@ test('new cards work with fusion, nicknames and the unchanged Sushi/special rule
   }
 });
 
-test('1.38.0 version, offline cache and release notes cover batch 3', () => {
-  assert.equal(read('app/version.json').includes('1.38.0'), true);
-  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.38.0'"));
-  assert.ok(read('package.json').includes('"version": "1.38.0"'));
-  assert.ok(read('android/app/build.gradle').includes('versionCode 13800'));
-  assert.ok(read('android/app/build.gradle').includes('versionName "1.38.0"'));
+test('1.39.0 version, offline cache and release notes cover batch 3', () => {
+  assert.equal(read('app/version.json').includes('1.39.0'), true);
+  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.39.0'"));
+  assert.ok(read('package.json').includes('"version": "1.39.0"'));
+  assert.ok(read('android/app/build.gradle').includes('versionCode 13900'));
+  assert.ok(read('android/app/build.gradle').includes('versionName "1.39.0"'));
   const ios = read('ios/App/App.xcodeproj/project.pbxproj');
-  assert.equal((ios.match(/CURRENT_PROJECT_VERSION = 13800;/g) || []).length, 2);
-  assert.equal((ios.match(/MARKETING_VERSION = 1\.38\.0;/g) || []).length, 2);
+  assert.equal((ios.match(/CURRENT_PROJECT_VERSION = 13900;/g) || []).length, 2);
+  assert.equal((ios.match(/MARKETING_VERSION = 1\.39\.0;/g) || []).length, 2);
   const sw = read('app/sw.js');
-  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v50';"));
+  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v51';"));
   const notes = read('release-notes/1.36.0.md');
   for (const text of ['1,500', '#1581', '#3080', '3,080', 'daily-rip-web-v48', '20 new creatures']) {
     assert.ok(notes.includes(text), `release notes mention ${text}`);
@@ -456,7 +459,7 @@ test('1.38.0 version, offline cache and release notes cover batch 3', () => {
   const lb = read('app/js/leaderboard.js');
   assert.ok(lb.includes('out of 3080'));
   const readme = read('README.md');
-  for (const text of ['3080 normal creature cards', '#1581 to #3080', '830 Common', 'daily-rip-web-v50', 'test/batch3.test.js']) {
+  for (const text of ['3080 normal creature cards', '#1581 to #3080', '830 Common', 'daily-rip-web-v51', 'test/batch3.test.js']) {
     assert.ok(readme.includes(text), `README mentions ${text}`);
   }
 });

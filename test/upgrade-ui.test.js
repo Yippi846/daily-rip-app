@@ -27,6 +27,9 @@ function makeElement() {
         return on;
       },
     },
+    style: {},
+    clientWidth: 288,
+    getBoundingClientRect: () => ({ top: 100, left: 0, width: 288, height: 202 }),
     addEventListener(type, fn) {
       (listeners[type] ||= []).push(fn);
     },
@@ -46,7 +49,7 @@ function clickEvent(action, card) {
 
 async function bootApp(tag, profile) {
   const elements = new Map();
-  for (const id of ['view', 'overlay', 'nav', 'toast', 'app', 'coinValue', 'ripValue']) {
+  for (const id of ['view', 'overlay', 'nav', 'toast', 'app', 'coinValue', 'ripValue', 'binderGrid']) {
     elements.set(id, makeElement());
   }
   const document = {
@@ -62,6 +65,9 @@ async function bootApp(tag, profile) {
   });
   const window = {
     dailyRipStore: store,
+    innerWidth: 320,
+    innerHeight: 640,
+    scrollY: 0,
     addEventListener() {},
   };
   const realSetTimeout = globalThis.setTimeout;
@@ -402,13 +408,15 @@ test('the Ascend button turns 3 Stage 3 copies into an Ascended card with name, 
   };
   elements.get('view').dispatch('click', gotoCollection);
   const binder = elements.get('view').innerHTML;
+  const grid = elements.get('binderGrid').innerHTML;
   assert.ok(binder.includes('data-binder-stage="4"'), 'Ascended stage chip exists');
   assert.ok(binder.includes('>Ascended</button>'));
   assert.ok(binder.includes('1</b> of 3080 owned'), 'owned count stays x of 3080');
-  assert.match(binder, /class="card-tile binder-tile r-common[^"]*evolved[^"]*ascended/, 'the binder tile has the ascended class');
-  assert.ok(binder.includes('images/ascended/nibbles-sock-goblin.jpg'));
-  assert.ok(binder.includes('Shade Empress, Ascended'));
-  assert.ok(binder.includes('is-ascended') && binder.includes('✦ Ascended'));
+  assert.ok(binder.includes('id="binderGrid"'), 'the windowed binder grid is there');
+  assert.match(grid, /class="card-tile binder-tile r-common[^"]*evolved[^"]*ascended/, 'the binder tile has the ascended class');
+  assert.ok(grid.includes('images/ascended/nibbles-sock-goblin.jpg'));
+  assert.ok(grid.includes('Shade Empress, Ascended'));
+  assert.ok(grid.includes('is-ascended') && grid.includes('✦ Ascended'));
 
   const stageFilter = {
     target: {
@@ -418,8 +426,9 @@ test('the Ascend button turns 3 Stage 3 copies into an Ascended card with name, 
   };
   elements.get('view').dispatch('click', stageFilter);
   const filtered = elements.get('view').innerHTML;
+  const filteredGrid = elements.get('binderGrid').innerHTML;
   assert.ok(filtered.includes('1 shown'), 'the Ascended filter shows one card');
-  assert.ok(filtered.includes('Shade Empress, Ascended'));
+  assert.ok(filteredGrid.includes('Shade Empress, Ascended'));
   assert.ok(filtered.includes('1</b> of 3080 owned'));
 });
 

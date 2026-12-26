@@ -261,11 +261,15 @@ test('no two normal cards share the same picture file or bytes', () => {
   assert.equal(seen.size, NORMAL_CARDS.length);
 });
 
-test('the offline cache lists all card pictures and core files', () => {
+test('the offline cache keeps the app shell and caches card pictures on first view', () => {
   const sw = readFileSync(path.join(root, 'app', 'sw.js'), 'utf8');
   for (const card of CARDS) {
-    assert.ok(sw.includes(card.image), `sw.js does not cache ${card.image}`);
+    assert.ok(existsSync(path.join(root, 'app', card.image)), `${card.image} exists on disk`);
   }
+  assert.ok(sw.includes("url.pathname.startsWith('/images/')"), 'pictures are cached the first time they are shown');
+  assert.ok(sw.includes('IMAGE_CACHE_LIMIT'), 'the picture cache has a cap');
+  assert.ok(!sw.includes("'images/cards/nibbles-sock-goblin.jpg'"), 'pictures are not all pre-cached at install');
+  assert.ok(sw.length < 20000, 'the service worker stays small');
   assert.ok(sw.includes('styles.css'));
   assert.ok(sw.includes('js/main.js'));
 });

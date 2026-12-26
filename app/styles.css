@@ -1288,15 +1288,16 @@ h1, h2, h3, p { margin: 0; }
 }
 .fighter.vfx-hit .f-art { animation: vfx-hit-flash 0.34s ease-out; }
 .fighter.vfx-hit-big .f-art { animation: vfx-hit-flash-big 0.42s ease-out; }
+/* 1.39.0: transform + a solid ring instead of blurred drop-shadow filters. */
 @keyframes vfx-hit-flash {
-  0% { filter: brightness(1); transform: scale(1); }
-  28% { filter: brightness(2.1) drop-shadow(0 0 8px var(--fx, #FFD84D)); transform: scale(1.04); }
-  100% { filter: brightness(1); transform: scale(1); }
+  0% { transform: scale(1); box-shadow: 0 0 0 0 var(--fx, #FFD84D); }
+  28% { transform: scale(1.04); box-shadow: 0 0 0 3px var(--fx, #FFD84D); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 var(--fx, #FFD84D); }
 }
 @keyframes vfx-hit-flash-big {
-  0% { filter: brightness(1); transform: scale(1); }
-  28% { filter: brightness(2.6) drop-shadow(0 0 18px var(--fx, #FFD84D)); transform: scale(1.09); }
-  100% { filter: brightness(1); transform: scale(1); }
+  0% { transform: scale(1); box-shadow: 0 0 0 0 var(--fx, #FFD84D); }
+  28% { transform: scale(1.09); box-shadow: 0 0 0 5px var(--fx, #FFD84D); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 var(--fx, #FFD84D); }
 }
 .fighter.vfx-shake { animation: vfx-shake 0.38s ease; }
 .fighter.vfx-hit-big.vfx-shake { animation: vfx-shake-big 0.42s ease; }
@@ -1327,9 +1328,9 @@ h1, h2, h3, p { margin: 0; }
 }
 .vfx-upgrade { animation: vfx-upgrade-pop 0.68s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
 @keyframes vfx-upgrade-pop {
-  0% { transform: scale(0.86); filter: brightness(1); }
-  35% { transform: scale(1.13); filter: brightness(1.8) drop-shadow(0 0 22px var(--fx, #FFD84D)); }
-  100% { transform: scale(1); filter: none; }
+  0% { transform: scale(0.86); box-shadow: 0 0 0 0 var(--fx, #FFD84D); }
+  35% { transform: scale(1.13); box-shadow: 0 0 0 6px var(--fx, #FFD84D); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 var(--fx, #FFD84D); }
 }
 .story-title-fx {
   position: fixed; inset: 0; z-index: 80; pointer-events: none;
@@ -1590,7 +1591,13 @@ html, body { overflow-x: hidden; }
 #app.vfx-none { animation: none; }
 body.vfx-screen-shake #app { animation: vfx-screen-shake 0.38s ease; }
 body.vfx-screen-shake-hard #app { animation: vfx-screen-shake-hard 0.5s ease; }
-body.vfx-boss-charge-glow #app { animation: vfx-boss-charge-glow 0.42s ease; }
+/* The charge glow is a fixed overlay that fades its opacity (no full-screen
+   filter on #app, which repaints the whole app on every frame). */
+body.vfx-boss-charge-glow::after {
+  content: ""; position: fixed; inset: 0; z-index: 60; pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 77, 90, 0.30), rgba(255, 77, 90, 0) 70%);
+  animation: vfx-boss-charge-glow 0.42s ease;
+}
 body.vfx-boss-roar-shake #app { animation: vfx-screen-shake 0.42s ease; }
 @keyframes vfx-screen-shake {
   0%, 100% { transform: translate(0, 0); }
@@ -1611,44 +1618,45 @@ body.vfx-boss-roar-shake #app { animation: vfx-screen-shake 0.42s ease; }
   80% { transform: translate(3px, -1px); }
 }
 @keyframes vfx-boss-charge-glow {
-  0%, 100% { filter: brightness(1); }
-  50% { filter: brightness(1.12) saturate(1.15); }
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
 }
 .fighter.vfx-boss-charge .f-art { animation: vfx-boss-charge 0.24s ease-in both; }
 @keyframes vfx-boss-charge {
-  0% { transform: scale(1) translateX(0); filter: brightness(1); }
-  60% { transform: scale(0.94) translateX(8px); filter: brightness(1.4) drop-shadow(0 0 10px #ff4d5a); }
-  100% { transform: scale(1.06) translateX(-10px); filter: brightness(1.9) drop-shadow(0 0 16px #ff4d5a); }
+  0% { transform: scale(1) translateX(0); box-shadow: 0 0 0 0 rgba(255, 77, 90, 0); }
+  60% { transform: scale(0.94) translateX(8px); box-shadow: 0 0 0 3px rgba(255, 77, 90, 0.6); }
+  100% { transform: scale(1.06) translateX(-10px); box-shadow: 0 0 0 5px #ff4d5a; }
 }
 .fighter.vfx-boss-impact .f-art { animation: vfx-boss-impact 0.46s ease-out both; }
 @keyframes vfx-boss-impact {
-  0% { transform: scale(1); filter: brightness(1); }
-  16% { transform: scale(1.1) translateX(-10px) rotate(-2deg); filter: brightness(2.6) drop-shadow(0 0 20px #ff4d5a); }
-  40% { transform: scale(0.97) translateX(6px) rotate(1.5deg); filter: brightness(1.3); }
-  70% { transform: scale(1.02) translateX(-3px); filter: brightness(1); }
-  100% { transform: scale(1) translateX(0); filter: brightness(1); }
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 77, 90, 0); }
+  16% { transform: scale(1.1) translateX(-10px) rotate(-2deg); box-shadow: 0 0 0 6px #ff4d5a; }
+  40% { transform: scale(0.97) translateX(6px) rotate(1.5deg); box-shadow: 0 0 0 3px rgba(255, 77, 90, 0.65); }
+  70% { transform: scale(1.02) translateX(-3px); box-shadow: 0 0 0 1px rgba(255, 77, 90, 0.4); }
+  100% { transform: scale(1) translateX(0); box-shadow: 0 0 0 0 rgba(255, 77, 90, 0); }
 }
 .fighter.vfx-boss-roar .f-art { animation: vfx-boss-roar 0.62s ease-out both; }
 @keyframes vfx-boss-roar {
-  0% { transform: scale(1); filter: brightness(1); }
-  25% { transform: scale(1.12) rotate(-2deg); filter: brightness(1.8) drop-shadow(0 0 20px #FFD84D); }
-  50% { transform: scale(1.06) rotate(2deg); filter: brightness(1.4) drop-shadow(0 0 12px #ff4d5a); }
-  75% { transform: scale(1.02) rotate(-1deg); filter: brightness(1.15); }
-  100% { transform: scale(1) rotate(0); filter: brightness(1); }
+  0% { transform: scale(1) rotate(0); box-shadow: 0 0 0 0 rgba(255, 216, 77, 0); }
+  25% { transform: scale(1.12) rotate(-2deg); box-shadow: 0 0 0 6px #FFD84D; }
+  50% { transform: scale(1.06) rotate(2deg); box-shadow: 0 0 0 4px #ff4d5a; }
+  75% { transform: scale(1.02) rotate(-1deg); box-shadow: 0 0 0 2px rgba(255, 216, 77, 0.6); }
+  100% { transform: scale(1) rotate(0); box-shadow: 0 0 0 0 rgba(255, 216, 77, 0); }
 }
 .hp-bar.vfx-hp-drop { animation: vfx-hp-drop 0.64s ease-out; }
 .hp-bar.vfx-hp-drop-big { animation: vfx-hp-drop-big 0.9s ease-out; }
+/* 1.39.0: solid rings and a tiny scale pop, no blurred shadows or filters. */
 @keyframes vfx-hp-drop {
-  0% { box-shadow: 0 0 0 0 rgba(255, 216, 77, 0); }
-  18% { box-shadow: 0 0 0 3px #FFD84D, 0 0 18px 4px rgba(255, 216, 77, 0.75); filter: brightness(1.5); }
-  100% { box-shadow: 0 0 0 0 rgba(255, 216, 77, 0); filter: brightness(1); }
+  0% { box-shadow: 0 0 0 0 rgba(255, 216, 77, 0); transform: scale(1); }
+  18% { box-shadow: 0 0 0 3px #FFD84D; transform: scale(1.03); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 216, 77, 0); transform: scale(1); }
 }
 @keyframes vfx-hp-drop-big {
-  0% { box-shadow: 0 0 0 0 rgba(255, 77, 90, 0); }
-  12% { box-shadow: 0 0 0 4px #ff4d5a, 0 0 26px 8px rgba(255, 77, 90, 0.85); filter: brightness(2) saturate(1.3); }
-  38% { box-shadow: 0 0 0 4px #FFD84D, 0 0 22px 6px rgba(255, 216, 77, 0.8); filter: brightness(1.6); }
-  68% { box-shadow: 0 0 0 2px #ff4d5a, 0 0 14px 3px rgba(255, 77, 90, 0.5); filter: brightness(1.2); }
-  100% { box-shadow: 0 0 0 0 rgba(255, 77, 90, 0); filter: brightness(1); }
+  0% { box-shadow: 0 0 0 0 rgba(255, 77, 90, 0); transform: scale(1); }
+  12% { box-shadow: 0 0 0 4px #ff4d5a; transform: scale(1.05); }
+  38% { box-shadow: 0 0 0 4px #FFD84D; transform: scale(1.03); }
+  68% { box-shadow: 0 0 0 2px #ff4d5a; transform: scale(1.01); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 77, 90, 0); transform: scale(1); }
 }
 .vfx-boss-banner {
   position: fixed; left: 50%; top: 20%; z-index: 75; pointer-events: none;
@@ -1667,4 +1675,15 @@ body.vfx-boss-roar-shake #app { animation: vfx-screen-shake 0.42s ease; }
   24% { transform: translateX(-50%) scale(1); }
   82% { opacity: 1; transform: translateX(-50%) scale(1); }
   100% { opacity: 0; transform: translateX(-50%) scale(1.04); }
+}
+
+/* ---- 1.39.0: windowed binder (only rows near the screen are in the DOM) ---- */
+.binder-grid.binder-virtual { display: block; }
+.binder-row { display: grid; align-items: stretch; }
+.binder-row .binder-tile { width: 100%; }
+.binder-pad { width: 100%; pointer-events: none; }
+.effects-off body.vfx-boss-charge-glow::after,
+body.effects-off.vfx-boss-charge-glow::after { display: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  body.vfx-boss-charge-glow::after { animation: none !important; opacity: 0; }
 }

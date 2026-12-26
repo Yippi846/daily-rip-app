@@ -144,11 +144,11 @@ test('every new card has four 256x256 JPEG pictures with the same file names and
   }
 });
 
-test('the 1.38.0 art fix stays wired into the offline cache and version', () => {
+test('the 1.39.0 art fix stays wired into the offline cache and version', () => {
   const sw = readFileSync(path.join(root, 'app', 'sw.js'), 'utf8');
-  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v50';"));
+  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v51';"));
   assert.ok(sw.includes("'js/story.js'"), 'story stays in the offline cache');
-  assert.ok(readFileSync(path.join(root, 'app', 'version.json'), 'utf8').includes('1.38.0'));
-  assert.ok(readFileSync(path.join(root, 'app', 'js', 'version.js'), 'utf8').includes("APP_VERSION = '1.38.0'"));
-  assert.ok(existsSync(path.join(root, 'release-notes', '1.38.0.md')));
+  assert.ok(readFileSync(path.join(root, 'app', 'version.json'), 'utf8').includes('1.39.0'));
+  assert.ok(readFileSync(path.join(root, 'app', 'js', 'version.js'), 'utf8').includes("APP_VERSION = '1.39.0'"));
+  assert.ok(existsSync(path.join(root, 'release-notes', '1.39.0.md')));
 });

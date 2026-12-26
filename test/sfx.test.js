@@ -24,7 +24,7 @@ import { defaultProfile, mergeProfiles, normalizeProfile } from '../app/js/profi
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const read = (rel) => readFileSync(join(root, rel), 'utf8');
 
-test('1.38.0 sound list has the 16 short effects and every file exists', () => {
+test('1.39.0 sound list has the 16 short effects and every file exists', () => {
   const ids = [
     'tap', 'rip', 'pack', 'hit', 'hit_big', 'crit', 'ko', 'coin', 'spend',
     'evolve', 'ascend', 'fusion', 'boss_hit', 'boss_roar', 'win', 'lose',
@@ -45,7 +45,7 @@ test('1.38.0 sound list has the 16 short effects and every file exists', () => {
   assert.deepEqual(SOUND_FILES, SOUNDS.map((sound) => `sounds/${sound.id}.wav`));
 });
 
-test('1.38.0 sound clips are small 16 kHz mono WAV files under 1 second, total under 400 KB', () => {
+test('1.39.0 sound clips are small 16 kHz mono WAV files under 1 second, total under 400 KB', () => {
   let total = 0;
   for (const sound of SOUNDS) {
     const buf = readFileSync(join(root, 'app', 'sounds', `${sound.id}.wav`));
@@ -72,7 +72,7 @@ test('1.38.0 sound clips are small 16 kHz mono WAV files under 1 second, total u
   for (const rel of SOUND_FILES) assert.ok(sw.includes(`'${rel}'`), `sw caches ${rel}`);
 });
 
-test('1.38.0 sound switch defaults on, saves in the profile and merges with the newer side winning', () => {
+test('1.39.0 sound switch defaults on, saves in the profile and merges with the newer side winning', () => {
   resetSoundForTests();
   assert.equal(defaultProfile().sound, true);
   assert.equal(normalizeProfile({}).sound, true);
@@ -91,7 +91,7 @@ test('1.38.0 sound switch defaults on, saves in the profile and merges with the 
   assert.ok(!read('app/js/sfx.js').includes('daily-rip-effects'));
 });
 
-test('1.38.0 sfx respects the switch, does not unlock before a tap and never starts audio at import', () => {
+test('1.39.0 sfx respects the switch, does not unlock before a tap and never starts audio at import', () => {
   resetSoundForTests();
   assert.equal(getSoundEnabled(), true);
   assert.equal(isSoundUnlocked(), false);
@@ -123,7 +123,7 @@ test('1.38.0 sfx respects the switch, does not unlock before a tap and never sta
   assert.ok(src.includes('isHighTier(rarity)'));
 });
 
-test('1.38.0 sound switch sits next to Effects in Profile and main.js wires every action sound', () => {
+test('1.39.0 sound switch sits next to Effects in Profile and main.js wires every action sound', () => {
   const main = read('app/js/main.js');
   const html = read('app/index.html');
   assert.ok(html.includes('data-tab="profile"'));
@@ -169,7 +169,7 @@ test('1.38.0 sound switch sits next to Effects in Profile and main.js wires ever
   }
 });
 
-test('1.38.0 boss fight effects are wired: shake, tier burst, HP flash, charge/impact, banner and flourishes', () => {
+test('1.39.0 boss fight effects are wired: shake, tier burst, HP flash, charge/impact, banner and flourishes', () => {
   const vfx = read('app/js/vfx.js');
   const main = read('app/js/main.js');
   const css = read('app/styles.css');
@@ -234,26 +234,26 @@ test('1.38.0 boss fight effects are wired: shake, tier burst, HP flash, charge/i
   }
 });
 
-test('1.38.0 version, offline cache, Android, iOS and release notes', () => {
-  assert.ok(read('app/version.json').includes('1.38.0'));
-  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.38.0'"));
-  assert.ok(read('package.json').includes('"version": "1.38.0"'));
-  assert.ok(read('android/app/build.gradle').includes('versionCode 13800'));
-  assert.ok(read('android/app/build.gradle').includes('versionName "1.38.0"'));
+test('1.39.0 version, offline cache, Android, iOS and release notes', () => {
+  assert.ok(read('app/version.json').includes('1.39.0'));
+  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.39.0'"));
+  assert.ok(read('package.json').includes('"version": "1.39.0"'));
+  assert.ok(read('android/app/build.gradle').includes('versionCode 13900'));
+  assert.ok(read('android/app/build.gradle').includes('versionName "1.39.0"'));
   const ios = read('ios/App/App.xcodeproj/project.pbxproj');
-  assert.equal((ios.match(/CURRENT_PROJECT_VERSION = 13800;/g) || []).length, 2);
-  assert.equal((ios.match(/MARKETING_VERSION = 1\.38\.0;/g) || []).length, 2);
+  assert.equal((ios.match(/CURRENT_PROJECT_VERSION = 13900;/g) || []).length, 2);
+  assert.equal((ios.match(/MARKETING_VERSION = 1\.39\.0;/g) || []).length, 2);
   const sw = read('app/sw.js');
-  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v50';"));
+  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v51';"));
   assert.ok(sw.includes("'js/sfx.js'"));
   assert.ok(!sw.includes('daily-rip-web-v49'));
-  assert.ok(existsSync(join(root, 'release-notes', '1.38.0.md')));
-  const notes = read('release-notes/1.38.0.md');
-  for (const text of ['1.38.0', 'Sound', 'Sound switch', 'boss', 'daily-rip-web-v50', '16']) {
+  assert.ok(existsSync(join(root, 'release-notes', '1.39.0.md')));
+  const notes = read('release-notes/1.39.0.md');
+  for (const text of ['1.39.0', 'Lazy sounds', 'offline cache', 'boss', 'daily-rip-web-v51', '16']) {
     assert.ok(notes.includes(text), `release notes mention ${text}`);
   }
   const readme = read('README.md');
-  for (const text of ['1.38.0', 'daily-rip-web-v50', 'test/sfx.test.js', 'sound effects']) {
+  for (const text of ['1.39.0', 'daily-rip-web-v51', 'test/sfx.test.js', 'sound effects']) {
     assert.ok(readme.includes(text), `README mentions ${text}`);
   }
 });

@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NORMAL_CARDS, getCard, SPECIAL_CARDS } from '../app/js/cards.js';
+import { EVOLVED_NAMES } from '../app/js/evolved-names.js';
 import { defaultProfile, normalizeProfile, mergeProfiles } from '../app/js/profile.js';
 import {
   MAX_LEVEL,
@@ -15,7 +16,6 @@ import {
   EVOLVE_STAGE3_COST,
   EVOLVE_STAGE_GAIN,
   STAGE_GAINS,
-  EVOLVED_NAMES,
   UPGRADE_COST,
   canUpgrade,
   cardProgress,

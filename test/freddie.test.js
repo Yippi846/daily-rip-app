@@ -122,8 +122,8 @@ test('the four band cards exist with 3939 attack, 3939 health, a real 256x256 ph
   assert.equal(RARITY_INFO.untouchable.label, 'Untouchable');
 
   const sw = readFileSync(path.join(root, 'app', 'sw.js'), 'utf8');
-  assert.ok(sw.includes('daily-rip-web-v50'), 'new offline cache version');
-  assert.ok(sw.includes('images/cards/freddie-mercury.jpg'), 'Freddie photo is cached');
+  assert.ok(sw.includes('daily-rip-web-v51'), 'new offline cache version');
+  assert.ok(sw.includes("url.pathname.startsWith('/images/')"), 'Freddie photo is cached on first view');
 
   for (const member of BAND) {
     const card = getCard(member.id);
@@ -139,7 +139,7 @@ test('the four band cards exist with 3939 attack, 3939 health, a real 256x256 ph
     assert.equal(card.ability.name, 'Untouchable');
     assert.equal(card.ability.type, 'untouchable');
     assert.equal(card.image, `images/cards/${member.id}.jpg`);
-    assert.ok(sw.includes(card.image), `${card.image} is cached for offline play`);
+    assert.ok(existsSync(path.join(root, 'app', card.image)), `${card.image} exists for offline play`);
 
     // Two named moves with the exact spelling and capitals.
     assert.equal(Array.isArray(card.moves), true);

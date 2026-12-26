@@ -5,6 +5,10 @@
 // The profile save holds the Sound switch (profile.sound, on by default).
 // main.js calls setSoundEnabled() from the profile and unlockSound() from the
 // first tap or key press. Nothing here starts audio before that.
+//
+// Loading is lazy (1.39.0): after the first tap only the few most common clips
+// are fetched and decoded. Every other clip is fetched and decoded the first
+// time it is played, so the first tap does not decode all 16 clips at once.
 
 import { isHighTier } from './vfx.js';
 
@@ -28,10 +32,16 @@ export const SOUNDS = [
   { id: 'lose', file: 'sounds/lose.wav', label: 'Lose sting', gain: 0.65 },
 ];
 
+// The most common few clips. Only these are fetched and decoded after the
+// first tap. Everything else loads the first time it is needed.
+export const PRELOAD_SOUND_IDS = ['tap', 'rip', 'pack', 'hit'];
+
 export const SOUND_IDS = SOUNDS.map((sound) => sound.id);
 export const SOUND_FILES = SOUNDS.map((sound) => sound.file);
 export const MAX_SOUND_TOTAL_BYTES = 400 * 1024;
 const BASE_PATH = 'sounds/';
+// A first-use sound plays once it has loaded if the tap was this recent.
+const PENDING_PLAY_MS = 900;
 
 let soundOn = true;
 let ctx = null;
@@ -40,6 +50,7 @@ let lastSpecificAt = 0;
 const buffers = new Map();
 const loading = new Map();
 const lastPlayed = new Map();
+const pending = new Map();
 
 export function soundFor(id) {
   return SOUNDS.find((sound) => sound.id === id) || null;
@@ -64,8 +75,24 @@ export function isSoundUnlocked() {
   return Boolean(ctx && unlocked);
 }
 
+/** Ids of the clips that are decoded and ready to play right now. */
+export function loadedSoundIds() {
+  return [...buffers.keys()];
+}
+
 function stopAllSound() {
   lastPlayed.clear();
+  pending.clear();
+}
+
+function decodeClip(data) {
+  return new Promise((resolve, reject) => {
+    try {
+      ctx.decodeAudioData(data, resolve, reject);
+    } catch (error) {
+      reject(error);
+    }
+  });
 }
 
 function loadBuffer(id) {
@@ -78,24 +105,23 @@ function loadBuffer(id) {
         if (!response || !response.ok) throw new Error('sound load failed');
         return response.arrayBuffer();
       })
-      .then(
-        (data) =>
-          new Promise((resolve, reject) => {
-            try {
-              ctx.decodeAudioData(data, resolve, reject);
-            } catch (error) {
-              reject(error);
-            }
-          }),
-      )
+      .then(decodeClip)
       .then((buffer) => {
-        if (buffer) buffers.set(id, buffer);
+        if (!buffer) return;
+        buffers.set(id, buffer);
+        // A first-use sound that was asked for a moment ago plays now.
+        const askedAt = pending.get(id);
+        pending.delete(id);
+        if (askedAt && soundOn && unlocked && Date.now() - askedAt <= PENDING_PLAY_MS) {
+          startBuffer(id, buffer, 1);
+        }
       })
       .catch(() => {
         // A missing clip never breaks the game.
       })
       .finally(() => {
         loading.delete(id);
+        pending.delete(id);
       });
     loading.set(id, job);
   } catch {
@@ -106,6 +132,7 @@ function loadBuffer(id) {
 /**
  * Start or wake the audio engine. Call this only from a real player tap or key
  * press. Browsers block audio before that, so nothing is created at page load.
+ * Only PRELOAD_SOUND_IDS are fetched and decoded here; the rest load on use.
  */
 export function unlockSound() {
   if (typeof window === 'undefined') return false;
@@ -122,7 +149,7 @@ export function unlockSound() {
       ctx = null;
       return false;
     }
-    for (const sound of SOUNDS) loadBuffer(sound.id);
+    for (const id of PRELOAD_SOUND_IDS) loadBuffer(id);
   }
   try {
     if (ctx.state === 'suspended' && typeof ctx.resume === 'function') ctx.resume();
@@ -133,12 +160,8 @@ export function unlockSound() {
   return true;
 }
 
-/** Play one clip. Returns true when a sound actually started. */
-export function playSound(id, { volume = 1 } = {}) {
-  if (!soundOn) return false;
-  if (!ctx || !unlocked) return false;
-  const buffer = buffers.get(id);
-  if (!buffer) return false;
+function startBuffer(id, buffer, volume = 1) {
+  if (!ctx || !unlocked || !soundOn) return false;
   const now = Date.now();
   const last = lastPlayed.get(id) ?? 0;
   if (now - last < 35) return false;
@@ -158,6 +181,20 @@ export function playSound(id, { volume = 1 } = {}) {
   } catch {
     return false;
   }
+}
+
+/** Play one clip. Returns true when a sound actually started. */
+export function playSound(id, { volume = 1 } = {}) {
+  if (!soundOn) return false;
+  if (!ctx || !unlocked) return false;
+  const buffer = buffers.get(id);
+  if (!buffer) {
+    // First use: load this clip now and play it once it is ready.
+    if (soundFor(id) && !loading.has(id) && !pending.has(id)) pending.set(id, Date.now());
+    loadBuffer(id);
+    return false;
+  }
+  return startBuffer(id, buffer, volume);
 }
 
 /** A soft click for buttons. Skipped when a bigger sound just played. */
@@ -181,6 +218,7 @@ export function resetSoundForTests() {
   buffers.clear();
   loading.clear();
   lastPlayed.clear();
+  pending.clear();
   lastSpecificAt = 0;
   soundOn = true;
 }

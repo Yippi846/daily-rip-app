@@ -1,7 +1,7 @@
 // The installed app version and the public update addresses.
 // Keep APP_VERSION in sync with app/version.json and package.json (a test checks this).
 
-export const APP_VERSION = '1.38.0';
+export const APP_VERSION = '1.39.0';
 export const APP_ID = 'com.dailyrip.app';
 export const REPO = 'Yippi846/daily-rip-app';
 

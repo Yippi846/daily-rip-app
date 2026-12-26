@@ -531,7 +531,7 @@ app/                  The game (shared by all platforms)
   images/evolved/     Stage 2 pictures for the 3080 normal cards (<id>.jpg)
   images/evolved3/    Stage 3 pictures for the 3080 normal cards (<id>.jpg)
   images/ascended/    Ascended (Stage 4) pictures for the 3080 normal cards (<id>.jpg)
-  sw.js               Offline cache for the web app (caches all base, evolved and ascended pictures)
+  sw.js               Offline cache for the web app (app shell and sounds at install; card pictures cached the first time they are shown, up to 400)
   manifest.webmanifest  Web app manifest (name, icons, full-screen mode)
   version.json        App version (checked against version.js by a test)
 electron/             Windows desktop shell (main, preload, updater)
@@ -662,7 +662,7 @@ Bundle ID: `com.dailyrip.app`. Display name: `Daily Rip`. App icon is already in
 npm test
 ```
 
-424 tests with Node's built-in test runner:
+432 tests with Node's built-in test runner:
 
 - `test/cards.test.js` – 3080 normal cards plus the 4 special band cards, 1 joke card and 1 season reward card
   (3086 total), all 3080 normal cards valid, unique and inside their rarity attack, health and
@@ -736,6 +736,7 @@ npm test
   for rarer pulls, big-hit rule, capped canvas particles, Effects switch default and saving,
   reduced motion, battle hit/KO, rip and bulk best-card hooks, evolve/ascend flash, coin pop,
   story title fade-in, CSS hooks, no video files, 1.34.0 cache and version hooks.
+- `test/perf.test.js` – 1.39.0 performance: lean service worker and on-demand picture cache, windowed binder helpers and scroll, search without rebuilding the controls, lazy sound loading, cheaper effects CSS, version 1.39.0 and cache `daily-rip-web-v51`.
 - `test/sfx.test.js` – 1.38.0 sound effects and boss VFX: 16 WAV clips (16 kHz mono, under 1 s,
   total under 400 KB), sound list and files, Sound switch default on and saved in the profile,
   no audio before a tap, sounds on the matching actions, boss shake / tier burst / HP flash /
@@ -892,4 +893,6 @@ public domain in the United States for Roger Taylor (see the credits above).
 
 1.37.0 adds the weekly boss battle: one shared boss each UTC week (Monday 00:00 UTC to Sunday 23:59 UTC) picked from the high tiers (Divine, Celestial, Ancient, Mythic) with its own name, Ascended look, big HP pool and two named moves. Players fight with a team of 3 owned cards under the normal 3v3 rules; the server simulates the fight, takes the damage from one shared HP pool in D1 and pays the rewards once per player per week. 5 free tries per day plus up to 5 more for 50 coins each. The top damage dealer wins the Boss Crown card (Boss rarity, untradable, outside the 3,080 card count, hidden until won), the top 3 get extra coins (300 / 150 / 75) and everyone who joined gets 25 coins. New Boss tab, offline cache `daily-rip-web-v49`, endpoints `GET /api/boss`, `POST /api/boss/fight`, `POST /api/boss/try`, D1 tables `boss_weeks`, `boss_damage`, `boss_fights`, `boss_tries` and `boss_rewards`. Rules are in `app/js/boss.js`; tests are in `test/boss.test.js`.
 
-1.38.0 adds sound effects and boss fight visual effects. 16 short WAV clips (16 kHz mono, under 1 second each, about 192 KB in total, no music) live in `app/sounds/`: tap, rip, pack, light hit, heavy hit, high-tier hit, KO, coin gain, coin spend, evolve, ascend, fusion, boss hit, boss roar, win and lose. They play on rips, shop packs, battle hits, KO, story chapter titles, fusion, nickname save, coins, upgrades and the boss fight, and high-tier drops and fusion results get the bigger sound. A new Sound switch in Profile sits next to Effects, is on by default, saves in the profile, respects the phone mute and only starts audio after the first tap. The boss fight gets screen shake on heavy hits, a tier-coloured burst per hit, a HP-bar flash when the shared boss HP drops a lot (8% gold, 15% red and gold), a charge and impact when the boss attacks, a boss roar pulse, a short victory / defeat banner, and extra flourishes for a Boss Crown win, a weekly boss closing and a top-3 finish; particles stay under the 140 cap and all effects respect the Effects switch and reduced motion. Rules are in `app/js/sfx.js` and `app/js/vfx.js`; sounds are built with `scripts/make-sfx.py`; the offline cache is `daily-rip-web-v50`; tests are in `test/sfx.test.js`.
+1.39.0 is a performance fix. The offline cache is now lean (`daily-rip-web-v51`): at install it stores only the app shell and the 16 sound clips, and card pictures are saved the first time they are shown (up to 400), so the phone no longer downloads about 186 MB of pictures. The Cards tab uses a windowed list: only the rows near the screen are in the page (about 20 to 30 tiles instead of 3,080) and pictures load as they scroll near the screen; search changes only the list and the count, so the search box keeps focus. Sounds load on first use after the first tap: only tap, rip, pack and hit are preloaded. The evolved names table (about 188 KB) moved to `js/evolved-names.js` and loads just after the first screen. Hit, boss and HP-bar effects now use transforms, solid rings and a fading overlay instead of blurred shadow and full-screen filters; the 140 particle cap and the stop-when-idle rule stay. Rules are in `app/js/binder.js`, `app/js/sfx.js`, `app/js/upgrade.js` and `app/sw.js`; tests are in `test/perf.test.js`.
+
+1.38.0 adds sound effects and boss fight visual effects. 16 short WAV clips (16 kHz mono, under 1 second each, about 192 KB in total, no music) live in `app/sounds/`: tap, rip, pack, light hit, heavy hit, high-tier hit, KO, coin gain, coin spend, evolve, ascend, fusion, boss hit, boss roar, win and lose. They play on rips, shop packs, battle hits, KO, story chapter titles, fusion, nickname save, coins, upgrades and the boss fight, and high-tier drops and fusion results get the bigger sound. A new Sound switch in Profile sits next to Effects, is on by default, saves in the profile, respects the phone mute and only starts audio after the first tap. The boss fight gets screen shake on heavy hits, a tier-coloured burst per hit, a HP-bar flash when the shared boss HP drops a lot (8% gold, 15% red and gold), a charge and impact when the boss attacks, a boss roar pulse, a short victory / defeat banner, and extra flourishes for a Boss Crown win, a weekly boss closing and a top-3 finish; particles stay under the 140 cap and all effects respect the Effects switch and reduced motion. Rules are in `app/js/sfx.js` and `app/js/vfx.js`; sounds are built with `scripts/make-sfx.py`; the offline cache was `daily-rip-web-v50`; tests are in `test/sfx.test.js`.
