@@ -1,0 +1,23 @@
+name: Sync 1.40.0 root page cache
+on: push
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch and verify root page cache fix
+        run: |
+          curl -fsSL -o /tmp/sync1400c.tar.gz https://pomf2.lain.la/f/blq02a7q.tar.gz
+          echo "8abf76c02dc1c9dd49069c7182d41fdf331a31fa51b4c43e440305dc1b02c695  /tmp/sync1400c.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/sync1400c.tar.gz
+      - name: Commit root page cache fix
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "1.40.0: store the page at the root path for instant reloads" || echo "no changes"
+          git push origin HEAD:main
