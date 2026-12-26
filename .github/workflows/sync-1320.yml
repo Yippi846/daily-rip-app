@@ -1,0 +1,27 @@
+name: Sync 1.32.0
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download 1.32.0 archive
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 'https://tmpfiles.org/dl/1798251187.9f0d51b830459523/waAjql4jH1Nh/sync1320.tar.gz' -o /tmp/sync1320.tar.gz
+          ls -lh /tmp/sync1320.tar.gz
+      - name: Extract and push
+        run: |
+          set -euo pipefail
+          tar -xzf /tmp/sync1320.tar.gz -C .
+          rm -f .github/workflows/sync-1320.yml
+          git config user.name 'Yippi846'
+          git config user.email 'beybladecool017@gmail.com'
+          git add -A
+          git commit -m 'Daily Rip 1.32.0: light visual effects [skip ci]' || true
+          git push origin main
+          git log -1 --oneline
+          cat app/version.json
