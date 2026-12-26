@@ -1,26 +1,10 @@
-name: Sync 1.39.0
+name: Removed
 on:
-  push:
-    paths:
-      - '.github/workflows/sync-1390.yml'
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
-  sync:
+  noop:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-      - name: Apply 1.39.0 files
-        run: |
-          set -e
-          curl -fsSL "https://pomf2.lain.la/f/jyfnkh89.tar.gz" -o /tmp/sync1390.tar.gz || curl -fsSL "https://qu.ax/gjIbz" -o /tmp/sync1390.tar.gz
-          echo "2320d407f743bf0c49853f6173763860dadd49c58216bf00bd2866a8beac6ac9  /tmp/sync1390.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/sync1390.tar.gz -C .
-          git config user.name "Daily Rip Sync"
-          git config user.email "sync@daily-rip.local"
-          git add -A
-          git diff --cached --quiet || git commit -m "1.39.0: faster phone load, windowed binder, lazy sounds, lean offline cache"
-          git push origin HEAD:main
+      - run: echo removed
