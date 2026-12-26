@@ -1,0 +1,32 @@
+name: sync-1360
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Download and extract
+        run: |
+          set -euo pipefail
+          page=$(curl -sL "https://tmpfiles.org/wCAeNglm4Z6g/sync1360.tar.gz")
+          url=$(printf '%s' "$page" | grep -o 'https://tmpfiles.org/dl/[^"]*sync1360\.tar\.gz' | head -1)
+          echo "url=$url"
+          curl -sL "$url" -o /tmp/sync.tar.gz
+          ls -lh /tmp/sync.tar.gz
+          tar -xzf /tmp/sync.tar.gz -C .
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git reset -q .github/workflows/sync-1360.yml
+          git commit -m "Sync Daily Rip 1.36.0 batch 3 files [skip ci]" || echo "nothing to commit"
+          git rm -q .github/workflows/sync-1360.yml
+          git commit -m "Remove temporary sync workflow [skip ci]"
+          git push origin HEAD:main
