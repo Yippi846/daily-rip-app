@@ -460,6 +460,53 @@ test('a save from a device cannot add or remove fused cards; nicknames do sync',
   assert.equal(again.progress.nicknames[A], 'My Pal');
 });
 
+test('a stale save cannot bring back cards used in a fusion, but new copies are kept', async () => {
+  const store = memoryStore();
+  const base = profileWith({ coins: 1500, collection: { [A]: 1, [B]: 1 }, levels: { [A]: 5, [B]: 5 } });
+  const ani = await newAccount(store, 'FuseMerge', base);
+  const fused = await performFusion(store, {
+    token: ani.token,
+    cardA: A,
+    cardB: B,
+    purchaseId: 'fuse_merge_1',
+    now: T0 + 4,
+    rng: seededRng(7),
+  });
+  assert.equal(fused.ok, true);
+  // A device that was offline before the fusion still has both cards and no stamp.
+  const savedStale = await saveAccountProgress(store, { token: ani.token, progress: base, now: T0 + 10 });
+  assert.equal(savedStale.ok, true);
+  assert.equal(savedStale.progress.collection[A], undefined);
+  assert.equal(savedStale.progress.collection[B], undefined);
+  assert.equal(savedStale.progress.fusions.length, 1);
+  // A forged newer stamp cannot bypass the consumption.
+  const forged = normalizeProfile({
+    ...base,
+    collection: { [A]: 5, [B]: 5 },
+    fusedStamps: { [A]: T0 + 999999, [B]: T0 + 999999 },
+  });
+  const savedForged = await saveAccountProgress(store, { token: ani.token, progress: forged, now: T0 + 11 });
+  assert.equal(savedForged.ok, true);
+  assert.equal(savedForged.progress.collection[A], undefined);
+  assert.equal(savedForged.progress.collection[B], undefined);
+  // The client merge of the old local save with the server result drops the cards.
+  const serverProgress = normalizeProfile(fused.progress);
+  const mergedClient = mergeProfiles(base, serverProgress);
+  assert.equal(mergedClient.collection[A], undefined);
+  assert.equal(mergedClient.collection[B], undefined);
+  assert.equal(mergedClient.fusions.length, 1);
+  // A new copy pulled after the fusion is kept and syncs.
+  const withNewCopy = normalizeProfile({
+    ...serverProgress,
+    collection: { ...serverProgress.collection, [A]: 1 },
+  });
+  assert.equal(withNewCopy.fusedStamps[A], serverProgress.fusedStamps[A]);
+  const savedNew = await saveAccountProgress(store, { token: ani.token, progress: withNewCopy, now: T0 + 12 });
+  assert.equal(savedNew.ok, true);
+  assert.equal(savedNew.progress.collection[A], 1);
+  assert.equal(savedNew.progress.collection[B], undefined);
+});
+
 test('the fusion HTTP route works, refuses replays and needs a session', async () => {
   const store = memoryStore();
   const profile = profileWith({ coins: 600, collection: { [A]: 1, [B]: 1 }, levels: { [A]: 5, [B]: 5 } });

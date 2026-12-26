@@ -66,6 +66,9 @@ export function defaultProfile() {
     // Time stamp of the last gift that changed each card. Gifts use their own
     // map so a gift cannot count as a trade for the First Trade achievement.
     gifted: {},
+    // Time stamp of the last fusion that consumed a card. A stale save from
+    // another device cannot bring a card used up in a fusion back.
+    fusedStamps: {},
     // Small flags for achievements. Old saves default to false / zero.
     ripAllUsed: false,
     onlineWins: 0,
@@ -146,6 +149,13 @@ export function normalizeProfile(raw) {
       if (Number.isFinite(stamp) && stamp > 0) gifted[card.id] = stamp;
     }
   }
+  const fusedStamps = {};
+  if (raw.fusedStamps && typeof raw.fusedStamps === 'object') {
+    for (const card of CARDS) {
+      const stamp = Math.floor(Number(raw.fusedStamps[card.id]));
+      if (Number.isFinite(stamp) && stamp > 0) fusedStamps[card.id] = stamp;
+    }
+  }
 
   // Card levels and evolved forms. Band cards and unknown ids are dropped.
   const { levels, evolved } = normalizeUpgrades(raw.levels, raw.evolved);
@@ -183,6 +193,7 @@ export function normalizeProfile(raw) {
     nicknameStamps,
     traded,
     gifted,
+    fusedStamps,
     ripAllUsed,
     onlineWins,
     seasons,
@@ -455,6 +466,7 @@ export function mergeProfiles(a, b) {
   const collection = {};
   const traded = {};
   const gifted = {};
+  const fusedStamps = {};
   for (const card of CARDS) {
     const leftCount = left.collection[card.id] ?? 0;
     const rightCount = right.collection[card.id] ?? 0;
@@ -462,12 +474,16 @@ export function mergeProfiles(a, b) {
     const rightTrade = right.traded[card.id] ?? 0;
     const leftGift = left.gifted[card.id] ?? 0;
     const rightGift = right.gifted[card.id] ?? 0;
+    const leftFuse = left.fusedStamps[card.id] ?? 0;
+    const rightFuse = right.fusedStamps[card.id] ?? 0;
     const tradeStamp = Math.max(leftTrade, rightTrade);
     const giftStamp = Math.max(leftGift, rightGift);
+    const fuseStamp = Math.max(leftFuse, rightFuse);
     if (tradeStamp > 0) traded[card.id] = tradeStamp;
     if (giftStamp > 0) gifted[card.id] = giftStamp;
-    const leftStamp = Math.max(leftTrade, leftGift);
-    const rightStamp = Math.max(rightTrade, rightGift);
+    if (fuseStamp > 0) fusedStamps[card.id] = fuseStamp;
+    const leftStamp = Math.max(leftTrade, leftGift, leftFuse);
+    const rightStamp = Math.max(rightTrade, rightGift, rightFuse);
     let qty;
     if (leftStamp !== rightStamp) {
       // A trade or gift changed this card on one side. The side with the newer
@@ -533,6 +549,7 @@ export function mergeProfiles(a, b) {
     nicknameStamps,
     traded,
     gifted,
+    fusedStamps,
     ripAllUsed: left.ripAllUsed || right.ripAllUsed,
     onlineWins: Math.max(left.onlineWins, right.onlineWins),
     seasons: mergeSeasons(left.seasons, right.seasons),

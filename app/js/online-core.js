@@ -1952,7 +1952,19 @@ export async function saveAccountProgress(
   const prevRow = await store.getProgress(key);
   // Variants and fused cards are owned by the server: a save from a device can
   // never add or change them. Only shop purchases and /api/fusion set them.
-  const incoming = { ...normalizeProfile(raw), variants: {}, fusions: [] };
+  // Fusion consumption stamps are owned by the server too: a device can only
+  // repeat a stamp the server already gave it, never make a newer one. A stale
+  // save with an older stamp cannot bring a card used in a fusion back.
+  const prevFusedStamps = normalizeProfile(prevRow ? prevRow.profile : null).fusedStamps;
+  const rawStamps = normalizeProfile(raw).fusedStamps;
+  const safeFusedStamps = {};
+  for (const cardId of Object.keys(prevFusedStamps)) {
+    const allowed = prevFusedStamps[cardId];
+    const fromClient = rawStamps[cardId] || 0;
+    const stamp = fromClient > 0 && fromClient <= allowed ? fromClient : 0;
+    if (stamp > 0) safeFusedStamps[cardId] = stamp;
+  }
+  const incoming = { ...normalizeProfile(raw), variants: {}, fusions: [], fusedStamps: safeFusedStamps };
   let next = incoming;
   if (!reset) {
     const savedVariants = normalizeProfile(prevRow ? prevRow.profile : null).variants;

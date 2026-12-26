@@ -357,6 +357,12 @@ export function fuseCards(profile, { cardA, cardB, id, now = Date.now() } = {}) 
     createdAt: Math.max(0, Math.floor(Number(now) || 0)),
   };
   const fusions = [...(Array.isArray(profile.fusions) ? profile.fusions : []), card];
+  // Mark the consumed cards as changed at this time so an older save from
+  // another device cannot bring them back when saves merge.
+  const changedAt = Math.max(1, Math.floor(Number(now) || 0));
+  const fusedStamps = { ...(profile.fusedStamps || {}) };
+  fusedStamps[aId] = Math.max(fusedStamps[aId] || 0, changedAt);
+  if (!same) fusedStamps[bId] = Math.max(fusedStamps[bId] || 0, changedAt);
   return {
     ok: true,
     cost: FUSION_COST,
@@ -371,6 +377,7 @@ export function fuseCards(profile, { cardA, cardB, id, now = Date.now() } = {}) 
       levels,
       evolved,
       fusions,
+      fusedStamps,
     },
   };
 }
