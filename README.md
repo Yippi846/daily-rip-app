@@ -731,6 +731,10 @@ npm test
   short coins message and no change, single pack unchanged, Sushi coin packs sharing the daily
   pull count and lock, new UTC day reset, locked account refusal, HTTP route count/errors,
   flat black/yellow style, 320px layout, cache and version hooks.
+- `test/vfx.test.js` – light visual effects: tier colours, high-tier screen flash, bigger bursts
+  for rarer pulls, big-hit rule, capped canvas particles, Effects switch default and saving,
+  reduced motion, battle hit/KO, rip and bulk best-card hooks, evolve/ascend flash, coin pop,
+  story title fade-in, CSS hooks, no video files, 1.32.0 cache and version hooks.
 - `test/team.test.js` – 3v3 team fight: fight order, survivor keeps remaining HP and ability use,
   new card enters at full HP and moves first after a knock-out, side with cards left wins, duel
   log, too-few-cards message, team validation (3 different owned cards, no 1v1 request), both

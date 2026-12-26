@@ -366,8 +366,8 @@ test('story UI uses the flat black look, yellow #FFD84D buttons, skip, ending an
   assert.ok(css.includes('@media (max-width: 360px)'), 'small phone layout');
   assert.ok(css.includes('overflow-wrap: anywhere'), 'long words wrap on a 320px phone');
   // Offline cache and version.
-  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v43';"));
+  assert.ok(sw.includes("const CACHE = 'daily-rip-web-v44';"));
   assert.ok(sw.includes("'js/story.js'"), 'story module is cached offline');
-  assert.ok(readFileSync(path.join(root, 'app', 'version.json'), 'utf8').includes('1.31.0'));
+  assert.ok(readFileSync(path.join(root, 'app', 'version.json'), 'utf8').includes('1.32.0'));
   assert.ok(existsSync(path.join(root, 'release-notes', '1.27.0.md')));
 });

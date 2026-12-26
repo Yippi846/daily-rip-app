@@ -126,10 +126,39 @@ import {
   storyClearedCount,
 } from './story.js';
 import { ACHIEVEMENTS, achievementRows, earnedMap, formatEarnedDate } from './achievements.js';
+import {
+  fxActive,
+  isBigHit,
+  loadEffectsEnabled,
+  motionReduced,
+  playCardRevealFx,
+  playCoinPop,
+  playHitFx,
+  playUpgradeFx,
+  saveEffectsEnabled,
+  setEffectsEnabled,
+  storyChapterTitleHtml,
+} from './vfx.js';
 
 const PVP_P2 = 'p2';
 
 const storage = detectStorage();
+let effectsOn = loadEffectsEnabled(storage);
+setEffectsEnabled(effectsOn);
+let lastWalletCoins = null;
+function applyEffectsState() {
+  setEffectsEnabled(effectsOn);
+  if (typeof document !== 'undefined' && document.body && document.body.classList) {
+    document.body.classList.toggle('effects-off', !effectsOn);
+  }
+}
+function toggleEffects(enabled) {
+  effectsOn = Boolean(enabled);
+  saveEffectsEnabled(storage, effectsOn);
+  applyEffectsState();
+  toast(effectsOn ? 'Effects on.' : 'Effects off.');
+  if (tab === 'profile') renderProfile();
+}
 let profile = loadProfile();
 let tab = 'home';
 
@@ -433,6 +462,10 @@ function saveProfile() {
 }
 
 function updateWallet() {
+  if (lastWalletCoins !== null && profile.coins !== lastWalletCoins) {
+    playCoinPop(profile.coins - lastWalletCoins);
+  }
+  lastWalletCoins = profile.coins;
   const coins = document.getElementById('coinValue');
   const rips = document.getElementById('ripValue');
   if (coins) coins.textContent = String(profile.coins);
@@ -729,6 +762,10 @@ function runUpgradeAction(action, cardId) {
   } else toast(`★ Evolved into ${result.name} (Stage ${result.stage})!`);
   render();
   openCardDetail(cardId);
+  if (action === 'evolve' || action === 'ascend') {
+    const changedCard = typeof overlay.querySelector === 'function' ? overlay.querySelector('.detail-card .card-face') : null;
+    playUpgradeFx(changedCard, action);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1083,6 +1120,7 @@ async function signOutNow({ notifyServer = true } = {}) {
   onlineIdentity = null;
   storage.removeItem(STORAGE_KEY);
   profile = defaultProfile();
+  lastWalletCoins = null;
   profileRev += 1;
   progressDirty = false;
   syncState = 'idle';
@@ -1405,6 +1443,9 @@ function revealPack() {
     setTimeout(() => {
       if (revealState !== state) return;
       flips[i].classList.add('revealed');
+      const card = state.cards[i];
+      const face = flips[i].querySelector('.face.front .card-face') || flips[i].querySelector('.face.front');
+      playCardRevealFx(face, card ? card.rarity : 'common');
     }, 180 + i * step);
   });
 
@@ -1785,6 +1826,7 @@ function showStoryIntro(chapterId) {
   overlay.className = 'overlay story-overlay';
   overlay.innerHTML = `
     <div class="overlay-panel narrow story-modal">
+      ${storyChapterTitleHtml(chapter)}
       <div class="story-eyebrow">Chapter ${chapter.id} of ${STORY_CHAPTERS.length} · ${esc(RARITY_INFO[chapter.tier].label)}</div>
       <div class="story-foe">
         <img class="story-foe-art r-${chapter.tier}" src="${esc(card.image)}" alt="${esc(card.name)}" decoding="async">
@@ -2095,7 +2137,7 @@ function fighterHtml(side, { isFoe, isTurn, isWinner }) {
     );
   }
   return `
-    <div class="fighter ${isFoe ? 'foe' : 'me'} ${isTurn ? 'active-turn' : ''}">
+    <div class="fighter ${isFoe ? 'foe' : 'me'} ${isTurn ? 'active-turn' : ''}" data-fighter="${esc(side.user_id ?? (isFoe ? 'foe' : 'me'))}">
       ${isWinner ? '<div class="f-crown" aria-label="Winner">🏆</div>' : ''}
       <div class="f-art r-${card.rarity} ${card.evolved ? 'evolved' : ''} ${loser ? 'loser-card' : ''}"><img src="${esc(card.image)}" alt="${esc(card.name)}" decoding="async"></div>
       <div class="f-body">
@@ -2180,6 +2222,28 @@ function renderBattleScreen() {
   if (logEl) logEl.scrollTop = logEl.scrollHeight;
 }
 
+function snapshotBattleHp(battle) {
+  const hp = {};
+  for (const id of Object.keys(battle.players || {})) hp[id] = battle.players[id].hp;
+  return hp;
+}
+
+// Show the hit effect on the card that lost HP. Big hits get a stronger burst,
+// and a card at 0 HP fades and drops away.
+function showBattleActionFx(battle, actorId, before) {
+  if (!fxActive() || !battle) return;
+  const foeId = battle.order.find((id) => id !== String(actorId));
+  const foe = foeId ? battle.players[foeId] : null;
+  if (!foe) return;
+  const dealt = Math.max(0, (Number(before[foeId]) || 0) - (Number(foe.hp) || 0));
+  if (dealt <= 0) return;
+  const card = sideCard(foe) || getCard(foe.card_id);
+  const el = view.querySelector(`.fighter[data-fighter="${String(foeId).replace(/"/g, '')}"]`);
+  if (!el) return;
+  const big = isBigHit(dealt, foe.max_hp);
+  playHitFx(el, { rarity: card ? card.rarity : 'common', big, ko: Number(foe.hp) <= 0 });
+}
+
 function doAction(action) {
   const state = battleState;
   if (!state) return;
@@ -2189,6 +2253,7 @@ function doAction(action) {
   const actor = battle.turn;
   if ((mode === 'ai' || mode === 'story') && actor !== PLAYER_ID) return;
 
+  const before = snapshotBattleHp(battle);
   const result = applyAction(battle, actor, action);
   if (!result.ok) {
     toast(result.error);
@@ -2197,6 +2262,7 @@ function doAction(action) {
 
   if (battle.status === 'finished') {
     onBattleFinished();
+    showBattleActionFx(battle, actor, before);
     return;
   }
 
@@ -2204,17 +2270,20 @@ function doAction(action) {
     state.handoff = true;
     renderBattleScreen();
     showHandoffOverlay();
+    showBattleActionFx(battle, actor, before);
     return;
   }
 
   if ((mode === 'ai' || mode === 'story') && battle.turn === AI_ID) {
     state.aiPending = true;
     renderBattleScreen();
+    showBattleActionFx(battle, actor, before);
     scheduleAi();
     return;
   }
 
   renderBattleScreen();
+  showBattleActionFx(battle, actor, before);
 }
 
 function scheduleAi() {
@@ -2230,20 +2299,24 @@ function scheduleAi() {
     }
 
     const action = chooseAiAction(battle, AI_ID, difficulty, Math.random);
+    const before = snapshotBattleHp(battle);
     let result = applyAction(battle, AI_ID, action);
     if (!result.ok) result = applyAction(battle, AI_ID, 'attack');
 
     if (battle.status === 'finished') {
       state.aiPending = false;
       onBattleFinished();
+      showBattleActionFx(battle, AI_ID, before);
       return;
     }
     if (battle.turn === AI_ID) {
       renderBattleScreen();
+      showBattleActionFx(battle, AI_ID, before);
       scheduleAi();
     } else {
       state.aiPending = false;
       renderBattleScreen();
+      showBattleActionFx(battle, AI_ID, before);
     }
   }, 950);
 }
@@ -4449,6 +4522,8 @@ function showShopRevealOverlay() {
         <button type="button" class="btn primary big" data-action="shop-done">OK</button>
       </div>
     </div>`;
+  const revealCard = typeof overlay.querySelector === 'function' ? overlay.querySelector('.shop-pop .card-face') : null;
+  playCardRevealFx(revealCard, card.rarity);
 }
 
 function showShopBulkRevealOverlay() {
@@ -4507,6 +4582,16 @@ function showShopBulkRevealOverlay() {
         <button type="button" class="btn primary big" data-action="shop-done">OK</button>
       </div>
     </div>`;
+  if (best && typeof overlay.querySelector === 'function') {
+    playCardRevealFx(overlay.querySelector('.shop-best-card .card-face') || overlay.querySelector('.shop-best-card'), best.rarity);
+  }
+  // Other cards in a bulk open get a small shine only. Only the best pull gets the big effect.
+  if (typeof overlay.querySelectorAll === 'function') {
+    overlay.querySelectorAll('.shop-got-card').forEach((el) => {
+      const rarityClass = Array.from(el.classList || []).find((name) => name.startsWith('r-'));
+      playCardRevealFx(el, rarityClass ? rarityClass.slice(2) : 'common', { big: false });
+    });
+  }
 }
 
 async function shopBuyPack(packId, count = 1) {
@@ -4931,6 +5016,15 @@ function renderProfile() {
         </div>
       </div>`
         : ''}
+    </section>
+
+    <section class="panel" id="settingsPanel" style="margin-top:14px">
+      <div class="section-title">⚙️ Settings</div>
+      <label class="settings-row" for="effectsToggle">
+        <span class="settings-copy"><b>Effects</b><small class="muted">Flashes, shakes, card shine and particles in battles, rips, packs, coins and upgrades.</small></span>
+        <input type="checkbox" id="effectsToggle" class="settings-switch" role="switch" aria-label="Effects" ${effectsOn ? 'checked' : ''}>
+      </label>
+      <p class="muted settings-note">${motionReduced() ? 'Your phone asks for less motion, so effects stay off.' : 'Turn off to remove all visual effects.'}</p>
     </section>
 
     <section class="panel" style="margin-top:14px">
@@ -5513,6 +5607,10 @@ view.addEventListener('keydown', (event) => {
 });
 
 view.addEventListener('change', (event) => {
+  if (event.target && event.target.id === 'effectsToggle') {
+    toggleEffects(event.target.checked);
+    return;
+  }
   if (event.target && event.target.id === 'nameInput') {
     const name = event.target.value.trim().slice(0, 24) || 'Player';
     profile = normalizeProfile({ ...profile, name });
@@ -5540,6 +5638,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 setInterval(tick, 1000);
+applyEffectsState();
 render();
 checkSavedSession();
 
