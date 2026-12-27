@@ -1,24 +1,10 @@
-name: Sync 1.43.0 source
+name: Sync 1.43.0 source (retired)
 
 on:
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
-  sync:
+  done:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Apply 1.43.0 files
-        run: |
-          set -euo pipefail
-          curl -fsSL -o /tmp/sync1430.tar.gz https://pomf2.lain.la/f/9hlm1hud.tar.gz
-          echo "d47084b02218ddc92b055725b6ad353babba67597ca472c70f97478c8736969d  /tmp/sync1430.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/sync1430.tar.gz
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "1.43.0: restyle 48 fresh creatures and 1,779 cards to match older painted card art"
-          git push
+      - run: echo "1.43.0 sync finished"
