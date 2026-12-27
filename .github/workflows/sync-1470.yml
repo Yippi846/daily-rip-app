@@ -1,31 +1,10 @@
-name: Sync 1.47.0 source
+name: Sync 1.47.0 source (retired)
 
 on:
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
-  sync:
+  done:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-      - name: Download and check archive
-        run: |
-          set -euo pipefail
-          curl -fL --retry 5 -o /tmp/sync1470.tar.gz "https://pomf2.lain.la/f/611347wj.tar.gz"
-          echo "dbc4be59667a7a289391eb88619f1cfae889b08312472be16e7d13fe7e14be62  /tmp/sync1470.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/sync1470.tar.gz -C .
-      - name: Commit and push
-        run: |
-          set -euo pipefail
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -A
-          if git diff --cached --quiet; then echo 'No changes'; exit 0; fi
-          git commit -m '1.47.0: subtle card and Lore animations with off-screen pause'
-          git pull --rebase origin main || true
-          git push origin HEAD:main
+      - run: echo "1.47.0 sync finished"
