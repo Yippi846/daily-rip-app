@@ -1,0 +1,24 @@
+name: Sync 1.44.0 source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply 1.44.0 files
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/sync1440.tar.gz https://pomf2.lain.la/f/f8ix880i.tar.gz
+          echo "ec86cc4241c9ce143709d4fa2c62e768f8cb4db4f92cb6513b4d07aed08ee4f5  /tmp/sync1440.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/sync1440.tar.gz
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "1.44.0: anime card art style guide, 6 samples and set 1 (#1-#500) redrawn"
+          git push
