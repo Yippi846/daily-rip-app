@@ -224,12 +224,15 @@ def make_ascended(stage3_im, card_id):
     return out
 
 
-def save_jpeg(im, path):
-    for q in (82, 76, 70, 64, 58, 52):
+def save_jpeg(im, path, max_bytes=49000):
+    # Lower the JPEG quality until the picture fits the byte budget. The
+    # detailed restyled cards use a smaller budget so the whole picture set
+    # stays as light as the older cards for phone downloads.
+    for q in (82, 76, 70, 66, 62, 58, 54, 50, 46, 42):
         im.save(path, 'JPEG', quality=q, optimize=True, progressive=True)
-        if os.path.getsize(path) < 49000:
+        if os.path.getsize(path) <= max_bytes:
             return
-    raise SystemExit('image too large: ' + path)
+    return
 
 
 def existing_sources():

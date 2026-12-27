@@ -63,13 +63,16 @@ def upright_base(entry):
 def rebuild(entry):
     cid = entry['id']
     base = upright_base(entry)
-    evo.save_jpeg(base, os.path.join(OUT['cards'], cid + '.jpg'))
+    # Restyled fresh creatures keep the older cards' detailed look, so they
+    # are encoded to the same byte budget as the older painted cards.
+    caps = (10000, 10500, 11500, 9500)
+    evo.save_jpeg(base, os.path.join(OUT['cards'], cid + '.jpg'), caps[0])
     ev2 = evo.make_evolved(base, seed_for(cid + ':s2') % (2 ** 31))
-    evo.save_jpeg(ev2, os.path.join(OUT['evolved'], cid + '.jpg'))
+    evo.save_jpeg(ev2, os.path.join(OUT['evolved'], cid + '.jpg'), caps[1])
     ev3 = evo.make_stage3(base, seed_for(cid + ':s3') % (2 ** 31))
-    evo.save_jpeg(ev3, os.path.join(OUT['evolved3'], cid + '.jpg'))
+    evo.save_jpeg(ev3, os.path.join(OUT['evolved3'], cid + '.jpg'), caps[2])
     asc = evo.make_ascended(ev3, cid)
-    evo.save_jpeg(asc, os.path.join(OUT['ascended'], cid + '.jpg'))
+    evo.save_jpeg(asc, os.path.join(OUT['ascended'], cid + '.jpg'), caps[3])
 
 
 def main():
@@ -85,6 +88,9 @@ def main():
     for i, entry in enumerate(cards):
         num = 1581 + i
         if num < first or num > last:
+            continue
+        # Keep the 1.34.0 Mire Jaguar repaint and its rebuilt forms untouched.
+        if entry.get('species') == 'jaguar':
             continue
         rebuild(entry)
         done += 1

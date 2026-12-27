@@ -8,7 +8,7 @@ import { binderGlowClass, binderGlowKind } from '../app/js/glow.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
 
-test('1.42.0 glow classes cover every special card and never ordinary cards', () => {
+test('1.43.0 glow classes cover every special card and never ordinary cards', () => {
   // Queen band cards (rarity untouchable) keep a steady holo glow.
   for (const id of ['freddie-mercury', 'brian-may', 'roger-taylor', 'john-deacon']) {
     assert.ok(id.length > 0);
@@ -32,7 +32,7 @@ test('1.42.0 glow classes cover every special card and never ordinary cards', ()
   assert.equal(binderGlowClass({ rarity: 'season', seasonCard: true }), 'binder-glow glow-season');
 });
 
-test('1.42.0 binder tiles add the glow class in both HTML and reused rows', () => {
+test('1.43.0 binder tiles add the glow class in both HTML and reused rows', () => {
   const main = read('app/js/main.js');
   assert.ok(main.includes("import { binderGlowClass } from './glow.js';"));
   assert.ok(main.includes('const glowClass = binderGlowClass({ rarity: card.rarity, evolved, ascended, fused, loser, seasonCard, bossCard, variant });'));
@@ -44,9 +44,9 @@ test('1.42.0 binder tiles add the glow class in both HTML and reused rows', () =
   assert.ok(read('app/sw.js').includes("'js/glow.js'"));
 });
 
-test('1.42.0 glow is a static layered ring with no blur, filter or animation, and scroll mode keeps it', () => {
+test('1.43.0 glow is a static layered ring with no blur, filter or animation, and scroll mode keeps it', () => {
   const css = read('app/styles.css');
-  const block = css.slice(css.indexOf('/* ---- 1.42.0: steady glows'));
+  const block = css.slice(css.indexOf('/* ---- 1.43.0: steady glows'));
   for (const kind of ['gold', 'season', 'holo', 'loser']) {
     const rule = block.slice(block.indexOf(`.binder-tile.glow-${kind} {`), block.indexOf('}', block.indexOf(`.binder-tile.glow-${kind} {`)));
     assert.ok(rule.includes('box-shadow:'), `${kind} glow has a box-shadow ring`);
@@ -66,7 +66,7 @@ test('1.42.0 glow is a static layered ring with no blur, filter or animation, an
   assert.ok(base.includes('animation: none !important;'));
   assert.ok(base.includes('filter: none !important;'));
   // Scroll mode still strips ordinary tiles' shadows ...
-  const scrollRule = css.slice(css.indexOf('.binder-grid.binder-scrolling .binder-tile,'), css.indexOf('/* 1.42.0: special cards keep'));
+  const scrollRule = css.slice(css.indexOf('.binder-grid.binder-scrolling .binder-tile,'), css.indexOf('/* 1.43.0: special cards keep'));
   assert.ok(scrollRule.includes('box-shadow: none !important;'));
   // ... but restores the glow ring for each special kind while scrolling.
   for (const kind of ['gold', 'season', 'holo', 'loser']) {
@@ -82,15 +82,15 @@ test('1.42.0 glow is a static layered ring with no blur, filter or animation, an
   assert.ok(main.includes("grid.classList.remove('binder-scrolling')"));
 });
 
-test('1.42.0 version, cache and notes', () => {
-  assert.equal(JSON.parse(read('app/version.json')).version, '1.42.0');
-  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.42.0'"));
-  assert.ok(read('app/sw.js').includes("const CACHE = 'daily-rip-web-v54';"));
-  assert.ok(existsSync(path.join(root, 'release-notes/1.42.0.md')));
-  const notes = read('release-notes/1.42.0.md');
-  for (const text of ['1.42.0', 'glow', 'gold', 'Queen', 'Boss Crown', 'Season Crown', 'fused', 'daily-rip-web-v54']) {
+test('1.43.0 version, cache and notes', () => {
+  assert.equal(JSON.parse(read('app/version.json')).version, '1.43.0');
+  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.43.0'"));
+  assert.ok(read('app/sw.js').includes("const CACHE = 'daily-rip-web-v55';"));
+  assert.ok(existsSync(path.join(root, 'release-notes/1.43.0.md')));
+  const notes = read('release-notes/1.43.0.md');
+  for (const text of ['1.43.0', 'glow', 'gold', 'Queen', 'Boss Crown', 'Season Crown', 'fused', 'daily-rip-web-v55']) {
     assert.ok(notes.includes(text), `release notes mention ${text}`);
   }
   const readme = read('README.md');
-  for (const text of ['1.42.0', 'daily-rip-web-v54', 'test/glow.test.js']) assert.ok(readme.includes(text), `README mentions ${text}`);
+  for (const text of ['1.43.0', 'daily-rip-web-v55', 'test/glow.test.js']) assert.ok(readme.includes(text), `README mentions ${text}`);
 });

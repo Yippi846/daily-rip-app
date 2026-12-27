@@ -1,4 +1,4 @@
-// Steady glows for special cards on the binder (1.42.0).
+// Steady glows for special cards on the binder (1.42.0, kept in 1.43.0).
 // The Cards list scroll pauses animations and blurred shadows. Special cards
 // get a static layered ring instead, so their glow never disappears while the
 // finger moves. No animation, no filter and no blur in these rings.
