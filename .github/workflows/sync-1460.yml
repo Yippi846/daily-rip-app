@@ -1,22 +1,10 @@
-name: sync-1460
+name: Sync 1.46.0 source (retired)
+
 on:
   workflow_dispatch:
-permissions:
-  contents: write
+
 jobs:
-  sync:
+  done:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Apply archive
-        run: |
-          curl -sS -L -o /tmp/sync1460.tar.gz "https://pomf2.lain.la/f/4lcxu3cj.tar.gz"
-          echo "d22b4f58bee267d6fe7c7f5b155c3cd2167765a5ac9f5ff6c30a9ec8db35f242  /tmp/sync1460.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/sync1460.tar.gz -C .
-          git config user.name "Freebuff"
-          git config user.email "noreply@freebuff.com"
-          git add -A
-          git commit -m "1.46.0: anime card art set 3 (#1581-#3080), 82 AI redraws and style pass"
-          git push
+      - run: echo "1.46.0 sync finished"
