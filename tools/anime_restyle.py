@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Redraw card pictures in the Daily Rip anime card art style (1.44.0).
+"""Redraw card pictures in the Daily Rip anime card art style (1.45.0).
 
 Usage:
   python3 tools/anime_restyle.py [first last] [--samples] [--no-evolve]
@@ -31,13 +31,17 @@ from PIL import Image
 import make_half_b_art as evo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SAMPLES_DIR = os.path.join(ROOT, 'tools', 'anime_samples')
+SAMPLE_DIRS = [os.path.join(ROOT, 'tools', 'anime_samples'),
+               os.path.join(ROOT, 'tools', 'anime_samples2')]
 OUT = {d: os.path.join(ROOT, 'app', 'images', d) for d in ('cards', 'evolved', 'evolved3', 'ascended')}
 SAMPLE_IDS = ['grumpy-snake', 'sir-waffles', 'cuddle-kraken', 'solar-lion', 'ember-griffin', 'starfall-dragon']
 PROTECTED = {
     'freddie-mercury', 'brian-may', 'roger-taylor', 'john-deacon',
     'sushi-loser', 'boss-crown', 'season-crown', 'mire-jaguar',
 }
+_prot_file = os.path.join(ROOT, 'tools', 'anime_protected_cards.json')
+if os.path.exists(_prot_file):
+    PROTECTED |= set(json.load(open(_prot_file)))
 
 
 def load_card_ids():
@@ -129,7 +133,7 @@ def anime_base(src_bgr):
 
 def save_capped(im, path, cap):
     cap = max(9000, min(49000, int(cap)))
-    for q in (88, 82, 76, 70, 64, 58, 52, 46):
+    for q in (88, 82, 76, 70, 64, 58, 52, 46, 40, 36, 32, 28, 24):
         im.save(path, 'JPEG', quality=q, optimize=True, progressive=True)
         if os.path.getsize(path) < cap:
             return
@@ -148,8 +152,13 @@ def restyle_card(cid, use_samples=True):
     evo_paths = {d: os.path.join(OUT[d], cid + '.jpg') for d in ('evolved', 'evolved3', 'ascended')}
     before = {d: size_of(os.path.join(OUT[d], cid + '.jpg'))
               for d in ('cards', 'evolved', 'evolved3', 'ascended')}
-    sample = os.path.join(SAMPLES_DIR, cid + '.jpg')
-    if use_samples and os.path.exists(sample):
+    sample = None
+    for d in SAMPLE_DIRS:
+        p = os.path.join(d, cid + '.jpg')
+        if os.path.exists(p):
+            sample = p
+            break
+    if use_samples and sample:
         im = Image.open(sample).convert('RGB')
         if im.size != (256, 256):
             im = im.resize((256, 256), Image.LANCZOS)
@@ -161,15 +170,21 @@ def restyle_card(cid, use_samples=True):
             raise SystemExit('missing base picture: ' + base_path)
         base_bgr = anime_base(raw)
         source = 'anime-style-pass'
+    boost = source == 'ai-sample'
+
+    def cap_of(d):
+        c = before[d] * 1.06
+        return max(c, 16000) if boost else c
+
     base_pil = Image.fromarray(cv2.cvtColor(base_bgr, cv2.COLOR_BGR2RGB))
-    save_capped(base_pil, base_path, before['cards'] * 1.06)
+    save_capped(base_pil, base_path, cap_of('cards'))
     base256 = Image.open(base_path).convert('RGB')
     ev2 = evo.make_evolved(base256, seed_for(cid + ':s2') % (2 ** 31))
-    save_capped(ev2, evo_paths['evolved'], before['evolved'] * 1.06)
+    save_capped(ev2, evo_paths['evolved'], cap_of('evolved'))
     ev3 = evo.make_stage3(base256, seed_for(cid + ':s3') % (2 ** 31))
-    save_capped(ev3, evo_paths['evolved3'], before['evolved3'] * 1.06)
+    save_capped(ev3, evo_paths['evolved3'], cap_of('evolved3'))
     asc = evo.make_ascended(ev3, cid)
-    save_capped(asc, evo_paths['ascended'], before['ascended'] * 1.06)
+    save_capped(asc, evo_paths['ascended'], cap_of('ascended'))
     return source
 
 
@@ -180,6 +195,10 @@ def main():
     last = int(args[1]) if len(args) > 1 else 500
     ids = load_card_ids()
     nums = list(range(first, min(last, len(ids)) + 1))
+    if '--only-ai' in flags:
+        ai_dir = SAMPLE_DIRS[1]
+        nums = [ids.index(f[:-4]) + 1 for f in sorted(os.listdir(ai_dir))
+                if f.endswith('.jpg') and f[:-4] in ids]
     if '--samples' in flags:
         for cid in SAMPLE_IDS:
             if cid in ids:

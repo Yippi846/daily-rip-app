@@ -1,25 +1,287 @@
 {
   "style": "anime-cel-ink-v1",
   "styleGuide": "ANIME_STYLE.md",
-  "version": "1.44.0",
+  "version": "1.45.0",
   "redone": {
-    "ranges": [[1, 500]],
+    "ranges": [
+      [
+        1,
+        500
+      ],
+      [
+        502,
+        1580
+      ]
+    ],
     "samples": [
-      {"n": 58, "id": "grumpy-snake", "rarity": "common"},
-      {"n": 182, "id": "sir-waffles", "rarity": "rare"},
-      {"n": 334, "id": "cuddle-kraken", "rarity": "epic"},
-      {"n": 445, "id": "solar-lion", "rarity": "legendary"},
-      {"n": 501, "id": "ember-griffin", "rarity": "mythic"},
-      {"n": 541, "id": "starfall-dragon", "rarity": "celestial"}
+      {
+        "n": 58,
+        "id": "grumpy-snake",
+        "rarity": "common"
+      },
+      {
+        "n": 182,
+        "id": "sir-waffles",
+        "rarity": "rare"
+      },
+      {
+        "n": 334,
+        "id": "cuddle-kraken",
+        "rarity": "epic"
+      },
+      {
+        "n": 445,
+        "id": "solar-lion",
+        "rarity": "legendary"
+      },
+      {
+        "n": 501,
+        "id": "ember-griffin",
+        "rarity": "mythic"
+      },
+      {
+        "n": 541,
+        "id": "starfall-dragon",
+        "rarity": "celestial"
+      }
+    ],
+    "aiSamples": [
+      {
+        "n": 575,
+        "id": "ark-serpent"
+      },
+      {
+        "n": 640,
+        "id": "aurel-bee"
+      },
+      {
+        "n": 1248,
+        "id": "beryl-llama"
+      },
+      {
+        "n": 1521,
+        "id": "beryl-panther"
+      },
+      {
+        "n": 1186,
+        "id": "bramble-hen"
+      },
+      {
+        "n": 883,
+        "id": "cloud-wolf"
+      },
+      {
+        "n": 991,
+        "id": "crystal-hen"
+      },
+      {
+        "n": 1319,
+        "id": "dawn-lynx"
+      },
+      {
+        "n": 1135,
+        "id": "drift-camel"
+      },
+      {
+        "n": 966,
+        "id": "elder-raven"
+      },
+      {
+        "n": 1223,
+        "id": "flint-tapir"
+      },
+      {
+        "n": 1143,
+        "id": "gale-mouse"
+      },
+      {
+        "n": 1206,
+        "id": "gilded-goat"
+      },
+      {
+        "n": 832,
+        "id": "glacier-squirrel"
+      },
+      {
+        "n": 834,
+        "id": "haze-hen"
+      },
+      {
+        "n": 809,
+        "id": "kelpie-chick"
+      },
+      {
+        "n": 776,
+        "id": "lucent-hamster"
+      },
+      {
+        "n": 1189,
+        "id": "lunar-puppy"
+      },
+      {
+        "n": 1474,
+        "id": "magma-bear"
+      },
+      {
+        "n": 964,
+        "id": "mire-fox"
+      },
+      {
+        "n": 514,
+        "id": "mist-serpent"
+      },
+      {
+        "n": 791,
+        "id": "obsidian-whale"
+      },
+      {
+        "n": 1516,
+        "id": "ochre-bat"
+      },
+      {
+        "n": 1284,
+        "id": "opal-panther"
+      },
+      {
+        "n": 788,
+        "id": "opal-raven"
+      },
+      {
+        "n": 1022,
+        "id": "pearl-badger"
+      },
+      {
+        "n": 713,
+        "id": "pearl-bear"
+      },
+      {
+        "n": 758,
+        "id": "pyre-goat"
+      },
+      {
+        "n": 1506,
+        "id": "pyre-puppy"
+      },
+      {
+        "n": 1321,
+        "id": "pyre-tapir"
+      },
+      {
+        "n": 1252,
+        "id": "rain-frog"
+      },
+      {
+        "n": 1034,
+        "id": "rose-sheep"
+      },
+      {
+        "n": 868,
+        "id": "sable-gecko"
+      },
+      {
+        "n": 1478,
+        "id": "sable-penguin"
+      },
+      {
+        "n": 562,
+        "id": "seraph-phoenix"
+      },
+      {
+        "n": 1178,
+        "id": "silver-lamb"
+      },
+      {
+        "n": 1225,
+        "id": "silver-lynx"
+      },
+      {
+        "n": 1150,
+        "id": "snow-lamb"
+      },
+      {
+        "n": 1560,
+        "id": "soothe-hamster"
+      },
+      {
+        "n": 1437,
+        "id": "spectral-sheep"
+      },
+      {
+        "n": 1383,
+        "id": "spirit-shrimp"
+      },
+      {
+        "n": 507,
+        "id": "tide-leviathan"
+      },
+      {
+        "n": 1435,
+        "id": "topaz-boar"
+      },
+      {
+        "n": 844,
+        "id": "verdant-bear"
+      },
+      {
+        "n": 1477,
+        "id": "verdant-crab"
+      },
+      {
+        "n": 1575,
+        "id": "violet-lamb"
+      },
+      {
+        "n": 1370,
+        "id": "willow-lamb"
+      },
+      {
+        "n": 1028,
+        "id": "wisp-rhino"
+      },
+      {
+        "n": 1342,
+        "id": "wren-llama"
+      },
+      {
+        "n": 620,
+        "id": "zenith-octopus"
+      },
+      {
+        "n": 1447,
+        "id": "zircon-koala"
+      }
     ]
   },
   "oldStyle": {
-    "ranges": [[501, 3080]],
-    "note": "Cards #501-#3080 keep the 1.43.0 painted style, except the 6 sample cards #58, #182, #334, #445, #501 and #541 which are in the new anime style."
+    "ranges": [
+      [
+        1581,
+        3080
+      ]
+    ],
+    "note": "Cards #1581-#3080 keep the 1.43.0 painted style."
   },
   "protected": [
-    "freddie-mercury", "brian-may", "roger-taylor", "john-deacon",
-    "sushi-loser", "boss-crown", "season-crown", "mire-jaguar"
+    "freddie-mercury",
+    "brian-may",
+    "roger-taylor",
+    "john-deacon",
+    "sushi-loser",
+    "boss-crown",
+    "season-crown",
+    "mire-jaguar",
+    "spirit-jaguar",
+    "spruce-jaguar",
+    "thistle-jaguar",
+    "snow-jaguar",
+    "jasper-jaguar",
+    "wild-jaguar",
+    "twilight-jaguar",
+    "nectar-jaguar",
+    "umber-jaguar",
+    "noble-jaguar",
+    "thorn-jaguar",
+    "mire-jaguar"
   ],
   "beforeHashes": "tools/anime_before_hashes.json"
 }

@@ -26,3 +26,4 @@ android/keystore.properties
 # Data export from the online database (holds player data and password hashes)
 d1-export*.json
 d1-import*.sql
+tools/__pycache__/

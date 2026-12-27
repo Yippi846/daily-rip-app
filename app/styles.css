@@ -1701,7 +1701,7 @@ body.effects-off.vfx-boss-charge-glow::after { display: none !important; }
   transition: none !important;
   animation: none !important;
 }
-/* 1.44.0: special cards keep their static glow ring in scroll mode. */
+/* 1.45.0: special cards keep their static glow ring in scroll mode. */
 .binder-grid.binder-scrolling .binder-tile.binder-glow {
   animation: none !important;
   filter: none !important;
@@ -1757,7 +1757,7 @@ body.effects-off.vfx-boss-charge-glow::after { display: none !important; }
 }
 
 
-/* ---- 1.44.0: steady glows on special binder cards while scrolling ---- */
+/* ---- 1.45.0: steady glows on special binder cards while scrolling ---- */
 /* Static layered rings: no blur, no filter and no animation. The gold glow
    (evolved, Ascended, fused, gold style, Boss Crown) never pauses on scroll. */
 .binder-tile.binder-glow {

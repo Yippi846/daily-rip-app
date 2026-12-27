@@ -115,16 +115,16 @@ test('restyled cards are the same detailed painted style as the older cards, not
   assert.ok(helper.includes("KEEP = {'jaguar'}"));
 });
 
-test('1.44.0 art quality fix is wired into the version, offline cache and notes', () => {
-  assert.equal(JSON.parse(read('app/version.json')).version, '1.44.0');
-  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.44.0'"));
-  assert.ok(read('package.json').includes('"version": "1.44.0"'));
-  assert.ok(read('app/sw.js').includes("const CACHE = 'daily-rip-web-v56';"));
-  assert.ok(existsSync(path.join(root, 'release-notes', '1.44.0.md')));
-  const notes = read('release-notes/1.44.0.md').toLowerCase();
+test('1.45.0 art quality fix is wired into the version, offline cache and notes', () => {
+  assert.equal(JSON.parse(read('app/version.json')).version, '1.45.0');
+  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.45.0'"));
+  assert.ok(read('package.json').includes('"version": "1.45.0"'));
+  assert.ok(read('app/sw.js').includes("const CACHE = 'daily-rip-web-v57';"));
+  assert.ok(existsSync(path.join(root, 'release-notes', '1.45.0.md')));
+  const notes = read('release-notes/1.45.0.md').toLowerCase();
   assert.ok(notes.includes('1779') || notes.includes('1,779'), 'notes give the number of cards fixed');
   const readme = read('README.md');
-  for (const text of ['1.44.0', 'daily-rip-web-v56', 'test/artstyle.test.js']) {
+  for (const text of ['1.45.0', 'daily-rip-web-v57', 'test/artstyle.test.js']) {
     assert.ok(readme.includes(text), `README mentions ${text}`);
   }
 });
