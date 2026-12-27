@@ -1701,7 +1701,7 @@ body.effects-off.vfx-boss-charge-glow::after { display: none !important; }
   transition: none !important;
   animation: none !important;
 }
-/* 1.46.0: special cards keep their static glow ring in scroll mode. */
+/* 1.47.0: special cards keep their static glow ring in scroll mode. */
 .binder-grid.binder-scrolling .binder-tile.binder-glow {
   animation: none !important;
   filter: none !important;
@@ -1757,7 +1757,227 @@ body.effects-off.vfx-boss-charge-glow::after { display: none !important; }
 }
 
 
-/* ---- 1.46.0: steady glows on special binder cards while scrolling ---- */
+/* ---- 1.47.0: ambient card and lore animations ---- */
+/* Flat, cheap motion: transforms and opacity only. Off-screen cards get
+   .motion-paused from js/motion.js; the Effects switch and reduced motion
+   stop every layer. Text stays still. */
+.card-tile .ct-art, .card-face .cf-art, .fighter .f-art, .pick-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.card-tile .ct-art img, .card-face .cf-art img, .fighter .f-art img, .pick-card .pc-art,
+.start-picked .sp-art, .story-chapter-art, .story-hero-art, .story-speaker-portrait, .story-foe-art {
+  transform-origin: 50% 55%;
+  animation: card-breathe 6s ease-in-out infinite;
+}
+@keyframes card-breathe {
+  0%, 100% { transform: scale(1) translateY(0); }
+  50% { transform: scale(1.018) translateY(-1px); }
+}
+@keyframes card-breathe-strong {
+  0%, 100% { transform: scale(1) translateY(0); }
+  50% { transform: scale(1.03) translateY(-2px); }
+}
+
+/* Rare and above: a soft shine sweeps across the picture. */
+.card-tile .ct-art::after, .card-face .cf-art::after, .f-art::after, .pick-card::after {
+  content: "";
+  position: absolute;
+  top: -25%; bottom: -25%; left: -45%; width: 45%;
+  background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.5) 50%, transparent 100%);
+  transform: translateX(-160%) skewX(-18deg);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+@keyframes card-shine {
+  0%, 74% { transform: translateX(-160%) skewX(-18deg); opacity: 0; }
+  78% { opacity: 0.8; }
+  88%, 100% { transform: translateX(360%) skewX(-18deg); opacity: 0; }
+}
+.card-tile:is(.r-rare, .r-epic, .r-legendary, .r-mythic, .r-ancient, .r-celestial, .r-divine) .ct-art::after,
+.card-face:is(.r-rare, .r-epic, .r-legendary, .r-mythic, .r-ancient, .r-celestial, .r-divine) .cf-art::after,
+.f-art:is(.r-rare, .r-epic, .r-legendary, .r-mythic, .r-ancient, .r-celestial, .r-divine)::after,
+.pick-card:is(.r-rare, .r-epic, .r-legendary, .r-mythic, .r-ancient, .r-celestial, .r-divine)::after {
+  animation: card-shine 7.8s ease-in-out infinite;
+}
+.card-tile:is(.r-rare, .r-epic, .r-legendary, .r-mythic, .r-ancient, .r-celestial, .r-divine) .ct-art img,
+.card-face:is(.r-rare, .r-epic, .r-legendary, .r-mythic, .r-ancient, .r-celestial, .r-divine) .cf-art img,
+.f-art:is(.r-rare, .r-epic, .r-legendary, .r-mythic, .r-ancient, .r-celestial, .r-divine) img,
+.pick-card:is(.r-rare, .r-epic, .r-legendary, .r-mythic, .r-ancient, .r-celestial, .r-divine) .pc-art {
+  animation-duration: 5.4s;
+}
+
+/* Legendary and up: small floating sparks and dust. */
+.r-legendary { --card-spark: 255, 214, 110; }
+.r-mythic { --card-spark: 255, 110, 140; }
+.r-ancient { --card-spark: 110, 232, 190; }
+.r-celestial { --card-spark: 190, 235, 255; }
+.r-divine { --card-spark: 255, 236, 150; }
+@keyframes card-dust {
+  from { transform: translate3d(0, 8%, 0); opacity: 0.35; }
+  to { transform: translate3d(0, -8%, 0); opacity: 0.85; }
+}
+@keyframes card-dust-strong {
+  from { transform: translate3d(0, 11%, 0); opacity: 0.5; }
+  to { transform: translate3d(0, -11%, 0); opacity: 1; }
+}
+.card-tile:is(.r-legendary, .r-mythic, .r-ancient, .r-celestial, .r-divine) .ct-art::before,
+.card-face:is(.r-legendary, .r-mythic, .r-ancient, .r-celestial, .r-divine) .cf-art::before,
+.f-art:is(.r-legendary, .r-mythic, .r-ancient, .r-celestial, .r-divine)::before,
+.pick-card:is(.r-legendary, .r-mythic, .r-ancient, .r-celestial, .r-divine)::before {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  background-image:
+    radial-gradient(circle, rgba(var(--card-spark), 0.95) 0 1.3px, transparent 2px),
+    radial-gradient(circle, rgba(var(--card-spark), 0.7) 0 1px, transparent 1.8px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.85) 0 0.9px, transparent 1.6px),
+    radial-gradient(circle, rgba(var(--card-spark), 0.55) 0 0.8px, transparent 1.5px);
+  background-size: 42% 46%, 58% 52%, 34% 38%, 48% 44%;
+  background-position: 8% 78%, 62% 48%, 84% 82%, 26% 22%;
+  opacity: 0.7;
+  pointer-events: none;
+  z-index: 1;
+  animation: card-dust 6.2s ease-in-out infinite alternate;
+}
+
+/* Mythic, Ancient, Celestial and Divine: faster, denser sparks and a brighter sweep. */
+.card-tile:is(.r-mythic, .r-ancient, .r-celestial, .r-divine) .ct-art img,
+.card-face:is(.r-mythic, .r-ancient, .r-celestial, .r-divine) .cf-art img,
+.f-art:is(.r-mythic, .r-ancient, .r-celestial, .r-divine) img,
+.pick-card:is(.r-mythic, .r-ancient, .r-celestial, .r-divine) .pc-art {
+  animation-name: card-breathe-strong;
+  animation-duration: 4.2s;
+}
+.card-tile:is(.r-mythic, .r-ancient, .r-celestial, .r-divine) .ct-art::after,
+.card-face:is(.r-mythic, .r-ancient, .r-celestial, .r-divine) .cf-art::after,
+.f-art:is(.r-mythic, .r-ancient, .r-celestial, .r-divine)::after,
+.pick-card:is(.r-mythic, .r-ancient, .r-celestial, .r-divine)::after {
+  animation-duration: 5.2s;
+  background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.68) 50%, transparent 100%);
+}
+.card-tile:is(.r-mythic, .r-ancient, .r-celestial, .r-divine) .ct-art::before,
+.card-face:is(.r-mythic, .r-ancient, .r-celestial, .r-divine) .cf-art::before,
+.f-art:is(.r-mythic, .r-ancient, .r-celestial, .r-divine)::before,
+.pick-card:is(.r-mythic, .r-ancient, .r-celestial, .r-divine)::before {
+  inset: -16%;
+  background-image:
+    radial-gradient(circle, rgba(var(--card-spark), 1) 0 1.5px, transparent 2.3px),
+    radial-gradient(circle, rgba(var(--card-spark), 0.85) 0 1.1px, transparent 1.9px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.95) 0 1px, transparent 1.8px),
+    radial-gradient(circle, rgba(var(--card-spark), 0.7) 0 0.9px, transparent 1.6px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.8) 0 0.8px, transparent 1.5px);
+  background-size: 32% 36%, 44% 42%, 26% 30%, 52% 48%, 36% 40%;
+  background-position: 8% 82%, 64% 52%, 88% 78%, 22% 24%, 46% 10%;
+  opacity: 1;
+  animation: card-dust-strong 3.8s ease-in-out infinite alternate;
+}
+
+/* Paused cards (off screen, scrolling) do not spend frames on motion. */
+.motion-paused, .motion-paused *,
+.motion-paused::before, .motion-paused::after,
+.motion-paused *::before, .motion-paused *::after {
+  animation-play-state: paused !important;
+}
+.binder-grid.binder-scrolling .binder-tile .ct-art::before,
+.binder-grid.binder-scrolling .binder-tile .ct-art::after {
+  animation: none !important;
+  opacity: 0 !important;
+}
+
+/* Lore tab and story mode: drifting mist, embers and a slow background drift. */
+.story-panel, .overlay.story-overlay .story-modal {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.story-panel > :not(.story-ambient), .overlay.story-overlay .story-modal > :not(.story-ambient) {
+  position: relative;
+  z-index: 1;
+}
+.story-ambient {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.story-ambient i { position: absolute; display: block; pointer-events: none; }
+.story-ambient i:nth-child(1) {
+  inset: -20% -30%;
+  background:
+    radial-gradient(ellipse at 25% 30%, rgba(255, 216, 77, 0.10), transparent 55%),
+    radial-gradient(ellipse at 80% 70%, rgba(92, 160, 255, 0.10), transparent 58%);
+  animation: lore-bg-drift 26s ease-in-out infinite alternate;
+}
+.story-ambient i:nth-child(2) {
+  left: -30%; right: -30%; top: 10%; bottom: 10%;
+  background:
+    radial-gradient(ellipse 38% 16% at 30% 35%, rgba(220, 225, 240, 0.10), transparent 70%),
+    radial-gradient(ellipse 42% 18% at 68% 58%, rgba(255, 216, 77, 0.08), transparent 72%),
+    radial-gradient(ellipse 34% 14% at 15% 78%, rgba(200, 220, 255, 0.07), transparent 70%);
+  animation: lore-mist-drift 22s ease-in-out infinite alternate;
+}
+.story-ambient i:nth-child(3) {
+  inset: -10% 0;
+  background-image:
+    radial-gradient(circle, rgba(255, 226, 140, 0.85) 0 1.2px, transparent 2px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.7) 0 1px, transparent 1.8px),
+    radial-gradient(circle, rgba(255, 200, 90, 0.75) 0 1.4px, transparent 2.2px);
+  background-size: 19% 27%, 27% 33%, 37% 41%;
+  background-position: 12% 80%, 64% 55%, 86% 25%;
+  opacity: 0.7;
+  animation: lore-embers 11s linear infinite;
+}
+@keyframes lore-bg-drift {
+  0% { transform: translate3d(-4%, -2%, 0) scale(1); opacity: 0.75; }
+  100% { transform: translate3d(4%, 2%, 0) scale(1.06); opacity: 1; }
+}
+@keyframes lore-mist-drift {
+  0% { transform: translate3d(-8%, 2%, 0); opacity: 0.55; }
+  100% { transform: translate3d(8%, -2%, 0); opacity: 0.95; }
+}
+@keyframes lore-embers {
+  0% { transform: translate3d(0, 10%, 0); opacity: 0; }
+  12% { opacity: 0.8; }
+  82% { opacity: 0.55; }
+  100% { transform: translate3d(2%, -16%, 0); opacity: 0; }
+}
+
+/* Settings switch off: no card or lore motion. */
+body.effects-off .ct-art::before, body.effects-off .ct-art::after,
+body.effects-off .cf-art::before, body.effects-off .cf-art::after,
+body.effects-off .f-art::before, body.effects-off .f-art::after,
+body.effects-off .pick-card::before, body.effects-off .pick-card::after,
+body.effects-off .story-ambient i {
+  animation: none !important;
+  display: none !important;
+}
+body.effects-off .ct-art img, body.effects-off .cf-art img, body.effects-off .f-art img,
+body.effects-off .pick-card .pc-art, body.effects-off .start-picked .sp-art,
+body.effects-off .story-chapter-art, body.effects-off .story-hero-art,
+body.effects-off .story-speaker-portrait, body.effects-off .story-foe-art {
+  animation: none !important;
+}
+
+/* Phone asks for less motion: decorative layers disappear and pictures stay still. */
+@media (prefers-reduced-motion: reduce) {
+  .ct-art::before, .ct-art::after, .cf-art::before, .cf-art::after,
+  .f-art::before, .f-art::after, .pick-card::before, .pick-card::after,
+  .story-ambient i {
+    animation: none !important;
+    display: none !important;
+  }
+  .ct-art img, .cf-art img, .f-art img, .pick-card .pc-art, .start-picked .sp-art,
+  .story-chapter-art, .story-hero-art, .story-speaker-portrait, .story-foe-art {
+    animation: none !important;
+  }
+}
+
+/* ---- 1.47.0: steady glows on special binder cards while scrolling ---- */
 /* Static layered rings: no blur, no filter and no animation. The gold glow
    (evolved, Ascended, fused, gold style, Boss Crown) never pauses on scroll. */
 .binder-tile.binder-glow {

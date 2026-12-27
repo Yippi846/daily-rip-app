@@ -135,16 +135,16 @@ test('sample cards use 512x512 anime sources and protected pictures are not in t
     '52f9bb0049c06e8ab870572ff24412cdbca82488b685676067e3651519e16e5a');
 });
 
-test('1.46.0 anime style pass is wired into version, cache, notes and docs', () => {
-  assert.equal(JSON.parse(read('app/version.json')).version, '1.46.0');
-  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.46.0'"));
-  assert.ok(read('package.json').includes('"version": "1.46.0"'));
-  assert.ok(read('app/sw.js').includes("const CACHE = 'daily-rip-web-v58';"));
-  assert.ok(existsSync(path.join(root, 'release-notes', '1.46.0.md')));
-  const notes = read('release-notes/1.46.0.md');
+test('1.47.0 anime style pass is wired into version, cache, notes and docs', () => {
+  assert.equal(JSON.parse(read('app/version.json')).version, '1.47.0');
+  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.47.0'"));
+  assert.ok(read('package.json').includes('"version": "1.47.0"'));
+  assert.ok(read('app/sw.js').includes("const CACHE = 'daily-rip-web-v59';"));
+  assert.ok(existsSync(path.join(root, 'release-notes', '1.47.0.md')));
+  const notes = read('release-notes/1.47.0.md');
   assert.ok(notes.includes('1581-3080') && notes.includes('82') && notes.includes('1,418'));
   const readme = read('README.md');
-  for (const text of ['1.46.0', 'daily-rip-web-v58', 'ANIME_STYLE.md', 'test/anime.test.js']) {
+  for (const text of ['1.47.0', 'daily-rip-web-v59', 'ANIME_STYLE.md', 'test/anime.test.js']) {
     assert.ok(readme.includes(text), `README mentions ${text}`);
   }
   const tool = read('tools/anime_restyle.py');

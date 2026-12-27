@@ -6,7 +6,7 @@
 // the first screen. A reload opens straight from the cache and refreshes the
 // files in the background.
 
-const CACHE = 'daily-rip-web-v58';
+const CACHE = 'daily-rip-web-v59';
 // The page is stored under the site root. '/index.html' redirects to '/' on the
 // server, and a redirected response cannot be served back for a reload.
 const PAGE_KEY = new URL('./', self.location.href).href;
@@ -28,6 +28,7 @@ const CORE = [
   'js/leaderboard.js',
   'js/nav.js',
   'js/glow.js',
+  'js/motion.js',
   'js/seasons.js',
   'js/boss.js',
   'js/binder.js',

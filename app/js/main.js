@@ -183,6 +183,7 @@ import {
 import { playRevealSound, playSound, playTap, setSoundEnabled, unlockSound, warmCoreSounds } from './sfx.js';
 import { isNavMenuActive } from './nav.js';
 import { binderGlowClass } from './glow.js';
+import { initMotionPause } from './motion.js';
 
 const PVP_P2 = 'p2';
 
@@ -2323,6 +2324,8 @@ function storyChoiceLabel(choice) {
   return 'Not chosen yet';
 }
 
+const STORY_AMBIENT = '<div class="story-ambient" aria-hidden="true"><i></i><i></i><i></i></div>';
+
 function storyPanelHtml() {
   const story = normalizeStory(profile.story);
   const cleared = storyClearedCount(story);
@@ -2335,6 +2338,7 @@ function storyPanelHtml() {
     const ending = storyEnding(story.choice);
     return `
     <section class="panel story-panel" id="storyPanel">
+      ${STORY_AMBIENT}
       <div class="story-top">
         <span class="story-kicker">📖 Story complete</span>
         <span class="story-progress">${cleared} / ${STORY_CHAPTERS.length} cleared</span>
@@ -2352,6 +2356,7 @@ function storyPanelHtml() {
   const act = getStoryAct(next.act);
   return `
     <section class="panel story-panel" id="storyPanel">
+      ${STORY_AMBIENT}
       <div class="story-top">
         <span class="story-kicker">📖 Story</span>
         <span class="story-progress">${cleared} / ${STORY_CHAPTERS.length} cleared</span>
@@ -2419,6 +2424,7 @@ function renderStoryChapters() {
       <span class="story-progress">${cleared} / ${STORY_CHAPTERS.length}</span>
     </div>
     <section class="panel story-panel">
+      ${STORY_AMBIENT}
       <div class="story-hero">
         ${hero ? `<img class="story-hero-art r-${hero.rarity}" src="${esc(hero.image)}" alt="" decoding="async">` : ''}
         <div class="story-hero-info">
@@ -2430,6 +2436,7 @@ function renderStoryChapters() {
       ${complete ? `<p class="story-note">All ${STORY_CHAPTERS.length} chapters are cleared. Free play is open!</p>` : `<p class="story-note">${esc(STORY_REWARD_NOTE)}</p>`}
     </section>
     <section class="panel story-panel story-list">
+      ${STORY_AMBIENT}
       ${actBlocks}
     </section>`;
 }
@@ -2477,6 +2484,7 @@ function renderStoryScene() {
   overlay.className = 'overlay story-overlay';
   overlay.innerHTML = `
     <div class="overlay-panel narrow story-modal story-scene-modal">
+      ${STORY_AMBIENT}
       ${index === 0 ? storyChapterTitleHtml(chapter) : ''}
       <div class="story-eyebrow">Act ${chapter.act} · ${esc(act ? act.title : chapter.actTitle)}</div>
       <div class="story-eyebrow story-chapter-eyebrow">Chapter ${chapter.id} of ${STORY_CHAPTERS.length} · ${esc(RARITY_INFO[chapter.tier].label)}</div>
@@ -2503,6 +2511,7 @@ function showStoryChoiceOverlay({ nextTarget = '', fromBattle = false, from = nu
   overlay.className = 'overlay story-overlay';
   overlay.innerHTML = `
     <div class="overlay-panel narrow story-modal">
+      ${STORY_AMBIENT}
       <div class="story-eyebrow">Chapter ${STORY_TWIST_CHAPTER} · The choice</div>
       <div class="result-title">Keep them, or let them go?</div>
       <div class="story-lines">
@@ -2557,6 +2566,7 @@ function renderLore() {
       <span class="story-progress">${unlocked} / ${rows.length} entries</span>
     </div>
     <section class="panel story-panel codex-panel">
+      ${STORY_AMBIENT}
       <div class="story-top">
         <span class="story-kicker">📜 Codex</span>
         <span class="story-progress">${unlocked} unlocked</span>
@@ -2658,6 +2668,7 @@ function showStoryOutcomeOverlay() {
     overlay.className = 'overlay story-overlay';
     overlay.innerHTML = `
       <div class="overlay-panel narrow story-modal">
+        ${STORY_AMBIENT}
         <div class="story-eyebrow">Chapter ${chapter.id} of ${STORY_CHAPTERS.length} · Cleared ✓</div>
         <div class="result-emoji" aria-hidden="true">🏆</div>
         <div class="result-title">You win!</div>
@@ -2687,6 +2698,7 @@ function showStoryOutcomeOverlay() {
   overlay.className = 'overlay story-overlay';
   overlay.innerHTML = `
     <div class="overlay-panel narrow story-modal">
+      ${STORY_AMBIENT}
       <div class="story-eyebrow">Chapter ${chapter.id} of ${STORY_CHAPTERS.length}</div>
       <div class="result-emoji" aria-hidden="true">${draw ? '🤝' : '💀'}</div>
       <div class="result-title">${draw ? 'Draw!' : `${esc(chapter.boss)} wins!`}</div>
@@ -2705,6 +2717,7 @@ function showStoryEndingOverlay() {
   overlay.className = 'overlay story-overlay';
   overlay.innerHTML = `
     <div class="overlay-panel narrow story-modal story-ending">
+      ${STORY_AMBIENT}
       <div class="story-ending-art" aria-hidden="true">🌅</div>
       <div class="story-eyebrow">Chapter ${STORY_CHAPTERS.length} of ${STORY_CHAPTERS.length} · Cleared ✓</div>
       <div class="result-title">${esc(ending.title || STORY_ENDING_TITLE)}</div>
@@ -6645,10 +6658,10 @@ function renderProfile() {
     <section class="panel" id="settingsPanel" style="margin-top:14px">
       <div class="section-title">⚙️ Settings</div>
       <label class="settings-row" for="effectsToggle">
-        <span class="settings-copy"><b>Effects</b><small class="muted">Flashes, shakes, card shine and particles in battles, rips, packs, coins and upgrades.</small></span>
+        <span class="settings-copy"><b>Effects</b><small class="muted">Flashes, shakes, card and Lore animations, and particles in battles, rips, packs, coins and upgrades.</small></span>
         <input type="checkbox" id="effectsToggle" class="settings-switch" role="switch" aria-label="Effects" ${effectsOn ? 'checked' : ''}>
       </label>
-      <p class="muted settings-note">${motionReduced() ? 'Your phone asks for less motion, so effects stay off.' : 'Turn off to remove all visual effects.'}</p>
+      <p class="muted settings-note">${motionReduced() ? 'Your phone asks for less motion, so effects, card and Lore animations stay off.' : 'Turn off to remove all visual effects, card and Lore animations.'}</p>
       <label class="settings-row" for="soundToggle">
         <span class="settings-copy"><b>Sound</b><small class="muted">Short sound effects for taps, rips, packs, hits, coins, upgrades, fusion and the boss.</small></span>
         <input type="checkbox" id="soundToggle" class="settings-switch" role="switch" aria-label="Sound" ${profile.sound !== false ? 'checked' : ''}>
@@ -7503,6 +7516,7 @@ function warmOfflineCache() {
 
 applyEffectsState();
 render();
+initMotionPause();
 // The full card list (about 333 KB, 53 KB compressed) is not needed for the
 // first screen. Load it right after the first paint, then refresh the screen.
 loadCardCatalog()
