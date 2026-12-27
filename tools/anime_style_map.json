@@ -1,0 +1,25 @@
+{
+  "style": "anime-cel-ink-v1",
+  "styleGuide": "ANIME_STYLE.md",
+  "version": "1.44.0",
+  "redone": {
+    "ranges": [[1, 500]],
+    "samples": [
+      {"n": 58, "id": "grumpy-snake", "rarity": "common"},
+      {"n": 182, "id": "sir-waffles", "rarity": "rare"},
+      {"n": 334, "id": "cuddle-kraken", "rarity": "epic"},
+      {"n": 445, "id": "solar-lion", "rarity": "legendary"},
+      {"n": 501, "id": "ember-griffin", "rarity": "mythic"},
+      {"n": 541, "id": "starfall-dragon", "rarity": "celestial"}
+    ]
+  },
+  "oldStyle": {
+    "ranges": [[501, 3080]],
+    "note": "Cards #501-#3080 keep the 1.43.0 painted style, except the 6 sample cards #58, #182, #334, #445, #501 and #541 which are in the new anime style."
+  },
+  "protected": [
+    "freddie-mercury", "brian-may", "roger-taylor", "john-deacon",
+    "sushi-loser", "boss-crown", "season-crown", "mire-jaguar"
+  ],
+  "beforeHashes": "tools/anime_before_hashes.json"
+}
