@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Redraw card pictures in the Daily Rip anime card art style (1.45.0).
+"""Redraw card pictures in the Daily Rip anime card art style (1.46.0).
 
 Usage:
   python3 tools/anime_restyle.py [first last] [--samples] [--no-evolve]
@@ -32,7 +32,8 @@ import make_half_b_art as evo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAMPLE_DIRS = [os.path.join(ROOT, 'tools', 'anime_samples'),
-               os.path.join(ROOT, 'tools', 'anime_samples2')]
+               os.path.join(ROOT, 'tools', 'anime_samples2'),
+               os.path.join(ROOT, 'tools', 'anime_samples3')]
 OUT = {d: os.path.join(ROOT, 'app', 'images', d) for d in ('cards', 'evolved', 'evolved3', 'ascended')}
 SAMPLE_IDS = ['grumpy-snake', 'sir-waffles', 'cuddle-kraken', 'solar-lion', 'ember-griffin', 'starfall-dragon']
 PROTECTED = {
@@ -173,8 +174,8 @@ def restyle_card(cid, use_samples=True):
     boost = source == 'ai-sample'
 
     def cap_of(d):
-        c = before[d] * 1.06
-        return max(c, 16000) if boost else c
+        c = before[d] * 0.95
+        return max(c, 12000) if boost else c
 
     base_pil = Image.fromarray(cv2.cvtColor(base_bgr, cv2.COLOR_BGR2RGB))
     save_capped(base_pil, base_path, cap_of('cards'))
@@ -197,6 +198,10 @@ def main():
     nums = list(range(first, min(last, len(ids)) + 1))
     if '--only-ai' in flags:
         ai_dir = SAMPLE_DIRS[1]
+        nums = [ids.index(f[:-4]) + 1 for f in sorted(os.listdir(ai_dir))
+                if f.endswith('.jpg') and f[:-4] in ids]
+    if '--only-ai3' in flags:
+        ai_dir = SAMPLE_DIRS[2]
         nums = [ids.index(f[:-4]) + 1 for f in sorted(os.listdir(ai_dir))
                 if f.endswith('.jpg') and f[:-4] in ids]
     if '--samples' in flags:

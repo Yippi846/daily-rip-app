@@ -30,7 +30,7 @@ test('anime style is documented and the rarity samples and AI redraws are record
   for (const key of ['ink lines', 'cel shading', 'dramatic light', 'saturated', 'faces', 'background', 'white rounded card frame', '256x256']) {
     assert.ok(guide.includes(key), `style guide covers ${key}`);
   }
-  assert.deepEqual(manifest.redone.ranges, [[1, 500], [502, 1580]]);
+  assert.deepEqual(manifest.redone.ranges, [[1, 500], [502, 1580], [1581, 3080]]);
   assert.deepEqual(manifest.redone.samples.map((s) => s.rarity),
     ['common', 'rare', 'epic', 'legendary', 'mythic', 'celestial']);
   const seen = new Set();
@@ -43,24 +43,30 @@ test('anime style is documented and the rarity samples and AI redraws are record
   }
   assert.equal(seen.size, 6);
   assert.equal(manifest.redone.aiSamples.length, 51);
-  const aiSeen = new Set();
-  for (const s of manifest.redone.aiSamples) {
-    const card = NORMAL_CARDS[s.n - 1];
-    assert.equal(card.id, s.id, `AI sample #${s.n}`);
-    assert.ok(s.n >= 502 && s.n <= 1580, `AI sample #${s.n} is in set 2`);
-    const rel = `tools/anime_samples2/${s.id}.jpg`;
-    const file = path.join(root, rel);
-    assert.ok(existsSync(file), `${rel} exists`);
-    const bytes = readFileSync(file);
-    assert.ok(statSync(file).size > 10000, `${rel} has real detail`);
-    assert.deepEqual([...bytes.subarray(0, 3)], [0xff, 0xd8, 0xff], `${rel} JPEG`);
-    assert.deepEqual(jpegDims(bytes), { width: 512, height: 512 }, `${rel} is 512x512`);
-    aiSeen.add(s.id);
+  assert.equal(manifest.redone.aiSamples3.length, 82);
+  for (const [list, dir, min, max] of [
+    [manifest.redone.aiSamples, 'anime_samples2', 502, 1580],
+    [manifest.redone.aiSamples3, 'anime_samples3', 1581, 3080],
+  ]) {
+    const aiSeen = new Set();
+    for (const s of list) {
+      const card = NORMAL_CARDS[s.n - 1];
+      assert.equal(card.id, s.id, `AI sample #${s.n}`);
+      assert.ok(s.n >= min && s.n <= max, `AI sample #${s.n} is in range ${min}-${max}`);
+      const rel = `tools/${dir}/${s.id}.jpg`;
+      const file = path.join(root, rel);
+      assert.ok(existsSync(file), `${rel} exists`);
+      const bytes = readFileSync(file);
+      assert.ok(statSync(file).size > 10000, `${rel} has real detail`);
+      assert.deepEqual([...bytes.subarray(0, 3)], [0xff, 0xd8, 0xff], `${rel} JPEG`);
+      assert.deepEqual(jpegDims(bytes), { width: 512, height: 512 }, `${rel} is 512x512`);
+      aiSeen.add(s.id);
+    }
+    assert.equal(aiSeen.size, list.length);
   }
-  assert.equal(aiSeen.size, 51);
 });
 
-test('every card #1-#1580 (except protected Mire Jaguar cards) has four new anime 256x256 JPEG pictures', () => {
+test('every normal card #1-#3080 (except protected Mire Jaguar cards) has four new anime 256x256 JPEG pictures', () => {
   const protectedSet = new Set(manifest.protected);
   const ids = new Set();
   for (const [a, b] of manifest.redone.ranges) {
@@ -70,7 +76,7 @@ test('every card #1-#1580 (except protected Mire Jaguar cards) has four new anim
     }
   }
   for (const s of manifest.redone.samples) ids.add(s.id);
-  assert.equal(ids.size, 1568);
+  assert.equal(ids.size, 3068);
   let checked = 0;
   for (const id of ids) {
     for (const dir of ['cards', 'evolved', 'evolved3', 'ascended']) {
@@ -86,8 +92,8 @@ test('every card #1-#1580 (except protected Mire Jaguar cards) has four new anim
       checked += 1;
     }
   }
-  assert.equal(checked, 1568 * 4);
-  // Catch any missed picture: no card in the new range may still match the old bytes.
+  assert.equal(checked, 3068 * 4);
+  // Catch any missed picture: no card in any redone range may still match the old bytes.
   for (const [a, b] of manifest.redone.ranges) {
     for (let n = a; n <= b; n += 1) {
       const id = NORMAL_CARDS[n - 1].id;
@@ -113,7 +119,7 @@ test('sample cards use 512x512 anime sources and protected pictures are not in t
     assert.ok(!(baseline['cards/' + id + '.jpg']), `${id} is not part of the redone range`);
   }
   // Protected hashes stay exactly as they were before the anime redraw (specials + 12 Mire Jaguar cards).
-  assert.equal(Object.keys(protectedHashes).length, 191);
+  assert.equal(Object.keys(protectedHashes).length, 55);
   for (const [rel, hash] of Object.entries(protectedHashes)) {
     assert.equal(sha(`app/images/${rel}`), hash, `${rel} protected picture is untouched`);
   }
@@ -129,20 +135,20 @@ test('sample cards use 512x512 anime sources and protected pictures are not in t
     '52f9bb0049c06e8ab870572ff24412cdbca82488b685676067e3651519e16e5a');
 });
 
-test('1.45.0 anime style pass is wired into version, cache, notes and docs', () => {
-  assert.equal(JSON.parse(read('app/version.json')).version, '1.45.0');
-  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.45.0'"));
-  assert.ok(read('package.json').includes('"version": "1.45.0"'));
-  assert.ok(read('app/sw.js').includes("const CACHE = 'daily-rip-web-v57';"));
-  assert.ok(existsSync(path.join(root, 'release-notes', '1.45.0.md')));
-  const notes = read('release-notes/1.45.0.md');
-  assert.ok(notes.includes('502-1580') && notes.includes('541') && notes.includes('58'));
-  assert.ok(notes.includes('51') && notes.includes('1,016'));
+test('1.46.0 anime style pass is wired into version, cache, notes and docs', () => {
+  assert.equal(JSON.parse(read('app/version.json')).version, '1.46.0');
+  assert.ok(read('app/js/version.js').includes("APP_VERSION = '1.46.0'"));
+  assert.ok(read('package.json').includes('"version": "1.46.0"'));
+  assert.ok(read('app/sw.js').includes("const CACHE = 'daily-rip-web-v58';"));
+  assert.ok(existsSync(path.join(root, 'release-notes', '1.46.0.md')));
+  const notes = read('release-notes/1.46.0.md');
+  assert.ok(notes.includes('1581-3080') && notes.includes('82') && notes.includes('1,418'));
   const readme = read('README.md');
-  for (const text of ['1.45.0', 'daily-rip-web-v57', 'ANIME_STYLE.md', 'test/anime.test.js']) {
+  for (const text of ['1.46.0', 'daily-rip-web-v58', 'ANIME_STYLE.md', 'test/anime.test.js']) {
     assert.ok(readme.includes(text), `README mentions ${text}`);
   }
   const tool = read('tools/anime_restyle.py');
   assert.ok(tool.includes('anime_base') && tool.includes('SAMPLE_IDS') && tool.includes('PROTECTED'));
   assert.ok(tool.includes('anime_samples2') && tool.includes('anime_protected_cards.json'));
+  assert.ok(tool.includes('anime_samples3') && tool.includes('--only-ai3'));
 });

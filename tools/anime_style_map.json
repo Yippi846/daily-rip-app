@@ -1,7 +1,7 @@
 {
   "style": "anime-cel-ink-v1",
   "styleGuide": "ANIME_STYLE.md",
-  "version": "1.45.0",
+  "version": "1.46.0",
   "redone": {
     "ranges": [
       [
@@ -11,6 +11,10 @@
       [
         502,
         1580
+      ],
+      [
+        1581,
+        3080
       ]
     ],
     "samples": [
@@ -250,16 +254,341 @@
         "n": 1447,
         "id": "zircon-koala"
       }
+    ],
+    "aiSamples3": [
+      {
+        "n": 2935,
+        "id": "abyssal-dolphin"
+      },
+      {
+        "n": 2926,
+        "id": "aether-ostrich"
+      },
+      {
+        "n": 1867,
+        "id": "amber-ostrich"
+      },
+      {
+        "n": 2823,
+        "id": "arcane-anteater"
+      },
+      {
+        "n": 2442,
+        "id": "auric-anteater"
+      },
+      {
+        "n": 2534,
+        "id": "auric-dolphin"
+      },
+      {
+        "n": 1914,
+        "id": "berry-anteater"
+      },
+      {
+        "n": 2241,
+        "id": "blaze-ostrich"
+      },
+      {
+        "n": 2893,
+        "id": "blazing-anteater"
+      },
+      {
+        "n": 2972,
+        "id": "blazing-ostrich"
+      },
+      {
+        "n": 1600,
+        "id": "butter-dolphin"
+      },
+      {
+        "n": 1977,
+        "id": "cedar-anteater"
+      },
+      {
+        "n": 2572,
+        "id": "celadon-ostrich"
+      },
+      {
+        "n": 2573,
+        "id": "celadon-puffin"
+      },
+      {
+        "n": 2435,
+        "id": "citrine-puffin"
+      },
+      {
+        "n": 2156,
+        "id": "clover-anteater"
+      },
+      {
+        "n": 1984,
+        "id": "cocoa-puffin"
+      },
+      {
+        "n": 1595,
+        "id": "coral-anteater"
+      },
+      {
+        "n": 2301,
+        "id": "cozy-ostrich"
+      },
+      {
+        "n": 2341,
+        "id": "crimson-ostrich"
+      },
+      {
+        "n": 1917,
+        "id": "crystal-puffin"
+      },
+      {
+        "n": 2020,
+        "id": "daisy-puffin"
+      },
+      {
+        "n": 2488,
+        "id": "dazzling-anteater"
+      },
+      {
+        "n": 2531,
+        "id": "dazzling-ostrich"
+      },
+      {
+        "n": 1920,
+        "id": "dune-ostrich"
+      },
+      {
+        "n": 1892,
+        "id": "dune-puffin"
+      },
+      {
+        "n": 2220,
+        "id": "dusty-puffin"
+      },
+      {
+        "n": 2136,
+        "id": "echo-ostrich"
+      },
+      {
+        "n": 2016,
+        "id": "elder-puffin"
+      },
+      {
+        "n": 2883,
+        "id": "empyreal-puffin"
+      },
+      {
+        "n": 2371,
+        "id": "fern-ostrich"
+      },
+      {
+        "n": 2214,
+        "id": "fluffy-dolphin"
+      },
+      {
+        "n": 1768,
+        "id": "fluffy-ostrich"
+      },
+      {
+        "n": 2102,
+        "id": "frost-dolphin"
+      },
+      {
+        "n": 1613,
+        "id": "glimmer-puffin"
+      },
+      {
+        "n": 2146,
+        "id": "golden-dolphin"
+      },
+      {
+        "n": 2736,
+        "id": "granite-ostrich"
+      },
+      {
+        "n": 2416,
+        "id": "granite-puffin"
+      },
+      {
+        "n": 2663,
+        "id": "heroic-puffin"
+      },
+      {
+        "n": 2478,
+        "id": "highland-ostrich"
+      },
+      {
+        "n": 2148,
+        "id": "indigo-anteater"
+      },
+      {
+        "n": 2667,
+        "id": "iron-puffin"
+      },
+      {
+        "n": 2227,
+        "id": "lemon-anteater"
+      },
+      {
+        "n": 2281,
+        "id": "lilac-anteater"
+      },
+      {
+        "n": 2899,
+        "id": "luminous-anteater"
+      },
+      {
+        "n": 2649,
+        "id": "marble-puffin"
+      },
+      {
+        "n": 1874,
+        "id": "meadow-ostrich"
+      },
+      {
+        "n": 1590,
+        "id": "mint-anteater"
+      },
+      {
+        "n": 2357,
+        "id": "muddy-ostrich"
+      },
+      {
+        "n": 1929,
+        "id": "nectar-anteater"
+      },
+      {
+        "n": 2414,
+        "id": "nimbus-puffin"
+      },
+      {
+        "n": 1760,
+        "id": "noble-ostrich"
+      },
+      {
+        "n": 2434,
+        "id": "opaline-puffin"
+      },
+      {
+        "n": 2843,
+        "id": "oracle-ostrich"
+      },
+      {
+        "n": 1653,
+        "id": "pumpkin-anteater"
+      },
+      {
+        "n": 2058,
+        "id": "pumpkin-puffin"
+      },
+      {
+        "n": 2987,
+        "id": "quantum-anteater"
+      },
+      {
+        "n": 1991,
+        "id": "rain-dolphin"
+      },
+      {
+        "n": 2333,
+        "id": "rime-puffin"
+      },
+      {
+        "n": 2757,
+        "id": "rune-ostrich"
+      },
+      {
+        "n": 1644,
+        "id": "sage-dolphin"
+      },
+      {
+        "n": 1597,
+        "id": "sandy-ostrich"
+      },
+      {
+        "n": 2630,
+        "id": "sigil-puffin"
+      },
+      {
+        "n": 1658,
+        "id": "silver-anteater"
+      },
+      {
+        "n": 1932,
+        "id": "silver-puffin"
+      },
+      {
+        "n": 2406,
+        "id": "sovereign-puffin"
+      },
+      {
+        "n": 2510,
+        "id": "stalwart-anteater"
+      },
+      {
+        "n": 2152,
+        "id": "star-puffin"
+      },
+      {
+        "n": 2453,
+        "id": "steel-ostrich"
+      },
+      {
+        "n": 2753,
+        "id": "stellar-ostrich"
+      },
+      {
+        "n": 1690,
+        "id": "sugar-dolphin"
+      },
+      {
+        "n": 2884,
+        "id": "sunforged-dolphin"
+      },
+      {
+        "n": 2875,
+        "id": "tempest-ostrich"
+      },
+      {
+        "n": 2939,
+        "id": "throne-ostrich"
+      },
+      {
+        "n": 2852,
+        "id": "throne-puffin"
+      },
+      {
+        "n": 2936,
+        "id": "titan-dolphin"
+      },
+      {
+        "n": 2889,
+        "id": "transcendent-anteater"
+      },
+      {
+        "n": 1998,
+        "id": "umber-ostrich"
+      },
+      {
+        "n": 1778,
+        "id": "vesper-puffin"
+      },
+      {
+        "n": 2112,
+        "id": "violet-puffin"
+      },
+      {
+        "n": 2878,
+        "id": "void-anteater"
+      },
+      {
+        "n": 2249,
+        "id": "woolly-ostrich"
+      }
     ]
   },
   "oldStyle": {
-    "ranges": [
-      [
-        1581,
-        3080
-      ]
-    ],
-    "note": "Cards #1581-#3080 keep the 1.43.0 painted style."
+    "ranges": [],
+    "note": "All normal cards #1-#3080 are in the new anime style; 12 Mire Jaguar cards (#694, #710, #719, #731, #877, #1071, #1148, #1395, #1415, #1465, #1546, #1566) are protected."
   },
   "protected": [
     "freddie-mercury",
