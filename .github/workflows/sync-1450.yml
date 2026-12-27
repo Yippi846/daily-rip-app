@@ -1,0 +1,22 @@
+name: sync-1450
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply archive
+        run: |
+          curl -sS -L -o /tmp/sync1450.tar.gz "https://pomf2.lain.la/f/f22fvnj3.tar.gz"
+          echo "f40d731a7645bb619db4d5a22f01431f8bfda910a4a10d89aa277d08e8cf11e6  /tmp/sync1450.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/sync1450.tar.gz -C .
+          git config user.name "Freebuff"
+          git config user.email "noreply@freebuff.com"
+          git add -A
+          git commit -m "1.45.0: anime card art set 2 (#502-#1580), 51 AI redraws and style pass"
+          git push
